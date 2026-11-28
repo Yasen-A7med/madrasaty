@@ -197,20 +197,15 @@ export function AccountSettingsClient({
             </Badge>
           </div>
           <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white sm:text-3xl">
-            إعدادات الحساب والبيانات الشخصية
+            إعدادات الحساب
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {isInitialSetup
-              ? "أهلاً بك! حدد مدرستك ومسار البكالوريا الخاص بك الآن لفتح بوابة الحجز"
-              : "حدّث اسمك، رقم هاتفك، كلمة المرور، أو مسار البكالوريا بأمان تام"}
-          </p>
         </div>
 
         <Link
           href={portalHref}
           className={buttonVariants({ variant: "outline", size: "md" })}
         >
-          <span>العودة إلى البوابة</span>
+          <span>رجوع</span>
           <ArrowLeft className="h-4 w-4" />
         </Link>
       </MotionReveal>
@@ -232,11 +227,8 @@ export function AccountSettingsClient({
           </span>
           <div>
             <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
-              البيانات الأساسية والأكاديمية
+              البيانات الشخصية
             </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              تظهر هذه البيانات للمعلم وإدارة المدرسة في كشوف التحضير والاعتماد
-            </p>
           </div>
         </div>
 
@@ -397,9 +389,7 @@ export function AccountSettingsClient({
             <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
               تغيير كلمة المرور والأمان
             </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              يمكنك تعيين كلمة مرور جديدة للحساب في أي وقت
-            </p>
+            <p className="sr-only">تغيير كلمة المرور</p>
           </div>
         </div>
 

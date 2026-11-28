@@ -6,6 +6,7 @@ import { z } from "zod";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
+import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import type {
   LectureVisibility,
   SecretLecturePreviewRpcResult,
@@ -205,6 +206,14 @@ export async function getTeacherLecturesData(
   const authCheck = await requireApprovedTeacherOrAdmin(supabase, user.id, school.id);
   if (!authCheck.ok) {
     return authCheck;
+  }
+
+  const rl = await checkRateLimit(`lectures:publish:${user.id}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات نشر متكررة، يرجى الانتظار قليلاً.");
   }
 
   const isTeacherOnly = authCheck.data.role === "teacher";
@@ -416,6 +425,14 @@ export async function publishLectureAction(
     return authCheck;
   }
 
+  const rl = await checkRateLimit(`lectures:publish:${user.id}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات نشر متكررة، يرجى الانتظار قليلاً.");
+  }
+
   const shareToken = randomBytes(12).toString("base64url");
 
   const { data: inserted, error: insertError } = await supabase
@@ -517,7 +534,15 @@ export async function updateLectureAccessAction(
     return authCheck;
   }
 
-  const { error: updateErr } = await supabase
+  const rl = await checkRateLimit(`lectures:publish:${user.id}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات نشر متكررة، يرجى الانتظار قليلاً.");
+  }
+
+  let updateQuery = supabase
     .from("lectures")
     .update({
       title_ar: input.titleAr,
@@ -528,6 +553,12 @@ export async function updateLectureAccessAction(
     })
     .eq("id", input.lectureId)
     .eq("school_id", school.id);
+
+  if (authCheck.data.role === "teacher") {
+    updateQuery = updateQuery.eq("teacher_id", user.id);
+  }
+
+  const { error: updateErr } = await updateQuery;
 
   if (updateErr) {
     return err("INTERNAL_ERROR", updateErr.message);
@@ -586,11 +617,25 @@ export async function deleteLectureAction(
     return authCheck;
   }
 
-  const { error: delErr } = await supabase
+  const rl = await checkRateLimit(`lectures:publish:${user.id}`, {
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات نشر متكررة، يرجى الانتظار قليلاً.");
+  }
+
+  let deleteQuery = supabase
     .from("lectures")
     .delete()
     .eq("id", parsed.data.lectureId)
     .eq("school_id", school.id);
+
+  if (authCheck.data.role === "teacher") {
+    deleteQuery = deleteQuery.eq("teacher_id", user.id);
+  }
+
+  const { error: delErr } = await deleteQuery;
 
   if (delErr) {
     return err("INTERNAL_ERROR", delErr.message);
@@ -618,7 +663,11 @@ export async function getSchoolLecturesCatalog(
 
   if (user) {
     const [{ data: profile }, { data: checkedBookings }] = await Promise.all([
-      supabase.from("profiles").select("role, school_id").eq("id", user.id).maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("role, school_id, is_active")
+        .eq("id", user.id)
+        .maybeSingle(),
       supabase
         .from("bookings")
         .select("session_id")
@@ -627,7 +676,7 @@ export async function getSchoolLecturesCatalog(
         .eq("status", "checked_in"),
     ]);
 
-    userRole = profile?.role ?? null;
+    userRole = profile?.is_active ? (profile.role ?? null) : null;
     checkedInSessionIds = new Set(
       (checkedBookings ?? []).map((b) => b.session_id)
     );
@@ -921,9 +970,10 @@ export async function unlockSecretLectureAction(
     return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "كلمة المرور مطلوبة.");
   }
 
+  const clientIp = await getClientIpHint();
   const rl = await checkRateLimit(
-    `secret-lecture:${parsed.data.schoolSlug}:${parsed.data.shareToken}`,
-    { limit: 12, windowMs: 300_000, prefix: "modarrag:secret" }
+    `secret-lecture:${clientIp}:${parsed.data.schoolSlug}:${parsed.data.shareToken}`,
+    { limit: 10, windowMs: 300_000, prefix: "modarrag:secret" }
   );
 
   if (!rl.allowed) {

@@ -50,10 +50,10 @@ export function StudentAccessGuard({
       <CardContent className="flex flex-col gap-5">
         <p className="text-base leading-relaxed text-[var(--text-secondary)]">
           {isUnauthorized
-            ? "ادخل بحسابك أو جرّب حساب الطالب الجاهز لمشاهدة الحصص المتاحة وحجز مقعدك باسمك."
+            ? "يرجى تسجيل الدخول للمتابعة."
             : isForbidden
               ? userRole
-                ? `أنت مسجل حالياً بصلاحية (${getUserRoleLabel(userRole, "ar")}). اختر حساب الطالب إذا أردت تجربة الحجز.`
+                ? `الحساب الحالي (${getUserRoleLabel(userRole, "ar")}) لا يملك صلاحية حجز الطالب.`
                 : error.message
               : error.message}
         </p>
@@ -64,7 +64,7 @@ export function StudentAccessGuard({
             className={buttonVariants({ variant: "emerald", size: "lg" })}
           >
             <LogIn className="h-5 w-5" />
-            <span>تسجيل الدخول</span>
+            <span>دخول</span>
           </Link>
 
           <Link
@@ -72,7 +72,7 @@ export function StudentAccessGuard({
             className={buttonVariants({ variant: "outline", size: "lg" })}
           >
             <ArrowRight className="h-5 w-5" />
-            <span>العودة لصفحة المدرسة</span>
+            <span>المدرسة</span>
           </Link>
         </div>
       </CardContent>

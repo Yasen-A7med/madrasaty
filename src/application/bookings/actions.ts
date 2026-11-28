@@ -468,8 +468,8 @@ export async function bookStudentSeatAction(input: {
     return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً لحجز مكانك.");
   }
 
-  const turnstileOk = await verifyTurnstileToken(parsed.data.turnstileToken);
-  if (!turnstileOk) {
+  const turnstileRes = await verifyTurnstileToken(parsed.data.turnstileToken);
+  if (!turnstileRes.ok) {
     return err("FORBIDDEN", "فشل التحقق الأمني، يرجى إعادة المحاولة.");
   }
 

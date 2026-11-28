@@ -5,6 +5,9 @@ import { z } from "zod";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import type { TeacherApprovalStatus } from "@/infrastructure/supabase/database.types";
+import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
+import { getClientIpHint } from "@/infrastructure/security/request-ip";
+import { verifyTurnstileToken } from "@/infrastructure/security/turnstile";
 import {
   createSupabaseServerClient,
   getAuthenticatedUser,
@@ -91,6 +94,7 @@ const teacherSignupSchema = z.object({
   experienceYears: z.coerce.number().int().min(0).max(50).default(0),
   targetSchoolId: z.string().uuid().optional().nullable(),
   applicationNoteAr: z.string().trim().max(400).optional().nullable(),
+  turnstileToken: z.string().trim().min(1).optional(),
 });
 
 const applyToSchoolSchema = z.object({
@@ -121,6 +125,20 @@ export async function signUpTeacherWithOtpAction(
   }
 
   const input = parsed.data;
+  const turnstileRes = await verifyTurnstileToken(input.turnstileToken);
+  if (!turnstileRes.ok) {
+    return err("FORBIDDEN", "تعذر التحقق الأمني من الطلب.");
+  }
+
+  const clientIp = await getClientIpHint();
+  const limit = await checkRateLimit(
+    `auth:teacher_signup:${clientIp}:${input.email.toLowerCase()}`,
+    { limit: 8, windowMs: 120_000 }
+  );
+  if (!limit.allowed) {
+    return err("RATE_LIMITED", "محاولات تسجيل متكررة، يرجى الانتظار قليلاً.");
+  }
+
   const supabase = await createSupabaseServerClient();
 
   if (input.targetSchoolId) {
@@ -322,6 +340,14 @@ export async function applyTeacherToSchoolAction(
   const user = await getAuthenticatedUser();
   if (!user) {
     return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
+  }
+
+  const rl = await checkRateLimit(`teacher:apply:${user.id}`, {
+    limit: 15,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "طلبات متكررة، يرجى الانتظار قليلاً.");
   }
 
   const supabase = await createSupabaseServerClient();

@@ -147,14 +147,9 @@ export function TeacherMultiSchoolPortalClient({
       {/* Section 1: Approved Schools */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-extrabold text-[var(--text-primary)]">
-              مدارسك المعتمدة ({formatArabicNumber(data.approvedSchools.length)})
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)]">
-              اختر أي مدرسة معتمدة لإدارة الحصص، حجز القاعات، تحضير الطلاب، ونشر روابط المحاضرات بشكل مستقل
-            </p>
-          </div>
+          <h2 className="text-xl font-extrabold text-[var(--text-primary)]">
+            المدارس المعتمدة ({formatArabicNumber(data.approvedSchools.length)})
+          </h2>
         </div>
 
         {data.approvedSchools.length === 0 ? (
@@ -162,18 +157,15 @@ export function TeacherMultiSchoolPortalClient({
             <div className="art-pedestal h-20 w-20 rounded-2xl p-2">
               <Image
                 src="/images/empty-calm-3d.webp"
-                alt="لا توجد مدارس معتمدة بعد"
+                alt="لا توجد مدارس معتمدة"
                 width={72}
                 height={72}
                 className="h-full w-full object-contain"
               />
             </div>
             <h3 className="text-base font-extrabold text-[var(--text-primary)]">
-              لم يتم اعتمادك في أي مدرسة بعد
+              لا توجد مدارس معتمدة بعد
             </h3>
-            <p className="max-w-md text-sm text-[var(--text-secondary)]">
-              تقدّم بطلب انضمام لإحدى المدارس المتاحة بالأسفل، وبمجرد موافقة مدير المدرسة ستظهر لك هنا فوراً.
-            </p>
           </Card>
         ) : (
           <MotionStaggerGrid className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -263,14 +255,9 @@ export function TeacherMultiSchoolPortalClient({
       {/* Section 2: Available Schools to Apply */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-extrabold text-[var(--text-primary)]">
-              المدارس المتاحة للانضمام ({formatArabicNumber(data.availableSchools.length)})
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)]">
-              قدّم طلب انضمام لأي مدرسة ثانوية أخرى للعمل بها واستقبال طلاب البكالوريا
-            </p>
-          </div>
+          <h2 className="text-xl font-extrabold text-[var(--text-primary)]">
+            المدارس المتاحة ({formatArabicNumber(data.availableSchools.length)})
+          </h2>
           <div className="w-full sm:w-72">
             <Input
               placeholder="ابحث باسم المدرسة أو المحافظة..."

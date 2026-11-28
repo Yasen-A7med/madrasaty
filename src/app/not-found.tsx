@@ -15,11 +15,8 @@ export default function NotFound() {
           404
         </p>
         <h1 className="mt-2 text-2xl font-bold text-[var(--text-primary)]">
-          هذه الصفحة غير موجودة
+          الصفحة غير موجودة
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-[var(--text-secondary)]">
-          ربما تم نقل الرابط أو كتابته بشكل مختلف. يمكنك العودة للرئيسية أو الدخول مباشرة لمدرستك.
-        </p>
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
@@ -27,14 +24,14 @@ export default function NotFound() {
             className={buttonVariants({ variant: "emerald", size: "lg" })}
           >
             <Home className="h-5 w-5" />
-            <span>العودة للرئيسية</span>
+            <span>الرئيسية</span>
           </Link>
           <Link
             href="/s/ali-bin-abi-talib"
             className={buttonVariants({ variant: "outline", size: "lg" })}
           >
             <School className="h-5 w-5" />
-            <span>صفحة المدرسة</span>
+            <span>المدرسة</span>
           </Link>
         </div>
       </div>

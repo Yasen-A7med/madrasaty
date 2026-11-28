@@ -274,20 +274,12 @@ export function CalHallBookingGrid({
       {/* Left 7 Cols: Flexible Date & Time Picker */}
       <div className="flex flex-col gap-5 lg:col-span-7">
         <MotionReveal>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="primary" size="md">
-              نظام جدولة مرن بلا حد زمني
-            </Badge>
-            <Badge variant="info" size="md">
-              حضوري + أونلاين سعة مفتوحة
-            </Badge>
-          </div>
+          <Badge variant="info" size="md">
+            حضوري · أونلاين
+          </Badge>
           <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
-            جدولة حصة جديدة أو سلسلة مواعيد
+            جدولة حصة
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            اختر أي تاريخ قادم بحرية، وحدد القاعة المدرسية أو فعّل البث الأونلاين المفتوح
-          </p>
         </MotionReveal>
 
         {/* Delivery Mode Switch */}

@@ -107,11 +107,8 @@ export function SchoolLecturesClient({ data }: SchoolLecturesClientProps) {
               {data.schoolNameAr}
             </Badge>
             <h1 className="mt-2.5 text-2xl font-extrabold text-white sm:text-3xl">
-              مكتبة المحاضرات المسجلة
+              المحاضرات المسجلة
             </h1>
-            <p className="mt-1 text-sm text-slate-300">
-              محاضرات المراجعة العامة والحصص المخصصة لمن حضر بالمدرسة أو الأونلاين
-            </p>
           </div>
 
           <Link
@@ -123,15 +120,8 @@ export function SchoolLecturesClient({ data }: SchoolLecturesClientProps) {
                 "border-white/25 bg-white/10 text-white hover:bg-white/20 shrink-0",
             })}
           >
-            جدول الحصص
+            الحصص
           </Link>
-        </div>
-
-        <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.06] px-3.5 py-2 text-xs font-medium text-cyan-200">
-          <Lock className="h-3.5 w-3.5 text-amber-300 shrink-0" />
-          <span>
-            المحاضرات السرية مخفية تماماً هنا وتُفتح بالرابط وكلمة المرور من المعلم
-          </span>
         </div>
       </MotionReveal>
 
@@ -151,11 +141,8 @@ export function SchoolLecturesClient({ data }: SchoolLecturesClientProps) {
         <Card className="rounded-3xl p-10 text-center">
           <Video className="mx-auto h-10 w-10 text-[#2563EB] dark:text-cyan-400" />
           <h2 className="mt-3 text-xl font-bold text-[var(--text-primary)]">
-            لا توجد محاضرات مسجلة حالياً
+            لا توجد محاضرات حالياً
           </h2>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            عند رفع المعلمين لمقاطع المراجعة ستظهر هنا مباشرة.
-          </p>
         </Card>
       ) : (
         <MotionStaggerGrid className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">

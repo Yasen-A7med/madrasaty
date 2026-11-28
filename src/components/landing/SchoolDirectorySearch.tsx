@@ -44,14 +44,9 @@ export function SchoolDirectorySearch({ schools }: SchoolDirectorySearchProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
-            ابحث عن مدرستك
-          </h2>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            اكتب اسم المدرسة أو المحافظة للدخول مباشرةً
-          </p>
-        </div>
+        <h2 className="text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
+          المدارس
+        </h2>
 
         <Input
           value={query}

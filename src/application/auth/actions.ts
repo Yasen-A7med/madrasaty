@@ -6,6 +6,7 @@ import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
+import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { verifyTurnstileToken } from "@/infrastructure/security/turnstile";
 import {
   createSupabaseServerClient,
@@ -41,40 +42,6 @@ const verifyOtpSchema = z.object({
 
 const resendOtpSchema = z.object({
   email: z.string().trim().email("البريد الإلكتروني غير صالح."),
-});
-
-export type DemoRoleKey =
-  | "school_admin"
-  | "teacher_101"
-  | "student_201"
-  | "student_202";
-
-const DEMO_CREDENTIALS: Record<DemoRoleKey, { email: string; password: string }> = {
-  school_admin: {
-    email: "admin-ad101@ali-bin-abi-talib.modarrag.app",
-    password: "Modarrag@2026!",
-  },
-  teacher_101: {
-    email: "teacher-t101@ali-bin-abi-talib.modarrag.app",
-    password: "Modarrag@2026!",
-  },
-  student_201: {
-    email: "student-s201@ali-bin-abi-talib.modarrag.app",
-    password: "Modarrag@2026!",
-  },
-  student_202: {
-    email: "student-s202@ali-bin-abi-talib.modarrag.app",
-    password: "Modarrag@2026!",
-  },
-};
-
-const demoRoleKeySchema = z.object({
-  roleKey: z.enum([
-    "school_admin",
-    "teacher_101",
-    "student_201",
-    "student_202",
-  ]),
 });
 
 function resolveRedirectPath(
@@ -124,7 +91,11 @@ export async function signInWithPasswordAction(input: {
     );
   }
 
-  const limit = await checkRateLimit(`auth:login:${parsed.data.email.toLowerCase()}`);
+  const clientIp = await getClientIpHint();
+  const limit = await checkRateLimit(`auth:login:${clientIp}:${parsed.data.email.toLowerCase()}`, {
+    limit: 12,
+    windowMs: 60_000,
+  });
   if (!limit.allowed) {
     return err("RATE_LIMITED", "محاولات دخول متكررة، يرجى الانتظار قليلاً.");
   }
@@ -179,22 +150,6 @@ export async function signInWithPasswordAction(input: {
   });
 }
 
-export async function signInDemoRoleAction(input: {
-  roleKey: DemoRoleKey;
-}): Promise<ActionResult<{ redirectTo: string }>> {
-  const parsed = demoRoleKeySchema.safeParse(input);
-  if (!parsed.success) {
-    return err("VALIDATION_ERROR", "الحساب التجريبي المختار غير صالح.");
-  }
-
-  const credentials = DEMO_CREDENTIALS[parsed.data.roleKey];
-  const res = await signInWithPasswordAction(credentials);
-  if (!res.ok) {
-    return res;
-  }
-  return ok({ redirectTo: res.data.redirectTo });
-}
-
 /**
  * Creates a real Student account in Supabase Auth with full Baccalaureate profile metadata
  * and sends a real mandatory Email OTP verification code before activation.
@@ -210,12 +165,16 @@ export async function signUpStudentWithOtpAction(
     );
   }
 
-  const turnstileOk = await verifyTurnstileToken(parsed.data.turnstileToken);
-  if (!turnstileOk) {
+  const turnstileRes = await verifyTurnstileToken(parsed.data.turnstileToken);
+  if (!turnstileRes.ok) {
     return err("FORBIDDEN", "تعذر التحقق الأمني من الطلب.");
   }
 
-  const limit = await checkRateLimit(`auth:signup:${parsed.data.email.toLowerCase()}`);
+  const clientIp = await getClientIpHint();
+  const limit = await checkRateLimit(`auth:signup:${clientIp}:${parsed.data.email.toLowerCase()}`, {
+    limit: 8,
+    windowMs: 120_000,
+  });
   if (!limit.allowed) {
     return err("RATE_LIMITED", "محاولات تسجيل متكررة، يرجى الانتظار قليلاً.");
   }

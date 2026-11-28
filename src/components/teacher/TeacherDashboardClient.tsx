@@ -275,17 +275,14 @@ export function TeacherDashboardClient({
         {ownSessions.length === 0 ? (
           <Card className="flex flex-col items-center justify-center gap-3 p-8 text-center">
             <p className="text-base font-bold text-[var(--text-primary)]">
-              لا توجد حصص مجدولة لك في هذه المدرسة حتى الآن
-            </p>
-            <p className="text-sm text-[var(--text-secondary)]">
-              ابدأ بجدولة أول حصة حضورية أو أونلاين مفتوحة السعة لطلاب البكالوريا.
+              لا توجد حصص مجدولة
             </p>
             <Link
               href={`/s/${schoolSlug}/teacher/book-hall`}
               className={buttonVariants({ variant: "primary", size: "md" })}
             >
               <CalendarPlus className="h-4 w-4" />
-              <span>احجز قاعة أو حصة أونلاين</span>
+              <span>جدولة حصة</span>
             </Link>
           </Card>
         ) : (

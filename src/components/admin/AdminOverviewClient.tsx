@@ -222,9 +222,6 @@ export function AdminOverviewClient({
           <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white sm:text-3xl">
             {school.nameAr}
           </h1>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            لوحة متابعة انتظام الحصص، إشغال المدرجات، واعتماد المعلمين
-          </p>
         </div>
 
         <a

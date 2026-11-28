@@ -391,12 +391,9 @@ export function TeacherLecturesClient({ data }: TeacherLecturesClientProps) {
                 <Video className="h-6 w-6 text-[#2563EB] dark:text-cyan-300" />
                 <span>نشر محاضرة مسجلة</span>
               </CardTitle>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                بنظام الروابط الذكية المضمّنة — الصق رابط YouTube أو Google Drive أو Vimeo أو Loom وسيتعرّف النظام عليه تلقائياً.
-              </p>
             </div>
             <Badge variant="primary" size="md">
-              {formatArabicNumber(lectures.length)} محاضرة منشورة
+              {formatArabicNumber(lectures.length)} محاضرة
             </Badge>
           </CardHeader>
 

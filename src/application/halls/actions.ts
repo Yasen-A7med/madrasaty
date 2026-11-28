@@ -71,12 +71,17 @@ async function requireSchoolAdmin(
 ): Promise<ActionResult<{ userId: string }>> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id")
+    .select("role, school_id, is_active")
     .eq("id", userId)
-    .single();
+    .maybeSingle();
 
-  if (!profile || profile.role !== "school_admin" || profile.school_id !== schoolId) {
-    return err("FORBIDDEN", "School admin access required");
+  if (
+    !profile ||
+    !profile.is_active ||
+    profile.role !== "school_admin" ||
+    profile.school_id !== schoolId
+  ) {
+    return err("FORBIDDEN", "هذه الصلاحية مخصصة لإدارة هذه المدرسة فقط.");
   }
 
   return ok({ userId });

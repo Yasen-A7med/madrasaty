@@ -145,8 +145,7 @@ export function StudentPortalClient({
   const handleBookSeat = async (session: StudentPortalSession) => {
     if (userRole && userRole !== "student") {
       toast({
-        title: "وضع المعاينة",
-        description: "الحجز متاح لحسابات الطلاب فقط — يمكنك تجربة حساب طالب من صفحة الدخول.",
+        title: "الحجز للطلاب فقط",
         variant: "info",
       });
       return;
@@ -337,9 +336,6 @@ export function StudentPortalClient({
               <h1 className="mt-1.5 text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
                 أهلاً، {portalData.studentName}
               </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                احجز حصتك بالاسم داخل المدرج أو أونلاين بضغطة واحدة
-              </p>
             </div>
           </div>
 
@@ -538,11 +534,8 @@ export function StudentPortalClient({
             <Card className="rounded-3xl p-10 text-center">
               <Users className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
               <h2 className="mt-3 text-lg font-bold text-[var(--text-primary)]">
-                لا توجد حصص متاحة في هذا التصنيف حالياً
+                لا توجد حصص متاحة حالياً
               </h2>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                جرّب اختيار «الكل» أو تصفح المحاضرات المسجلة للمدرسة.
-              </p>
             </Card>
           ) : (
             <MotionStaggerGrid className="grid grid-cols-1 gap-4 md:grid-cols-2">

@@ -19,13 +19,11 @@ import {
   Phone,
   RefreshCw,
   School,
-  Sparkles,
   User,
 } from "lucide-react";
 import type { AccountSchoolCatalogItem } from "@/application/account/actions";
 import {
   resendSignupOtpAction,
-  signInDemoRoleAction,
   signInWithPasswordAction,
   verifySignupOtpAction,
 } from "@/application/auth/actions";
@@ -45,8 +43,7 @@ export interface TeacherAuthClientProps {
 }
 
 /**
- * Dedicated Teacher Login & Teacher Registration (with Email OTP & initial school request)
- * leading to the multi-school /teacher portal.
+ * Dedicated production Teacher Login & Teacher Registration (with Email OTP verification).
  */
 export function TeacherAuthClient({
   mode,
@@ -74,7 +71,6 @@ export function TeacherAuthClient({
   const [otpToken, setOtpToken] = React.useState("");
   const [cooldown, setCooldown] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
-  const [demoLoading, setDemoLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
 
@@ -95,34 +91,13 @@ export function TeacherAuthClient({
         return;
       }
       toast({
-        title: "مرحباً بك في بوابة المعلم",
-        description: "تم تسجيل الدخول بنجاح.",
+        title: "تم تسجيل الدخول",
         variant: "success",
       });
       router.push(res.data.redirectTo);
       router.refresh();
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDemoTeacher = async () => {
-    setErrorMessage(null);
-    setDemoLoading(true);
-    try {
-      const res = await signInDemoRoleAction({ roleKey: "teacher_101" });
-      if (!res.ok) {
-        setErrorMessage(res.error.message);
-        return;
-      }
-      toast({
-        title: "تم الدخول بحساب المعلم التجريبي",
-        variant: "success",
-      });
-      router.push("/teacher");
-      router.refresh();
-    } finally {
-      setDemoLoading(false);
     }
   };
 
@@ -151,8 +126,8 @@ export function TeacherAuthClient({
       setCooldown(45);
       setStep("otp");
       toast({
-        title: "تم إرسال رمز التحقق للمعلم",
-        description: `أدخل الرمز المرسل إلى ${res.data.email} لتفعيل الحساب.`,
+        title: "أُرسل رمز التحقق",
+        description: res.data.email,
         variant: "success",
       });
     } finally {
@@ -174,8 +149,7 @@ export function TeacherAuthClient({
         return;
       }
       toast({
-        title: "تم تفعيل حساب المعلم بنجاح ✓",
-        description: "يمكنك الآن التقديم على المدارس ومتابعة حالة الاعتماد.",
+        title: "تم تفعيل الحساب",
         variant: "success",
       });
       router.push("/teacher");
@@ -185,7 +159,7 @@ export function TeacherAuthClient({
     }
   };
 
-  const handleResendOtp = async () => {
+  const handleResend = async () => {
     if (cooldown > 0) return;
     setResending(true);
     setErrorMessage(null);
@@ -196,17 +170,17 @@ export function TeacherAuthClient({
         return;
       }
       setCooldown(45);
-      toast({ title: "تم إرسال رمز تحقق جديد ✓", variant: "success" });
+      toast({ title: "أُعيد إرسال الرمز", variant: "success" });
     } finally {
       setResending(false);
     }
   };
 
   return (
-    <MotionReveal className="w-full max-w-[580px]">
+    <MotionReveal className="w-full max-w-[540px]">
       <div className="rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_24px_60px_-20px_rgba(10,31,68,0.14)] sm:p-8 dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
         <div className="flex flex-col items-center text-center">
-          <div className="art-pedestal flex h-18 w-18 items-center justify-center rounded-2xl p-2">
+          <div className="art-pedestal flex h-16 w-16 items-center justify-center rounded-2xl p-2">
             <Image
               src={
                 step === "otp"
@@ -223,26 +197,21 @@ export function TeacherAuthClient({
 
           <Badge variant="success" size="sm" className="mt-4">
             <GraduationCap className="h-3.5 w-3.5" />
-            <span>بوابة المعلم متعددة المدارس · تانية ثانوي بكالوريا</span>
+            <span>بوابة المعلم · البكالوريا</span>
           </Badge>
 
           <h1 className="mt-2.5 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
             {step === "otp"
-              ? "تفعيل حساب المعلم عبر البريد (OTP)"
+              ? "تفعيل البريد الإلكتروني"
               : mode === "login"
                 ? "تسجيل دخول المعلم"
-                : "إنشاء حساب معلم جديد"}
+                : "إنشاء حساب معلم"}
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {step === "otp"
-              ? `أدخل رمز التحقق الرقمي المرسل إلى ${email}`
-              : mode === "login"
-                ? "ادخل لمتابعة مدارسك المعتمدة والتقديم للعمل في مدارس جديدة"
-                : "سجّل بياناتك المهنية وتخصصك في البكالوريا للتقديم في المدارس"}
-          </p>
+          {step === "otp" && (
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">{email}</p>
+          )}
         </div>
 
-        {/* Mode Switcher */}
         {step === "form" && (
           <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-1">
             <Link
@@ -254,7 +223,7 @@ export function TeacherAuthClient({
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               )}
             >
-              دخول المعلم
+              دخول
             </Link>
             <Link
               href="/teacher/register"
@@ -265,7 +234,7 @@ export function TeacherAuthClient({
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               )}
             >
-              تسجيل معلم جديد
+              حساب جديد
             </Link>
           </div>
         )}
@@ -283,7 +252,7 @@ export function TeacherAuthClient({
         {step === "otp" ? (
           <form onSubmit={handleVerifyOtp} className="mt-6 flex flex-col gap-4">
             <Input
-              label="رمز التحقق المرسل إلى البريد الإلكتروني"
+              label="رمز التحقق"
               type="text"
               dir="ltr"
               inputMode="numeric"
@@ -292,7 +261,7 @@ export function TeacherAuthClient({
               placeholder="123456"
               value={otpToken}
               onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, "").slice(0, 8))}
-              startIcon={<KeyRound className="h-5 w-5" />}
+              startAdornment={<KeyRound className="h-5 w-5" />}
               className="text-center text-xl font-bold tracking-[0.28em]"
               disabled={loading}
             />
@@ -304,20 +273,21 @@ export function TeacherAuthClient({
               fullWidth
               loading={loading}
               leftIcon={<CheckCircle2 className="h-5 w-5" />}
+              className="min-h-[52px]"
             >
-              تأكيد الرمز ودخول بوابة المدارس
+              تأكيد
             </Button>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
               <button
                 type="button"
                 disabled={cooldown > 0 || resending}
-                onClick={handleResendOtp}
+                onClick={handleResend}
                 className="inline-flex cursor-pointer items-center gap-1.5 font-bold text-[#2563EB] hover:underline disabled:opacity-50 dark:text-cyan-300"
               >
                 <RefreshCw className={cn("h-3.5 w-3.5", resending && "animate-spin")} />
                 <span>
-                  {cooldown > 0 ? `إعادة الإرسال بعد ${cooldown} ث` : "إعادة إرسال الرمز"}
+                  {cooldown > 0 ? `${cooldown} ث` : "إعادة الإرسال"}
                 </span>
               </button>
               <button
@@ -325,7 +295,7 @@ export function TeacherAuthClient({
                 onClick={() => setStep("form")}
                 className="cursor-pointer font-semibold text-[var(--text-muted)]"
               >
-                تعديل البيانات ←
+                رجوع
               </button>
             </div>
           </form>
@@ -336,7 +306,7 @@ export function TeacherAuthClient({
                 <GoogleSignInButton nextPath="/teacher" />
                 <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--text-muted)]">
                   <span className="h-px flex-1 bg-[var(--border-hairline)]" />
-                  <span>أو ببريد المعلم المسجل</span>
+                  <span>أو بالبريد</span>
                   <span className="h-px flex-1 bg-[var(--border-hairline)]" />
                 </div>
               </div>
@@ -347,23 +317,25 @@ export function TeacherAuthClient({
                 label="البريد الإلكتروني"
                 type="email"
                 dir="ltr"
+                autoComplete="email"
                 required
-                placeholder="teacher@school.edu.eg"
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                startIcon={<Mail className="h-5 w-5" />}
-                disabled={loading || demoLoading}
+                startAdornment={<Mail className="h-5 w-5" />}
+                disabled={loading}
               />
 
               <Input
                 label="كلمة المرور"
                 type={showPassword ? "text" : "password"}
                 dir="ltr"
+                autoComplete="current-password"
                 required
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                startIcon={<Lock className="h-5 w-5" />}
+                startAdornment={<Lock className="h-5 w-5" />}
                 endAdornment={
                   <button
                     type="button"
@@ -374,7 +346,7 @@ export function TeacherAuthClient({
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 }
-                disabled={loading || demoLoading}
+                disabled={loading}
               />
 
               <Button
@@ -383,37 +355,22 @@ export function TeacherAuthClient({
                 size="lg"
                 fullWidth
                 loading={loading}
-                disabled={demoLoading}
                 className="mt-1 min-h-[50px]"
               >
-                دخول بوابة المعلم
+                دخول
               </Button>
             </form>
-
-            <div className="mt-5 border-t border-[var(--border-hairline)] pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                size="md"
-                fullWidth
-                loading={demoLoading}
-                onClick={handleDemoTeacher}
-                leftIcon={<Sparkles className="h-4 w-4 text-emerald-600" />}
-              >
-                تجربة حساب معلم معتمد (T-101)
-              </Button>
-            </div>
           </>
         ) : (
           <form onSubmit={handleRegister} className="mt-5 flex flex-col gap-3.5">
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <Input
-                label="الاسم الكامل للمعلم"
+                label="الاسم الكامل"
                 required
-                placeholder="أ. محمد عبد الرحمن"
+                placeholder="الاسم الثلاثي"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                startIcon={<User className="h-5 w-5" />}
+                startAdornment={<User className="h-5 w-5" />}
                 disabled={loading}
               />
 
@@ -426,34 +383,34 @@ export function TeacherAuthClient({
                 placeholder="01012345678"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                startIcon={<Phone className="h-5 w-5" />}
+                startAdornment={<Phone className="h-5 w-5" />}
                 disabled={loading}
               />
-            </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <Input
-                label="البريد الإلكتروني (لتلقي رمز التحقق)"
+                label="البريد الإلكتروني"
                 type="email"
                 dir="ltr"
+                autoComplete="email"
                 required
-                placeholder="teacher@email.com"
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                startIcon={<Mail className="h-5 w-5" />}
+                startAdornment={<Mail className="h-5 w-5" />}
                 disabled={loading}
               />
 
               <Input
-                label="كلمة المرور (٨ أحرف فأكثر)"
+                label="كلمة المرور"
                 type={showPassword ? "text" : "password"}
                 dir="ltr"
+                autoComplete="new-password"
                 required
                 minLength={8}
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                startIcon={<Lock className="h-5 w-5" />}
+                startAdornment={<Lock className="h-5 w-5" />}
                 endAdornment={
                   <button
                     type="button"
@@ -471,12 +428,12 @@ export function TeacherAuthClient({
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
               <div className="sm:col-span-2">
                 <Input
-                  label="التخصص الدراسي"
+                  label="التخصص"
                   required
-                  placeholder="مثال: الفيزياء — بكالوريا"
+                  placeholder="الفيزياء"
                   value={specialtyAr}
                   onChange={(e) => setSpecialtyAr(e.target.value)}
-                  startIcon={<BookOpen className="h-5 w-5" />}
+                  startAdornment={<BookOpen className="h-5 w-5" />}
                   disabled={loading}
                 />
               </div>
@@ -484,9 +441,9 @@ export function TeacherAuthClient({
               <Input
                 label="سنوات الخبرة"
                 type="number"
-                dir="ltr"
                 min={0}
                 max={50}
+                dir="ltr"
                 required
                 value={experienceYears}
                 onChange={(e) => setExperienceYears(e.target.value)}
@@ -495,45 +452,42 @@ export function TeacherAuthClient({
             </div>
 
             <Input
-              label="المؤهل العلمي والدرجة"
+              label="المؤهل العلمي"
               required
-              placeholder="مثال: بكالوريوس علوم وتربية · ماجستير فيزياء"
+              placeholder="بكالوريوس علوم وتربية"
               value={qualificationsAr}
               onChange={(e) => setQualificationsAr(e.target.value)}
-              startIcon={<Award className="h-5 w-5" />}
+              startAdornment={<Award className="h-5 w-5" />}
               disabled={loading}
             />
 
-            {schoolsCatalog.length > 0 && (
-              <div className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4">
-                <label className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
-                  <School className="h-4 w-4 text-[#2563EB]" />
-                  <span>التقديم المبدئي لمدرسة (يمكنك التقديم لمدارس أخرى لاحقاً)</span>
-                </label>
-                <select
-                  value={targetSchoolId}
-                  onChange={(e) => setTargetSchoolId(e.target.value)}
-                  disabled={loading}
-                  className="min-h-[46px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-sm font-semibold text-[var(--text-primary)]"
-                >
-                  <option value="">تخطي الآن والتصفح من داخل البوابة</option>
-                  {schoolsCatalog.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nameAr} — {s.governorate}
-                    </option>
-                  ))}
-                </select>
-                {targetSchoolId && (
-                  <Input
-                    label="نبذة أو رسالة لإدارة المدرسة (اختياري)"
-                    placeholder="خبرتي في تدريس الصف الثاني الثانوي بنظام البكالوريا..."
-                    value={applicationNoteAr}
-                    onChange={(e) => setApplicationNoteAr(e.target.value)}
-                    disabled={loading}
-                  />
-                )}
-              </div>
-            )}
+            <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-3.5">
+              <label className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
+                <School className="h-4 w-4 text-[#2563EB]" />
+                <span>المدرسة (اختياري)</span>
+              </label>
+              <select
+                value={targetSchoolId}
+                onChange={(e) => setTargetSchoolId(e.target.value)}
+                disabled={loading}
+                className="min-h-[46px] w-full rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-semibold text-[var(--text-primary)] focus:border-[#2563EB] focus:outline-none"
+              >
+                <option value="">تخطي الآن</option>
+                {schoolsCatalog.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nameAr} — {s.governorate}
+                  </option>
+                ))}
+              </select>
+
+              <Input
+                label="نبذة مختصرة (اختياري)"
+                placeholder="ملخص الخبرة التدريسية"
+                value={applicationNoteAr}
+                onChange={(e) => setApplicationNoteAr(e.target.value)}
+                disabled={loading}
+              />
+            </div>
 
             <Button
               type="submit"
@@ -541,26 +495,20 @@ export function TeacherAuthClient({
               size="lg"
               fullWidth
               loading={loading}
-              rightIcon={<ArrowLeft className="h-5 w-5" />}
               className="mt-1 min-h-[52px]"
             >
-              إرسال رمز التحقق وإنشاء حساب المعلم
+              <span>إنشاء حساب</span>
+              <ArrowLeft className="h-5 w-5" />
             </Button>
           </form>
         )}
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4 text-xs">
-          <Link
-            href="/login"
-            className="font-bold text-[#2563EB] hover:underline dark:text-cyan-300"
-          >
-            دخول الطلاب وإدارة المدرسة ←
+        <div className="mt-6 flex items-center justify-between border-t border-[var(--border-hairline)] pt-4 text-xs">
+          <Link href="/login" className="font-bold text-[#2563EB] hover:underline dark:text-cyan-300">
+            دخول الطلاب
           </Link>
-          <Link
-            href="/"
-            className="font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-          >
-            العودة للرئيسية
+          <Link href="/" className="text-[var(--text-muted)] hover:text-[var(--text-primary)]">
+            الرئيسية
           </Link>
         </div>
       </div>

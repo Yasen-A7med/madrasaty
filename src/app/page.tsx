@@ -1,13 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Globe2,
-  GraduationCap,
-  School,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, GraduationCap, Users } from "lucide-react";
 import { getCurrentUserContext } from "@/application/auth/actions";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
 import { HeroShowcase } from "@/components/landing/HeroShowcase";
@@ -24,30 +16,9 @@ import {
 } from "@/infrastructure/supabase/catalog";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { getPublicEnv } from "@/lib/env";
-import { formatArabicNumber, getUserRoleLabel } from "@/lib/formatters";
+import { getUserRoleLabel } from "@/lib/formatters";
 
 export const dynamic = "force-dynamic";
-
-const STEPS = [
-  {
-    stepNum: "1",
-    title: "اختر المدرسة والمسار",
-    desc: "حساب فعلي للصف الثاني الثانوي (نظام البكالوريا المصرية) عبر البريد.",
-    image: "/images/step-school-3d.webp",
-  },
-  {
-    stepNum: "2",
-    title: "احجز مدرجاً أو أونلاين",
-    desc: "مقاعد مدرسية منضبطة السعة أو حصص أونلاين مفتوحة الاستيعاب.",
-    image: "/images/step-seat-3d.webp",
-  },
-  {
-    stepNum: "3",
-    title: "تحضير فوري بالاسم",
-    desc: "يحضر الطالب باسمه مباشرةً مع إمكانية متابعة المحاضرات المسجلة.",
-    image: "/images/step-attend-3d.webp",
-  },
-] as const;
 
 export default async function HomePage() {
   const env = getPublicEnv();
@@ -86,9 +57,6 @@ export default async function HomePage() {
   const tracks = (catalog?.tracks ?? []).filter(
     (t) => !bacGradeId || t.grade_id === bacGradeId
   );
-  const commonSubjects = (catalog?.subjects ?? []).filter(
-    (s) => s.subject_type === "common" && (!bacGradeId || s.grade_id === bacGradeId)
-  );
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -96,12 +64,12 @@ export default async function HomePage() {
         brandHref="/"
         links={[
           { href: "/", label: "الرئيسية", active: true },
-          { href: schoolPortalHref, label: "بوابة المدرسة" },
+          { href: schoolPortalHref, label: "المدرسة" },
           {
             href: primarySchool ? `/s/${primarySchool.slug}/lectures` : "/login",
-            label: "المحاضرات المسجلة",
+            label: "المحاضرات",
           },
-          { href: "/teacher/login", label: "بوابة المعلم" },
+          { href: "/teacher/login", label: "المعلم" },
         ]}
         user={
           userCtx
@@ -113,34 +81,27 @@ export default async function HomePage() {
             : null
         }
         ctaHref="/register"
-        ctaLabel="حساب طالب جديد"
+        ctaLabel="حساب جديد"
       />
 
-      {/* Hero Section */}
+      {/* Clean Minimalist Hero */}
       <section className="ambient-mesh border-b border-[var(--border-hairline)]">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:py-16">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:py-16">
           <MotionReveal className="flex flex-col items-start gap-5 lg:col-span-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="primary" size="md" dot>
-                المنصة المدرسية الرسمية · حضوري وأونلاين
-              </Badge>
-              <Badge variant="info" size="md">
-                <GraduationCap className="h-3.5 w-3.5" />
-                <span>الصف الثاني الثانوي — نظام البكالوريا فقط</span>
-              </Badge>
-            </div>
+            <Badge variant="info" size="md">
+              <GraduationCap className="h-3.5 w-3.5" />
+              <span>الصف الثاني الثانوي · البكالوريا المصرية</span>
+            </Badge>
 
             <h1 className="text-3xl font-extrabold leading-[1.2] text-[#0A1F44] dark:text-white sm:text-4xl lg:text-5xl">
-              احجز مقعدك المدرسي
+              احجز حصتك المدرسية
               <span className="mt-1 block text-[#2563EB] dark:text-cyan-300">
-                في دقائق وبمنتهى النظام
+                في دقائق وبنظام
               </span>
             </h1>
 
-            <p className="max-w-lg text-base leading-relaxed text-[var(--text-secondary)]">
-              منصة مخصصة لطلاب الصف الثاني الثانوي (نظام البكالوريا المصرية) لحجز حصص
-              المراجعة بالاسم داخل مدرجات المدرسة أو أونلاين من البيت، مع مكتبة محاضرات
-              مسجلة بالروابط الذكية.
+            <p className="max-w-md text-base text-[var(--text-secondary)]">
+              مدرجات المدرسة والبث المباشر والمحاضرات المسجلة.
             </p>
 
             <div className="flex w-full flex-wrap gap-3 pt-1 sm:w-auto">
@@ -149,10 +110,10 @@ export default async function HomePage() {
                 className={buttonVariants({
                   variant: "primary",
                   size: "lg",
-                  className: "min-h-[54px] px-7 text-base",
+                  className: "min-h-[52px] px-7 text-base",
                 })}
               >
-                <span>{userCtx ? "ادخل بوابتك الآن" : "سجّل حسابك كطالب"}</span>
+                <span>{userCtx ? "دخول البوابة" : "إنشاء حساب"}</span>
                 <ArrowLeft className="h-5 w-5" />
               </Link>
               <Link
@@ -160,27 +121,12 @@ export default async function HomePage() {
                 className={buttonVariants({
                   variant: "outline",
                   size: "lg",
-                  className: "min-h-[54px] bg-[var(--bg-surface)] px-6 text-base",
+                  className: "min-h-[52px] bg-[var(--bg-surface)] px-6 text-base",
                 })}
               >
                 <Users className="h-5 w-5 text-[#2563EB] dark:text-cyan-300" />
-                <span>بوابة المعلم متعددة المدارس</span>
+                <span>بوابة المعلم</span>
               </Link>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-semibold text-[var(--text-muted)]">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                تفعيل آمن بالبريد (OTP)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Globe2 className="h-4 w-4 text-[#2563EB] dark:text-cyan-300" />
-                مدرجات المدرسة + بث مباشر مفتوح السعة
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <School className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                {formatArabicNumber(schools.length)} مدارس مفعلة
-              </span>
             </div>
           </MotionReveal>
 
@@ -190,42 +136,10 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 3 Steps */}
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {STEPS.map((item) => (
-            <Card key={item.stepNum} className="hover-lift-card p-5">
-              <div className="flex items-start gap-4">
-                <div className="art-pedestal h-16 w-16 shrink-0 overflow-hidden rounded-2xl p-1">
-                  <Image
-                    src={item.image}
-                    alt={item.title}
-                    width={64}
-                    height={64}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <Badge variant="primary" size="sm">
-                    خطوة {item.stepNum}
-                  </Badge>
-                  <h2 className="mt-2 text-base font-extrabold text-[var(--text-primary)]">
-                    {item.title}
-                  </h2>
-                  <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
-
-      {/* School Directory */}
+      {/* Active Schools */}
       <section
         id="schools-directory"
-        className="mx-auto max-w-6xl px-4 pb-12 sm:px-6"
+        className="mx-auto max-w-6xl px-4 py-12 sm:px-6"
       >
         <div className="rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/60 p-5 sm:p-8">
           <SchoolDirectorySearch
@@ -242,19 +156,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Baccalaureate Tracks Showcase */}
+      {/* Baccalaureate Tracks */}
       <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
-              مسارات الصف الثاني الثانوي — البكالوريا المصرية
-            </h2>
-            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-              يختار الطالب مساره عند التسجيل لتظهر له المواد المشتركة ومواد التخصص تلقائياً
-            </p>
-          </div>
+          <h2 className="text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
+            مسارات البكالوريا
+          </h2>
           <Badge variant="neutral" size="md">
-            الصف الثاني الثانوي بكالوريا
+            الصف الثاني الثانوي
           </Badge>
         </div>
 
@@ -272,32 +181,19 @@ export default async function HomePage() {
                     {track.name_ar}
                   </h3>
                   <p className="mt-0.5 text-xs font-medium text-[#2563EB] dark:text-cyan-300">
-                    عرض الحصص ←
+                    دخول ←
                   </p>
                 </div>
               </Card>
             </Link>
           ))}
         </div>
-
-        {commonSubjects.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-            <span className="text-xs font-bold text-[var(--text-muted)]">
-              المواد المشتركة للجميع:
-            </span>
-            {commonSubjects.map((subj) => (
-              <Badge key={subj.id} variant="neutral" size="sm">
-                {subj.name_ar}
-              </Badge>
-            ))}
-          </div>
-        )}
       </section>
 
       <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-[var(--text-muted)] sm:px-6">
-          <span>مُدَرَّج — المنصة المدرسية المنظمة لحصص المراجعة والمحاضرات (تانية ثانوي بكالوريا)</span>
-          <span>تفعيل بالبريد · بوابة متعددة المدارس للمعلمين · تحضير بالاسم</span>
+          <span>مُدَرَّج — الصف الثاني الثانوي (البكالوريا المصرية)</span>
+          <span>حصص · محاضرات · قاعات</span>
         </div>
       </footer>
     </div>

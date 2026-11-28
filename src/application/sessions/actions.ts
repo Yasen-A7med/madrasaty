@@ -5,6 +5,7 @@ import { z } from "zod";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import { doBufferedSessionsOverlap } from "@/domain/booking/time-slots";
 import { err, ok, type ActionResult } from "@/domain/common/result";
+import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import {
   createSupabaseServerClient,
   getAuthenticatedUser,
@@ -466,6 +467,18 @@ export async function createSessionAction(input: {
     return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
+  const rl = await checkRateLimit(`sessions:create:${user.id}`, {
+    limit: 25,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات جدولة متكررة، يرجى الانتظار قليلاً.");
+  }
+
+  if (new Date(parsed.data.startsAtIso).getTime() < Date.now() - 60_000) {
+    return err("VALIDATION_ERROR", "لا يمكن جدولة حصة في وقت سابق للوقت الحالي.");
+  }
+
   const supabase = await createSupabaseServerClient();
   const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
@@ -477,24 +490,42 @@ export async function createSessionAction(input: {
     return teacherResult;
   }
 
+  const { data: subjectRow } = await supabase
+    .from("subjects")
+    .select("id")
+    .eq("id", parsed.data.subjectId)
+    .eq("school_id", schoolId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!subjectRow) {
+    return err("VALIDATION_ERROR", "المادة المختارة غير مفعلة في هذه المدرسة.");
+  }
+
   const isOnline = parsed.data.deliveryMode === "online";
   const resolvedHallId = isOnline ? null : (parsed.data.hallId ?? null);
 
   let maxCapacity: number | null =
     parsed.data.maxCapacity === undefined ? null : parsed.data.maxCapacity;
 
-  if (!isOnline && maxCapacity === null) {
-    if (resolvedHallId) {
-      const { data: hall } = await supabase
-        .from("halls")
-        .select("max_capacity")
-        .eq("id", resolvedHallId)
-        .eq("school_id", schoolId)
-        .single();
-      maxCapacity = hall?.max_capacity ?? 30;
-    } else {
-      maxCapacity = 30;
+  if (!isOnline) {
+    if (!resolvedHallId) {
+      return err("VALIDATION_ERROR", "يرجى اختيار قاعة صالحة.");
     }
+    const { data: hall } = await supabase
+      .from("halls")
+      .select("max_capacity, status")
+      .eq("id", resolvedHallId)
+      .eq("school_id", schoolId)
+      .maybeSingle();
+
+    if (!hall || hall.status !== "active") {
+      return err("VALIDATION_ERROR", "القاعة المختارة غير متاحة للحجز حالياً.");
+    }
+    maxCapacity =
+      maxCapacity === null
+        ? hall.max_capacity
+        : Math.min(maxCapacity, hall.max_capacity);
   }
 
   const endsAt = computeEndsAtIso(parsed.data.startsAtIso, parsed.data.durationMinutes);
@@ -667,6 +698,18 @@ export async function createSessionSeriesAction(input: {
     return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
+  const rl = await checkRateLimit(`sessions:create:${user.id}`, {
+    limit: 25,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات جدولة متكررة، يرجى الانتظار قليلاً.");
+  }
+
+  if (new Date(parsed.data.startsAtIso).getTime() < Date.now() - 60_000) {
+    return err("VALIDATION_ERROR", "لا يمكن جدولة حصة في وقت سابق للوقت الحالي.");
+  }
+
   const supabase = await createSupabaseServerClient();
   const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
@@ -678,24 +721,42 @@ export async function createSessionSeriesAction(input: {
     return teacherResult;
   }
 
+  const { data: subjectRow } = await supabase
+    .from("subjects")
+    .select("id")
+    .eq("id", parsed.data.subjectId)
+    .eq("school_id", schoolId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!subjectRow) {
+    return err("VALIDATION_ERROR", "المادة المختارة غير مفعلة في هذه المدرسة.");
+  }
+
   const isOnline = parsed.data.deliveryMode === "online";
   const resolvedHallId = isOnline ? null : (parsed.data.hallId ?? null);
 
   let maxCapacity: number | null =
     parsed.data.maxCapacity === undefined ? null : parsed.data.maxCapacity;
 
-  if (!isOnline && maxCapacity === null) {
-    if (resolvedHallId) {
-      const { data: hall } = await supabase
-        .from("halls")
-        .select("max_capacity")
-        .eq("id", resolvedHallId)
-        .eq("school_id", schoolId)
-        .single();
-      maxCapacity = hall?.max_capacity ?? 30;
-    } else {
-      maxCapacity = 30;
+  if (!isOnline) {
+    if (!resolvedHallId) {
+      return err("VALIDATION_ERROR", "يرجى اختيار قاعة صالحة.");
     }
+    const { data: hall } = await supabase
+      .from("halls")
+      .select("max_capacity, status")
+      .eq("id", resolvedHallId)
+      .eq("school_id", schoolId)
+      .maybeSingle();
+
+    if (!hall || hall.status !== "active") {
+      return err("VALIDATION_ERROR", "القاعة المختارة غير متاحة للحجز حالياً.");
+    }
+    maxCapacity =
+      maxCapacity === null
+        ? hall.max_capacity
+        : Math.min(maxCapacity, hall.max_capacity);
   }
 
   const { data: school } = await supabase

@@ -180,16 +180,9 @@ export function TeachersApprovalClient({ data }: TeachersApprovalClientProps) {
 
       {/* Section 1: Incoming Join Requests */}
       <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
-              طلبات انضمام المعلمين الواردة ({formatArabicNumber(data.pendingRequests.length)})
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              انقر على أي طلب لعرض السيرة الكاملة للمعلم وتعيين المواد والموافقة أو الرفض
-            </p>
-          </div>
-        </div>
+        <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
+          طلبات الانضمام ({formatArabicNumber(data.pendingRequests.length)})
+        </h2>
 
         {data.pendingRequests.length === 0 ? (
           <Card className="flex items-center gap-3 p-5 text-sm text-[var(--text-secondary)]">
@@ -254,14 +247,9 @@ export function TeachersApprovalClient({ data }: TeachersApprovalClientProps) {
       {/* Section 2: Approved Teachers Directory */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
-              قائمة المعلمين المعتمدين ({formatArabicNumber(data.approvedTeachers.length)})
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              تتضمن الاسم الكامل وبيانات التواصل والمواد وإجمالي الحصص المنفذة بالمدرسة
-            </p>
-          </div>
+          <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
+            المعلمون المعتمدون ({formatArabicNumber(data.approvedTeachers.length)})
+          </h2>
           <div className="w-full sm:w-72">
             <Input
               placeholder="بحث بالاسم أو التخصص..."

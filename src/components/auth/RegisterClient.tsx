@@ -198,17 +198,15 @@ export function RegisterClient({
 
           <Badge variant="info" size="sm" className="mt-4">
             <GraduationCap className="h-3.5 w-3.5" />
-            <span>الصف الثاني الثانوي — نظام البكالوريا المصرية فقط</span>
+            <span>تانية ثانوي · البكالوريا</span>
           </Badge>
 
           <h1 className="mt-2.5 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
-            {step === "otp" ? "تفعيل الحساب عبر البريد (OTP)" : "إنشاء حساب طالب جديد"}
+            {step === "otp" ? "تفعيل البريد" : "حساب طالب جديد"}
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            {step === "otp"
-              ? `أدخل رمز التحقق المرسل إلى ${email}`
-              : "سجّل بياناتك واختر مسار البكالوريا ليتم التحقق من بريدك وتفعيل حسابك فوراً"}
-          </p>
+          {step === "otp" && (
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">{email}</p>
+          )}
         </div>
 
         {errorMessage && (
@@ -433,7 +431,7 @@ export function RegisterClient({
                 rightIcon={<ArrowLeft className="h-5 w-5" />}
                 className="mt-1 min-h-[52px]"
               >
-                إرسال رمز التحقق وإنشاء الحساب
+                إنشاء حساب
               </Button>
             </form>
           </>

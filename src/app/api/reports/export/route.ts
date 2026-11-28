@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import {
   formatCairoDate,
@@ -62,6 +63,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
+  const rl = await checkRateLimit(`export:${user.id}:${school.id}`, {
+    limit: 15,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
+  }
+
   let sessionsQuery = supabase
     .from("sessions")
     .select(
@@ -103,7 +112,8 @@ export async function GET(request: NextRequest) {
       `
       )
       .in("session_id", sessionIds)
-      .order("booked_at", { ascending: true });
+      .order("booked_at", { ascending: true })
+      .limit(5000);
 
     bookings = (bookingRows ?? []) as unknown as typeof bookings;
   }

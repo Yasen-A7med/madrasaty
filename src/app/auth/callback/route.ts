@@ -82,6 +82,7 @@ export async function GET(request: Request) {
   }
 
   if (!profile || !profile.is_active) {
+    await supabase.auth.signOut();
     return NextResponse.redirect(new URL("/login?error=account_inactive", origin));
   }
 

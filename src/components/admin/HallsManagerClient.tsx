@@ -282,11 +282,8 @@ export function HallsManagerClient({
               المدرجات والقاعات
             </Badge>
             <h1 className="mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
-              إدارة القاعات والإشغال
+              القاعات والإشغال
             </h1>
-            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-              مراقبة لحظية، تحويل لصيانة الطوارئ، وتوجيه تلقائي للحصص
-            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {activeSessions.length > 0 && (

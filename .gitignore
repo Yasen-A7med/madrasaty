@@ -33,6 +33,7 @@ next-env.d.ts
 Thumbs.db
 
 # Local private chat logs, design reference decks, and scratch/temp artifacts (strictly non-deployable)
+/_local_references/
 /public/Chat/
 /public/Examples/
 /public/images/Logo.jpeg
