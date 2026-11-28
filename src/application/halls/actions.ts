@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { canAdministerSchool } from "@/application/auth/guards";
 import {
   createSupabaseServerClient,
   getAuthenticatedUser,
@@ -71,16 +72,11 @@ async function requireSchoolAdmin(
 ): Promise<ActionResult<{ userId: string }>> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, is_active")
+    .select("role, school_id, email, is_active")
     .eq("id", userId)
     .maybeSingle();
 
-  if (
-    !profile ||
-    !profile.is_active ||
-    profile.role !== "school_admin" ||
-    profile.school_id !== schoolId
-  ) {
+  if (!canAdministerSchool(profile, schoolId)) {
     return err("FORBIDDEN", "هذه الصلاحية مخصصة لإدارة هذه المدرسة فقط.");
   }
 

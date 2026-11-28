@@ -39,15 +39,19 @@ import { cn } from "@/lib/utils";
 export interface TeacherAuthClientProps {
   readonly mode: "login" | "register";
   readonly initialGoogleEnabled?: boolean;
+  readonly googleClientId?: string;
+  readonly directRedirectReady?: boolean;
   readonly schoolsCatalog?: readonly AccountSchoolCatalogItem[];
 }
 
 /**
- * Dedicated production Teacher Login & Teacher Registration (with Email OTP verification).
+ * Dedicated production Teacher Login & Teacher Registration (with Gmail 6-digit OTP verification).
  */
 export function TeacherAuthClient({
   mode,
   initialGoogleEnabled = false,
+  googleClientId,
+  directRedirectReady = false,
   schoolsCatalog = [],
 }: TeacherAuthClientProps) {
   const router = useRouter();
@@ -260,7 +264,7 @@ export function TeacherAuthClient({
               required
               placeholder="123456"
               value={otpToken}
-              onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
               startAdornment={<KeyRound className="h-5 w-5" />}
               className="text-center text-xl font-bold tracking-[0.28em]"
               disabled={loading}
@@ -303,7 +307,12 @@ export function TeacherAuthClient({
           <>
             {initialGoogleEnabled && (
               <div className="mt-5">
-                <GoogleSignInButton nextPath="/teacher" />
+                <GoogleSignInButton
+                  nextPath="/teacher"
+                  initialGoogleEnabled={initialGoogleEnabled}
+                  googleClientId={googleClientId}
+                  directRedirectReady={directRedirectReady}
+                />
                 <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--text-muted)]">
                   <span className="h-px flex-1 bg-[var(--border-hairline)]" />
                   <span>أو بالبريد</span>

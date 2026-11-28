@@ -16,6 +16,19 @@ export async function GET(): Promise<NextResponse> {
         upstashRateLimit: serverEnv.isUpstashConfigured,
         turnstileVerification: serverEnv.isTurnstileConfigured,
         serviceRoleConfigured: Boolean(serverEnv.SUPABASE_SERVICE_ROLE_KEY),
+        gmailOtpConfigured: Boolean(
+          process.env.GMAIL_SMTP_USER?.trim() &&
+            process.env.GMAIL_SMTP_APP_PASSWORD?.trim()
+        ),
+        googleClientConfigured: Boolean(
+          process.env.GOOGLE_CLIENT_ID?.trim() ||
+            process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim()
+        ),
+        googleDirectRedirectReady: Boolean(
+          (process.env.GOOGLE_CLIENT_ID?.trim() ||
+            process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim()) &&
+            process.env.GOOGLE_CLIENT_SECRET?.trim()
+        ),
       },
       timestamp: new Date().toISOString(),
     },

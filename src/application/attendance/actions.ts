@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import type {
   AttendanceControlState,
@@ -45,12 +46,16 @@ async function requireTeacherOrAdmin(
 ): Promise<ActionResult<{ role: string }>> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, is_active")
+    .select("role, school_id, email, is_active")
     .eq("id", userId)
     .maybeSingle();
 
   if (!profile || !profile.is_active) {
     return err("FORBIDDEN", "الملف الشخصي غير مفعل.");
+  }
+
+  if (isVerifiedSuperAdmin(profile)) {
+    return ok({ role: "super_admin" });
   }
 
   if (profile.role === "school_admin" && profile.school_id === schoolId) {

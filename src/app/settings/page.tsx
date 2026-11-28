@@ -27,13 +27,15 @@ export default async function AccountSettingsPage({
 
   const d = result.data;
   const homePortal =
-    d.role === "teacher"
-      ? "/teacher"
-      : d.role === "school_admin" && d.schoolSlug
-        ? `/s/${d.schoolSlug}/admin`
-        : d.schoolSlug
-          ? `/s/${d.schoolSlug}/student`
-          : "/";
+    d.role === "super_admin"
+      ? "/super-admin"
+      : d.role === "teacher"
+        ? "/teacher"
+        : d.role === "school_admin" && d.schoolSlug
+          ? `/s/${d.schoolSlug}/admin`
+          : d.schoolSlug
+            ? `/s/${d.schoolSlug}/student`
+            : "/";
 
   return (
     <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">

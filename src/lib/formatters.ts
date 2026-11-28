@@ -10,6 +10,7 @@ export const CAIRO_TIME_ZONE = "Africa/Cairo" as const;
 export const USER_ROLE_LABELS: Readonly<
   Record<UserRole, { readonly ar: string; readonly en: string }>
 > = {
+  super_admin: { ar: "المشرف العام", en: "Super Admin" },
   school_admin: { ar: "إدارة المدرسة", en: "School Coordinator" },
   teacher: { ar: "معلم المادة", en: "Subject Teacher" },
   student: { ar: "طالب", en: "Student" },

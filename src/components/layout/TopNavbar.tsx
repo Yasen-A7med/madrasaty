@@ -76,7 +76,7 @@ export function TopNavbar({
 
   return (
     <header className={cn("sticky top-0 z-40 px-3 pt-3 sm:px-6", className)}>
-      <div className="mx-auto max-w-6xl rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-glass)] px-4 shadow-xs backdrop-blur-xl sm:px-5">
+      <div className="mx-auto max-w-6xl glass-bar rounded-2xl px-4 sm:px-5">
         <div className="flex h-16 items-center justify-between gap-3">
           {/* Brand + School Name */}
           <div className="flex min-w-0 items-center gap-3">
@@ -148,6 +148,14 @@ export function TopNavbar({
 
             {user ? (
               <div className="hidden items-center gap-2 sm:flex">
+                {user.role === "super_admin" && (
+                  <Link
+                    href="/super-admin"
+                    className={buttonVariants({ variant: "navy", size: "sm" })}
+                  >
+                    السوبر أدمن
+                  </Link>
+                )}
                 <Link
                   href="/settings"
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[#2563EB]/45 hover:bg-[#EEF5FF] dark:hover:bg-blue-500/15"
@@ -252,6 +260,15 @@ export function TopNavbar({
                       {user.codeLabel || user.roleLabelAr}
                     </span>
                   </div>
+                  {user.role === "super_admin" && (
+                    <Link
+                      href="/super-admin"
+                      onClick={() => setMobileOpen(false)}
+                      className={buttonVariants({ variant: "navy", size: "md", fullWidth: true })}
+                    >
+                      السوبر أدمن
+                    </Link>
+                  )}
                   <Link
                     href="/settings"
                     onClick={() => setMobileOpen(false)}

@@ -1,36 +1,149 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
+import { ArrowLeft, CheckCircle2, GraduationCap, PlayCircle, Users } from "lucide-react";
+import { SPRING_EASE } from "@/components/motion/MotionPrimitives";
+import { buttonVariants } from "@/components/ui/Button";
+
+export interface HeroShowcaseProps {
+  readonly schoolSlug: string;
+  readonly primaryHref: string;
+  readonly primaryLabel: string;
+}
 
 /**
- * Clean, unobstructed 3D educational auditorium showcase with transparent RGBA blending
- * across both Light Canvas (#F8FAFC) and Midnight Sapphire Dark Mode (#0D1322).
+ * Restored simpler Bassthalk-inspired Hero layout combining airier OKLCH mesh harmony
+ * with the clean 13 transparent 3D assets and concise production copy.
  */
-export function HeroShowcase() {
+export function HeroShowcase({
+  schoolSlug,
+  primaryHref,
+  primaryLabel,
+}: HeroShowcaseProps) {
   return (
-    <div className="relative mx-auto w-full max-w-[540px] select-none">
-      <div
-        className="pointer-events-none absolute -inset-4 rounded-[2.5rem] bg-gradient-to-br from-[#2563EB]/16 via-[#22D3EE]/16 to-transparent blur-2xl dark:from-blue-500/24 dark:via-cyan-400/18"
-        aria-hidden="true"
-      />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.97 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="relative overflow-hidden rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)]/88 p-2 backdrop-blur-xl shadow-[0_24px_56px_-20px_rgba(10,31,68,0.18)] dark:shadow-[0_24px_64px_-20px_rgba(0,0,0,0.65)]"
-      >
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[1.5rem] bg-[radial-gradient(circle_at_50%_45%,rgba(37,99,235,0.12),rgba(241,245,249,0.92)_75%)] dark:bg-[radial-gradient(circle_at_50%_45%,rgba(34,211,238,0.16),rgba(13,19,34,0.98)_75%)]">
-          <Image
-            src="/images/hero-modarrag-3d.webp"
-            alt="منصة مُدَرَّج لتنظيم الحصص المدرسية والأونلاين"
-            fill
-            priority
-            sizes="(max-width: 768px) 94vw, 520px"
-            className="object-contain p-3 sm:p-5 drop-shadow-[0_18px_28px_rgba(10,31,68,0.22)] dark:drop-shadow-[0_20px_34px_rgba(34,211,238,0.16)]"
-          />
+    <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
+      <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+        {/* Hero Copy */}
+        <div className="flex flex-col items-start lg:col-span-6">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.36, ease: SPRING_EASE }}
+            className="inline-flex items-center gap-2 rounded-full border border-[#2563EB]/25 bg-[var(--bg-surface)]/95 px-4 py-1.5 text-sm font-bold text-[#0A1F44] shadow-xs backdrop-blur-sm dark:border-cyan-400/35 dark:text-cyan-200"
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-[#22D3EE]" aria-hidden="true" />
+            <GraduationCap className="h-4 w-4 shrink-0 text-[#2563EB] dark:text-cyan-300" />
+            <span>الصف الثاني الثانوي · البكالوريا المصرية</span>
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.44, delay: 0.06, ease: SPRING_EASE }}
+            className="mt-5 text-3xl font-bold leading-[1.24] text-[#0A1F44] dark:text-[var(--text-primary)] sm:text-4xl lg:text-[2.8rem]"
+          >
+            احجز حصتك المدرسية{" "}
+            <span className="bg-gradient-to-l from-[#0A1F44] via-[#2563EB] to-[#0891B2] bg-clip-text text-transparent dark:from-[#60A5FA] dark:via-[#38BDF8] dark:to-[#22D3EE]">
+              في دقائق وبنظام
+            </span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.44, delay: 0.12, ease: SPRING_EASE }}
+            className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg"
+          >
+            مدرجات المدرسة والبث المباشر والمحاضرات المسجلة.
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.44, delay: 0.18, ease: SPRING_EASE }}
+            className="mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center"
+          >
+            <Link
+              href={primaryHref}
+              className={buttonVariants({
+                variant: "primary",
+                size: "lg",
+                className: "w-full sm:w-auto shadow-md shadow-blue-600/20",
+              })}
+            >
+              <span>{primaryLabel}</span>
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+
+            <Link
+              href={`/s/${schoolSlug}/lectures`}
+              className={buttonVariants({
+                variant: "emerald",
+                size: "lg",
+                className: "w-full sm:w-auto shadow-md shadow-emerald-600/15",
+              })}
+            >
+              <PlayCircle className="h-5 w-5" />
+              <span>المحاضرات المسجلة</span>
+            </Link>
+
+            <Link
+              href="/teacher/login"
+              className={buttonVariants({
+                variant: "outline",
+                size: "lg",
+                className: "w-full sm:w-auto bg-[var(--bg-surface)]/95 backdrop-blur-sm",
+              })}
+            >
+              <Users className="h-5 w-5 text-[#2563EB] dark:text-cyan-300" />
+              <span>بوابة المعلم</span>
+            </Link>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.24, ease: SPRING_EASE }}
+            className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium text-[var(--text-secondary)]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#16A34A] dark:text-emerald-400" />
+              تسجيل حضور بالاسم
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#2563EB] dark:text-cyan-400" />
+              مقاعد محددة السعة
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#0891B2] dark:text-teal-400" />
+              محاضرات مسجلة
+            </span>
+          </motion.div>
         </div>
-      </motion.div>
-    </div>
+
+        {/* Clean 3D Amphitheater Render inside calm frosted ceramic pedestal */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96, y: 14 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.52, delay: 0.1, ease: SPRING_EASE }}
+          className="relative lg:col-span-6"
+        >
+          <div className="art-pedestal relative overflow-hidden rounded-3xl p-2 sm:p-3">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl">
+              <Image
+                src="/images/hero-modarrag-3d.webp"
+                alt="مجسم ثلاثي الأبعاد لمدرج مدرسي منظم بمقاعد آمنة ومنصة شرح"
+                fill
+                priority
+                sizes="(max-width: 768px) 94vw, 520px"
+                className="object-contain p-3 sm:p-5 transition-transform duration-700 ease-out hover:scale-[1.02]"
+              />
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </section>
   );
 }

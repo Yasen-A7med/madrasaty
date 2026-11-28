@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { canAdministerSchool } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import {
@@ -57,15 +58,11 @@ export async function getSchoolAdminDashboardData(
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, is_active")
+    .select("role, school_id, email, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (
-    !profile?.is_active ||
-    profile.role !== "school_admin" ||
-    profile.school_id !== school.id
-  ) {
+  if (!canAdministerSchool(profile, school.id)) {
     return err("FORBIDDEN", "هذه اللوحة مخصصة لمدير المدرسة فقط.");
   }
 

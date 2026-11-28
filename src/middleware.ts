@@ -51,12 +51,12 @@ export async function middleware(request: NextRequest) {
     "Content-Security-Policy",
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
-      `connect-src 'self' ${env.NEXT_PUBLIC_SUPABASE_URL} wss://*.supabase.co https://challenges.cloudflare.com`,
-      "frame-src 'self' https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com https://www.dailymotion.com https://www.loom.com https://iframe.mediadelivery.net",
+      `connect-src 'self' ${env.NEXT_PUBLIC_SUPABASE_URL} wss://*.supabase.co https://challenges.cloudflare.com https://accounts.google.com https://oauth2.googleapis.com`,
+      "frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com https://www.dailymotion.com https://www.loom.com https://iframe.mediadelivery.net",
       "media-src 'self' https: blob:",
       "frame-ancestors 'none'",
     ].join("; ")

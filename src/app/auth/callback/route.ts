@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { resolveServerRequestOrigin } from "@/lib/auth-origin";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 
 /**
  * Handles OAuth and Email verification callbacks, syncs profile records idempotently,
- * and routes students to their Baccalaureate school portal or /settings?setup=1,
- * teachers to the multi-school hub /teacher, and school admins to their console.
+ * and routes super_admin -> /super-admin, teachers -> /teacher, school_admin -> /s/[slug]/admin,
+ * and students -> their Baccalaureate school portal or /settings?setup=1.
  */
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
@@ -17,8 +18,7 @@ export async function GET(request: Request) {
     nextParam &&
     nextParam.startsWith("/") &&
     !nextParam.startsWith("//") &&
-    !nextParam.startsWith("/onboarding") &&
-    !nextParam.startsWith("/super-admin")
+    !nextParam.startsWith("/onboarding")
       ? nextParam
       : null;
 
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
   let { data: profile } = await supabase
     .from("profiles")
-    .select("id, role, school_id, is_active")
+    .select("id, role, school_id, email, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -74,7 +74,7 @@ export async function GET(request: Request) {
 
     const { data: createdProfile } = await supabase
       .from("profiles")
-      .select("id, role, school_id, is_active")
+      .select("id, role, school_id, email, is_active")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -86,8 +86,20 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/login?error=account_inactive", origin));
   }
 
+  const isSuper = isVerifiedSuperAdmin({
+    role: profile.role,
+    is_active: profile.is_active,
+    email: profile.email ?? user.email,
+  });
+
   if (safeNext && !safeNext.startsWith("/login")) {
-    return NextResponse.redirect(new URL(safeNext, origin));
+    if (!safeNext.startsWith("/super-admin") || isSuper) {
+      return NextResponse.redirect(new URL(safeNext, origin));
+    }
+  }
+
+  if (isSuper) {
+    return NextResponse.redirect(new URL("/super-admin", origin));
   }
 
   if (profile.role === "teacher") {

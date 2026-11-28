@@ -44,6 +44,8 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
 
   const primaryRolePath = (() => {
     switch (userCtx?.role) {
+      case "super_admin":
+        return "/super-admin";
       case "student":
         return `/s/${school.slug}/student`;
       case "teacher":

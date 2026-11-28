@@ -91,6 +91,7 @@ export function StudentPortalClient({
   const [showNotifs, setShowNotifs] = React.useState(false);
 
   const isPrivilegedPreview =
+    userRole === "super_admin" ||
     userRole === "school_admin" ||
     userRole === "teacher";
 

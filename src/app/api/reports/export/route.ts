@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canAdministerSchool } from "@/application/auth/guards";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import {
@@ -50,14 +51,14 @@ export async function GET(request: NextRequest) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, is_active")
+    .select("role, school_id, email, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
-  const isSchoolAdmin =
-    profile?.is_active === true &&
-    profile.role === "school_admin" &&
-    profile.school_id === school.id;
+  const isSchoolAdmin = canAdministerSchool(
+    profile ? { ...profile, email: profile.email ?? user.email } : null,
+    school.id
+  );
 
   if (!isSchoolAdmin) {
     return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });

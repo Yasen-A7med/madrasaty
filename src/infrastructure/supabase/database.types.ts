@@ -7,6 +7,7 @@ export type Json =
   | Json[];
 
 export type UserRole =
+  | "super_admin"
   | "school_admin"
   | "teacher"
   | "student"
@@ -1361,6 +1362,45 @@ export interface Database {
           lecture_id?: string;
           user_id?: string;
           expires_at?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      email_otp_verifications: {
+        Row: {
+          id: string;
+          email: string;
+          purpose: "student_register" | "teacher_register" | "password_reset";
+          code_hash: string;
+          encrypted_payload: string;
+          attempts: number;
+          max_attempts: number;
+          expires_at: string;
+          used_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          email: string;
+          purpose: "student_register" | "teacher_register" | "password_reset";
+          code_hash: string;
+          encrypted_payload: string;
+          attempts?: number;
+          max_attempts?: number;
+          expires_at: string;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          email?: string;
+          purpose?: "student_register" | "teacher_register" | "password_reset";
+          code_hash?: string;
+          encrypted_payload?: string;
+          attempts?: number;
+          max_attempts?: number;
+          expires_at?: string;
+          used_at?: string | null;
           created_at?: string;
         };
         Relationships: [];

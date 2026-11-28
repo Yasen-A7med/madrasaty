@@ -52,6 +52,13 @@ export function buildDefaultSchoolNavItems(
         { href: `${base}/teacher/book-hall`, label: "حجز القاعة", icon: "plus" },
         { href: `${base}/teacher/lectures`, label: "المحاضرات", icon: "video" },
       ];
+    case "super_admin":
+      return [
+        { href: "/super-admin", label: "السوبر أدمن", icon: "shield" },
+        { href: base, label: "المدرسة", icon: "home" },
+        { href: `${base}/admin`, label: "الإدارة", icon: "building" },
+        { href: `${base}/teacher`, label: "المعلم", icon: "check" },
+      ];
     case "school_admin":
       return [
         { href: base, label: "المدرسة", icon: "home" },

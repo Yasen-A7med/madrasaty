@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { listBaccalaureateRegistrationCatalog } from "@/application/account/actions";
 import { RegisterClient } from "@/components/auth/RegisterClient";
 import { TopNavbar } from "@/components/layout/TopNavbar";
-import { isGoogleOAuthEnabled } from "@/lib/auth-providers";
+import { getGoogleAuthStatus } from "@/lib/auth-providers";
 
 export const metadata: Metadata = {
   title: "إنشاء حساب طالب جديد — تانية ثانوي بكالوريا",
@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function RegisterPage() {
-  const [googleEnabled, schoolsCatalog] = await Promise.all([
-    isGoogleOAuthEnabled(),
+  const [googleAuth, schoolsCatalog] = await Promise.all([
+    getGoogleAuthStatus(),
     listBaccalaureateRegistrationCatalog(),
   ]);
 
@@ -28,7 +28,9 @@ export default async function RegisterPage() {
       />
       <main className="mx-auto flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4 py-8 sm:px-6">
         <RegisterClient
-          initialGoogleEnabled={googleEnabled}
+          initialGoogleEnabled={googleAuth.enabled}
+          googleClientId={googleAuth.clientId}
+          directRedirectReady={googleAuth.directRedirectReady}
           schoolsCatalog={schoolsCatalog}
         />
       </main>

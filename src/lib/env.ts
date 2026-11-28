@@ -21,6 +21,7 @@ export const publicEnvSchema = z.object({
     .min(1, "NEXT_PUBLIC_SUPABASE_ANON_KEY is required"),
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalNonEmptyString,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalNonEmptyString,
+  NEXT_PUBLIC_GOOGLE_CLIENT_ID: optionalNonEmptyString,
   NEXT_PUBLIC_APP_URL: z.preprocess(
     emptyToUndefined,
     z.string().url().default("http://localhost:3000")
@@ -38,6 +39,11 @@ export const serverEnvSchema = z.object({
   UPSTASH_REDIS_REST_TOKEN: optionalNonEmptyString,
   TURNSTILE_SECRET_KEY: optionalNonEmptyString,
   QR_SIGNING_SECRET: optionalNonEmptyString,
+  OTP_SIGNING_SECRET: optionalNonEmptyString,
+  GMAIL_SMTP_USER: optionalNonEmptyString,
+  GMAIL_SMTP_APP_PASSWORD: optionalNonEmptyString,
+  GOOGLE_CLIENT_ID: optionalNonEmptyString,
+  GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
@@ -131,6 +137,7 @@ export function getPublicEnv(): PublicEnv {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_DEFAULT_SCHOOL_SLUG: process.env.NEXT_PUBLIC_DEFAULT_SCHOOL_SLUG,
   });

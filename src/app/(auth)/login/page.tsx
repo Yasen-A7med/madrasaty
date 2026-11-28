@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LoginClient } from "@/components/auth/LoginClient";
 import { TopNavbar } from "@/components/layout/TopNavbar";
-import { isGoogleOAuthEnabled } from "@/lib/auth-providers";
+import { getGoogleAuthStatus } from "@/lib/auth-providers";
 
 export const metadata: Metadata = {
   title: "تسجيل الدخول",
@@ -15,7 +15,7 @@ export interface LoginPageProps {
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const resolvedParams = searchParams ? await searchParams : {};
-  const googleEnabled = await isGoogleOAuthEnabled();
+  const googleAuth = await getGoogleAuthStatus();
 
   return (
     <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
@@ -28,7 +28,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       />
       <main className="mx-auto flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4 py-8 sm:px-6">
         <LoginClient
-          initialGoogleEnabled={googleEnabled}
+          initialGoogleEnabled={googleAuth.enabled}
+          googleClientId={googleAuth.clientId}
+          directRedirectReady={googleAuth.directRedirectReady}
           initialErrorCode={resolvedParams.error ?? null}
         />
       </main>

@@ -23,12 +23,15 @@ import { useToast } from "@/components/ui/Toast";
 const ERROR_MESSAGES: Record<string, string> = {
   missing_code: "تعذر استلام رمز المصادقة من Google.",
   oauth_failed: "تعذر تسجيل الدخول بحساب Google.",
+  oauth_config: "يرجى إكمال بيانات GOOGLE_CLIENT_SECRET في الخادم لاستخدام التحويل المباشر.",
   session_missing: "انتهت الجلسة، أعد تسجيل الدخول.",
   account_inactive: "الحساب غير مفعل حالياً.",
 };
 
 export interface LoginClientProps {
   readonly initialGoogleEnabled?: boolean;
+  readonly googleClientId?: string;
+  readonly directRedirectReady?: boolean;
   readonly initialErrorCode?: string | null;
 }
 
@@ -37,6 +40,8 @@ export interface LoginClientProps {
  */
 export function LoginClient({
   initialGoogleEnabled = false,
+  googleClientId,
+  directRedirectReady = false,
   initialErrorCode = null,
 }: LoginClientProps) {
   const router = useRouter();
@@ -108,7 +113,11 @@ export function LoginClient({
 
         {initialGoogleEnabled && (
           <div className="mt-5">
-            <GoogleSignInButton />
+            <GoogleSignInButton
+              initialGoogleEnabled={initialGoogleEnabled}
+              googleClientId={googleClientId}
+              directRedirectReady={directRedirectReady}
+            />
             <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--text-muted)]">
               <span className="h-px flex-1 bg-[var(--border-hairline)]" />
               <span>أو بالبريد</span>

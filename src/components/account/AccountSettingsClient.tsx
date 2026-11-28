@@ -109,6 +109,7 @@ export function AccountSettingsClient({
   const [passwordError, setPasswordError] = React.useState<string | null>(null);
 
   const portalHref = (() => {
+    if (data.role === "super_admin") return "/super-admin";
     if (data.role === "teacher") return "/teacher";
     if (data.role === "school_admin" && data.schoolSlug) {
       return `/s/${data.schoolSlug}/admin`;

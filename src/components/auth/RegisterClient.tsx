@@ -36,15 +36,19 @@ import { cn } from "@/lib/utils";
 
 export interface RegisterClientProps {
   readonly initialGoogleEnabled?: boolean;
+  readonly googleClientId?: string;
+  readonly directRedirectReady?: boolean;
   readonly schoolsCatalog: readonly AccountSchoolCatalogItem[];
 }
 
 /**
  * Full Baccalaureate Student Signup with integrated School + Track + 2nd-Language selector
- * followed by real Email OTP verification before account activation.
+ * followed by real 6-digit Gmail OTP verification before account activation.
  */
 export function RegisterClient({
   initialGoogleEnabled = false,
+  googleClientId,
+  directRedirectReady = false,
   schoolsCatalog,
 }: RegisterClientProps) {
   const router = useRouter();
@@ -222,7 +226,7 @@ export function RegisterClient({
         {step === "otp" ? (
           <form onSubmit={handleVerifyOtp} className="mt-6 flex flex-col gap-4">
             <Input
-              label="رمز التحقق المكون من ٦ إلى ٨ أرقام"
+              label="رمز التحقق (٦ أرقام)"
               type="text"
               dir="ltr"
               inputMode="numeric"
@@ -230,7 +234,7 @@ export function RegisterClient({
               required
               placeholder="123456"
               value={otpToken}
-              onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              onChange={(e) => setOtpToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
               startIcon={<KeyRound className="h-5 w-5" />}
               className="text-center text-xl font-bold tracking-[0.28em]"
               disabled={loading}
@@ -275,7 +279,12 @@ export function RegisterClient({
           <>
             {initialGoogleEnabled && (
               <div className="mt-5">
-                <GoogleSignInButton label="التسجيل السريع باستخدام Google" />
+                <GoogleSignInButton
+                  label="التسجيل باستخدام Google"
+                  initialGoogleEnabled={initialGoogleEnabled}
+                  googleClientId={googleClientId}
+                  directRedirectReady={directRedirectReady}
+                />
                 <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--text-muted)]">
                   <span className="h-px flex-1 bg-[var(--border-hairline)]" />
                   <span>أو بالتسجيل اليدوي بالبريد والتحقق برمز OTP</span>

@@ -2,13 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import type { TeacherApprovalStatus } from "@/infrastructure/supabase/database.types";
+import { sendOtpVerificationEmail } from "@/infrastructure/email/gmail-smtp";
+import { checkLeakedPassword } from "@/infrastructure/security/hibp";
+import { issueOtpChallenge } from "@/infrastructure/security/otp-challenge";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { verifyTurnstileToken } from "@/infrastructure/security/turnstile";
 import {
+  createSupabaseAdminClient,
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
@@ -130,13 +135,39 @@ export async function signUpTeacherWithOtpAction(
     return err("FORBIDDEN", "تعذر التحقق الأمني من الطلب.");
   }
 
+  const normalizedEmail = input.email.trim().toLowerCase();
   const clientIp = await getClientIpHint();
   const limit = await checkRateLimit(
-    `auth:teacher_signup:${clientIp}:${input.email.toLowerCase()}`,
-    { limit: 8, windowMs: 120_000 }
+    `auth:teacher_signup:${clientIp}:${normalizedEmail}`,
+    { limit: 6, windowMs: 120_000 }
   );
   if (!limit.allowed) {
     return err("RATE_LIMITED", "محاولات تسجيل متكررة، يرجى الانتظار قليلاً.");
+  }
+
+  const leakedCheck = await checkLeakedPassword(input.password);
+  if (leakedCheck.compromised) {
+    return err(
+      "VALIDATION_ERROR",
+      "كلمة المرور هذه ظهرت في تسريبات بيانات سابقة. يرجى اختيار كلمة مرور أقوى."
+    );
+  }
+
+  const supabaseAdmin = createSupabaseAdminClient();
+  if (supabaseAdmin) {
+    const { data: existingProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .ilike("email", normalizedEmail)
+      .limit(1)
+      .maybeSingle();
+
+    if (existingProfile) {
+      return err(
+        "CONFLICT",
+        "هذا البريد الإلكتروني مسجل بالفعل. يمكنك تسجيل الدخول من صفحة المعلمين."
+      );
+    }
   }
 
   const supabase = await createSupabaseServerClient();
@@ -154,38 +185,34 @@ export async function signUpTeacherWithOtpAction(
     }
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email: input.email,
+  const { otpCode } = await issueOtpChallenge({
+    accountType: "teacher",
+    fullName: input.fullName,
+    email: normalizedEmail,
+    phone: input.phone,
     password: input.password,
-    options: {
-      data: {
-        role_intent: "teacher",
-        full_name: input.fullName,
-        phone: input.phone,
-        specialty_ar: input.specialtyAr,
-        qualifications_ar: input.qualificationsAr,
-        experience_years: input.experienceYears,
-        school_id: input.targetSchoolId ?? null,
-        application_note_ar: input.applicationNoteAr ?? null,
-      },
-    },
+    specialtyAr: input.specialtyAr,
+    qualificationsAr: input.qualificationsAr,
+    experienceYears: input.experienceYears,
+    targetSchoolId: input.targetSchoolId ?? null,
+    applicationNoteAr: input.applicationNoteAr ?? null,
   });
 
-  if (error) {
-    if (error.message.toLowerCase().includes("already registered")) {
-      return err(
-        "CONFLICT",
-        "هذا البريد الإلكتروني مسجل بالفعل. يمكنك تسجيل الدخول من صفحة المعلمين."
-      );
-    }
-    return err("VALIDATION_ERROR", error.message || "تعذر إنشاء حساب المعلم حالياً.");
+  const emailRes = await sendOtpVerificationEmail({
+    toEmail: normalizedEmail,
+    recipientName: input.fullName,
+    otpCode,
+    accountType: "teacher",
+  });
+
+  if (!emailRes.sent) {
+    return err(
+      "INTERNAL_ERROR",
+      emailRes.error ?? "تعذر إرسال رمز التحقق إلى البريد الإلكتروني."
+    );
   }
 
-  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-    return err("CONFLICT", "هذا البريد الإلكتروني مسجل مسبقاً في المنصة.");
-  }
-
-  return ok({ requiresOtp: true, email: input.email });
+  return ok({ requiresOtp: true, email: normalizedEmail });
 }
 
 /**
@@ -212,7 +239,13 @@ export async function getTeacherMultiSchoolPortalData(): Promise<
     return err("FORBIDDEN", "حسابك غير مفعل.");
   }
 
-  if (profile.role !== "teacher") {
+  const isSuper = isVerifiedSuperAdmin({
+    role: profile.role,
+    is_active: profile.is_active,
+    email: profile.email ?? user.email,
+  });
+
+  if (profile.role !== "teacher" && !isSuper) {
     return err("FORBIDDEN", "هذه البوابة مخصصة لحسابات المعلمين فقط.");
   }
 
@@ -394,15 +427,11 @@ export async function getSchoolAdminTeachersManagementData(
 
   const { data: adminProfile } = await supabase
     .from("profiles")
-    .select("role, school_id, is_active")
+    .select("role, school_id, email, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (
-    !adminProfile?.is_active ||
-    adminProfile.role !== "school_admin" ||
-    adminProfile.school_id !== school.id
-  ) {
+  if (!canAdministerSchool(adminProfile, school.id)) {
     return err("FORBIDDEN", "هذه الصفحة متاحة لمدير هذه المدرسة فقط.");
   }
 

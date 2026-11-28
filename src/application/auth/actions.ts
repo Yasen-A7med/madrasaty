@@ -2,13 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
+import { sendOtpVerificationEmail } from "@/infrastructure/email/gmail-smtp";
+import { checkLeakedPassword } from "@/infrastructure/security/hibp";
+import {
+  issueOtpChallenge,
+  rotateOtpChallenge,
+  verifyAndConsumeOtpChallenge,
+} from "@/infrastructure/security/otp-challenge";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { verifyTurnstileToken } from "@/infrastructure/security/turnstile";
 import {
+  createSupabaseAdminClient,
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
@@ -37,7 +46,7 @@ const verifyOtpSchema = z.object({
   token: z
     .string()
     .trim()
-    .regex(/^\d{6,8}$/, "أدخل رمز التحقق الرقمي المرسل إلى بريدك الإلكتروني."),
+    .regex(/^\d{6}$/, "أدخل رمز التحقق المكون من ٦ أرقام المرسل إلى بريدك."),
 });
 
 const resendOtpSchema = z.object({
@@ -47,9 +56,15 @@ const resendOtpSchema = z.object({
 function resolveRedirectPath(
   role: UserRole,
   schoolSlug: string | null,
-  hasEnrollment: boolean
+  hasEnrollment: boolean,
+  isSuper: boolean
 ): string {
+  if (isSuper) {
+    return "/super-admin";
+  }
   switch (role) {
+    case "super_admin":
+      return "/";
     case "school_admin":
       return schoolSlug ? `/s/${schoolSlug}/admin` : "/";
     case "teacher":
@@ -113,7 +128,7 @@ export async function signInWithPasswordAction(input: {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, is_active")
+    .select("role, school_id, email, is_active")
     .eq("id", data.user.id)
     .maybeSingle();
 
@@ -121,6 +136,12 @@ export async function signInWithPasswordAction(input: {
     await supabase.auth.signOut();
     return err("FORBIDDEN", "هذا الحساب غير مفعل حالياً.");
   }
+
+  const isSuper = isVerifiedSuperAdmin({
+    role: profile.role,
+    is_active: profile.is_active,
+    email: profile.email ?? data.user.email,
+  });
 
   let schoolSlug: string | null = null;
   if (profile.school_id) {
@@ -146,13 +167,13 @@ export async function signInWithPasswordAction(input: {
   }
 
   return ok({
-    redirectTo: resolveRedirectPath(profile.role, schoolSlug, hasEnrollment),
+    redirectTo: resolveRedirectPath(profile.role, schoolSlug, hasEnrollment, isSuper),
   });
 }
 
 /**
- * Creates a real Student account in Supabase Auth with full Baccalaureate profile metadata
- * and sends a real mandatory Email OTP verification code before activation.
+ * Validates student Baccalaureate registration data, checks password against HIBP k-Anonymity,
+ * issues a server-signed 6-digit OTP challenge, and dispatches via Modarrag Gmail SMTP (zero Supabase limit).
  */
 export async function signUpStudentWithOtpAction(
   rawInput: z.infer<typeof signUpStudentOtpSchema>
@@ -170,13 +191,39 @@ export async function signUpStudentWithOtpAction(
     return err("FORBIDDEN", "تعذر التحقق الأمني من الطلب.");
   }
 
+  const normalizedEmail = parsed.data.email.trim().toLowerCase();
   const clientIp = await getClientIpHint();
-  const limit = await checkRateLimit(`auth:signup:${clientIp}:${parsed.data.email.toLowerCase()}`, {
-    limit: 8,
+  const limit = await checkRateLimit(`auth:signup:${clientIp}:${normalizedEmail}`, {
+    limit: 6,
     windowMs: 120_000,
   });
   if (!limit.allowed) {
     return err("RATE_LIMITED", "محاولات تسجيل متكررة، يرجى الانتظار قليلاً.");
+  }
+
+  const leakedCheck = await checkLeakedPassword(parsed.data.password);
+  if (leakedCheck.compromised) {
+    return err(
+      "VALIDATION_ERROR",
+      "كلمة المرور هذه ظهرت في تسريبات بيانات سابقة. يرجى اختيار كلمة مرور أقوى وأكثر تفرداً."
+    );
+  }
+
+  const supabaseAdmin = createSupabaseAdminClient();
+  if (supabaseAdmin) {
+    const { data: existingProfile } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .ilike("email", normalizedEmail)
+      .limit(1)
+      .maybeSingle();
+
+    if (existingProfile) {
+      return err(
+        "CONFLICT",
+        "هذا البريد الإلكتروني مسجل بالفعل. يرجى تسجيل الدخول مباشرة."
+      );
+    }
   }
 
   const supabase = await createSupabaseServerClient();
@@ -243,42 +290,39 @@ export async function signUpStudentWithOtpAction(
     }
   }
 
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
+  const { otpCode } = await issueOtpChallenge({
+    accountType: "student",
+    fullName: parsed.data.fullName,
+    email: normalizedEmail,
+    phone: parsed.data.phone,
     password: parsed.data.password,
-    options: {
-      data: {
-        role_intent: "student",
-        full_name: parsed.data.fullName,
-        phone: parsed.data.phone,
-        school_id: school.id,
-        track_id: trackRow.id,
-        selected_elective_subject_id:
-          electiveIds.size > 0 ? parsed.data.selectedElectiveSubjectId : null,
-      },
-    },
+    schoolId: school.id,
+    trackId: trackRow.id,
+    selectedElectiveSubjectId:
+      electiveIds.size > 0 ? parsed.data.selectedElectiveSubjectId ?? null : null,
   });
 
-  if (error) {
-    if (error.message.toLowerCase().includes("already registered")) {
-      return err(
-        "CONFLICT",
-        "هذا البريد الإلكتروني مسجل بالفعل. يرجى تسجيل الدخول."
-      );
-    }
-    return err("VALIDATION_ERROR", error.message || "تعذر إنشاء الحساب.");
+  const emailRes = await sendOtpVerificationEmail({
+    toEmail: normalizedEmail,
+    recipientName: parsed.data.fullName,
+    otpCode,
+    accountType: "student",
+  });
+
+  if (!emailRes.sent) {
+    return err(
+      "INTERNAL_ERROR",
+      emailRes.error ?? "تعذر إرسال رمز التحقق إلى البريد الإلكتروني."
+    );
   }
 
-  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-    return err("CONFLICT", "هذا البريد الإلكتروني مسجل بالفعل.");
-  }
-
-  return ok({ requiresOtp: true, email: parsed.data.email });
+  return ok({ requiresOtp: true, email: normalizedEmail });
 }
 
 /**
- * Verifies the Email OTP signup code, activates the authenticated session,
- * ensures student enrollment or teacher profile persistence, and resolves target portal.
+ * Verifies the 6-digit Gmail OTP challenge, persists the confirmed user account cleanly,
+ * signs in immediately, completes Baccalaureate onboarding or teacher profile persistence,
+ * and routes to the target portal.
  */
 export async function verifySignupOtpAction(
   rawInput: z.infer<typeof verifyOtpSchema>
@@ -291,43 +335,123 @@ export async function verifySignupOtpAction(
     );
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.verifyOtp({
-    email: parsed.data.email,
-    token: parsed.data.token.trim(),
-    type: "signup",
+  const normalizedEmail = parsed.data.email.trim().toLowerCase();
+  const clientIp = await getClientIpHint();
+  const rl = await checkRateLimit(`auth:verify_otp:${clientIp}:${normalizedEmail}`, {
+    limit: 10,
+    windowMs: 60_000,
   });
-
-  if (error || !data.user) {
-    return err("VALIDATION_ERROR", mapAuthErrorMessage(error?.message ?? "رمز التحقق غير صالح."));
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات تحقق كثيرة، يرجى الانتظار قليلاً.");
   }
 
-  const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, school_id, full_name, phone")
-    .eq("id", data.user.id)
-    .maybeSingle();
+  const verified = await verifyAndConsumeOtpChallenge(
+    normalizedEmail,
+    parsed.data.token
+  );
+  if (!verified.ok) {
+    return err("VALIDATION_ERROR", verified.message);
+  }
 
-  const role = profile?.role ?? (meta.role_intent === "teacher" ? "teacher" : "student");
+  const payload = verified.payload;
+  const userMetadata =
+    payload.accountType === "teacher"
+      ? {
+          role_intent: "teacher",
+          full_name: payload.fullName,
+          phone: payload.phone,
+          specialty_ar: payload.specialtyAr,
+          qualifications_ar: payload.qualificationsAr,
+          experience_years: payload.experienceYears,
+          school_id: payload.targetSchoolId,
+          application_note_ar: payload.applicationNoteAr,
+        }
+      : {
+          role_intent: "student",
+          full_name: payload.fullName,
+          phone: payload.phone,
+          school_id: payload.schoolId,
+          track_id: payload.trackId,
+          selected_elective_subject_id: payload.selectedElectiveSubjectId,
+        };
 
-  if (role === "teacher") {
+  const supabase = await createSupabaseServerClient();
+  const supabaseAdmin = createSupabaseAdminClient();
+
+  let userId: string | null = null;
+
+  if (supabaseAdmin) {
+    const { data: created, error: createErr } =
+      await supabaseAdmin.auth.admin.createUser({
+        email: payload.email,
+        password: payload.password,
+        email_confirm: true,
+        user_metadata: userMetadata,
+      });
+
+    if (createErr || !created.user) {
+      const lower = (createErr?.message ?? "").toLowerCase();
+      if (lower.includes("already")) {
+        return err(
+          "CONFLICT",
+          "هذا البريد الإلكتروني مسجل بالفعل. يرجى تسجيل الدخول."
+        );
+      }
+      return err(
+        "INTERNAL_ERROR",
+        createErr?.message ?? "تعذر إنشاء الحساب في قاعدة البيانات."
+      );
+    }
+
+    userId = created.user.id;
+    const { error: signInErr } = await supabase.auth.signInWithPassword({
+      email: payload.email,
+      password: payload.password,
+    });
+    if (signInErr) {
+      return err("UNAUTHORIZED", mapAuthErrorMessage(signInErr.message));
+    }
+  } else {
+    const { data, error } = await supabase.auth.signUp({
+      email: payload.email,
+      password: payload.password,
+      options: { data: userMetadata },
+    });
+
+    if (error) {
+      const lower = error.message.toLowerCase();
+      if (lower.includes("already registered")) {
+        return err(
+          "CONFLICT",
+          "هذا البريد الإلكتروني مسجل بالفعل. يرجى تسجيل الدخول."
+        );
+      }
+      return err("VALIDATION_ERROR", error.message || "تعذر إنشاء الحساب.");
+    }
+
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return err("CONFLICT", "هذا البريد الإلكتروني مسجل بالفعل.");
+    }
+
+    if (!data.session) {
+      return err(
+        "INTERNAL_ERROR",
+        "تم التحقق من بريدك برمز Gmail بنجاح، لكن مشروع Supabase ما زال يطلب تأكيداً إضافياً لأن مفتاح SUPABASE_SERVICE_ROLE_KEY غير مضاف بعد."
+      );
+    }
+
+    userId = data.user?.id ?? null;
+  }
+
+  if (payload.accountType === "teacher") {
     return ok({ redirectTo: "/teacher" });
   }
 
-  const schoolId =
-    profile?.school_id ?? (typeof meta.school_id === "string" ? meta.school_id : null);
-  const trackId = typeof meta.track_id === "string" ? meta.track_id : null;
-  const electiveId =
-    typeof meta.selected_elective_subject_id === "string"
-      ? meta.selected_elective_subject_id
-      : null;
-
-  if (schoolId && trackId) {
+  if (userId) {
     const { data: existingEnr } = await supabase
       .from("student_enrollments")
       .select("id")
-      .eq("student_id", data.user.id)
+      .eq("student_id", userId)
       .eq("is_active", true)
       .limit(1)
       .maybeSingle();
@@ -336,43 +460,39 @@ export async function verifySignupOtpAction(
       const { data: gradeRow } = await supabase
         .from("academic_grades")
         .select("id")
-        .eq("school_id", schoolId)
+        .eq("school_id", payload.schoolId)
         .eq("code", GRADE_CODES.SEC_2_BACC)
         .eq("is_active", true)
         .maybeSingle();
 
       if (gradeRow) {
         await supabase.rpc("complete_student_onboarding", {
-          p_school_id: schoolId,
-          p_full_name:
-            profile?.full_name ??
-            (typeof meta.full_name === "string" ? meta.full_name : "طالب"),
-          p_phone:
-            profile?.phone ??
-            (typeof meta.phone === "string" ? meta.phone : null),
+          p_school_id: payload.schoolId,
+          p_full_name: payload.fullName,
+          p_phone: payload.phone,
           p_grade_id: gradeRow.id,
-          p_track_id: trackId,
-          p_selected_elective_subject_id: electiveId,
+          p_track_id: payload.trackId,
+          p_selected_elective_subject_id: payload.selectedElectiveSubjectId,
         });
       }
     }
+  }
 
-    const { data: school } = await supabase
-      .from("schools")
-      .select("slug")
-      .eq("id", schoolId)
-      .maybeSingle();
+  const { data: school } = await supabase
+    .from("schools")
+    .select("slug")
+    .eq("id", payload.schoolId)
+    .maybeSingle();
 
-    if (school?.slug) {
-      return ok({ redirectTo: `/s/${school.slug}/student` });
-    }
+  if (school?.slug) {
+    return ok({ redirectTo: `/s/${school.slug}/student` });
   }
 
   return ok({ redirectTo: "/settings?setup=1" });
 }
 
 /**
- * Resends the signup confirmation Email OTP code cleanly.
+ * Rotates and resends a fresh 6-digit OTP email directly via Gmail SMTP.
  */
 export async function resendSignupOtpAction(
   rawInput: z.infer<typeof resendOtpSchema>
@@ -382,19 +502,30 @@ export async function resendSignupOtpAction(
     return err("VALIDATION_ERROR", "البريد الإلكتروني غير صالح.");
   }
 
-  const limit = await checkRateLimit(`auth:resend:${parsed.data.email.toLowerCase()}`);
+  const normalizedEmail = parsed.data.email.trim().toLowerCase();
+  const clientIp = await getClientIpHint();
+  const limit = await checkRateLimit(`auth:resend:${clientIp}:${normalizedEmail}`, {
+    limit: 3,
+    windowMs: 60_000,
+  });
   if (!limit.allowed) {
     return err("RATE_LIMITED", "يرجى الانتظار دقيقة قبل إعادة طلب الرمز.");
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.resend({
-    type: "signup",
-    email: parsed.data.email,
+  const rotated = await rotateOtpChallenge(normalizedEmail);
+  if (!rotated.ok) {
+    return err("VALIDATION_ERROR", rotated.message);
+  }
+
+  const sentRes = await sendOtpVerificationEmail({
+    toEmail: rotated.payload.email,
+    recipientName: rotated.payload.fullName,
+    otpCode: rotated.otpCode,
+    accountType: rotated.payload.accountType,
   });
 
-  if (error) {
-    return err("INTERNAL_ERROR", error.message || "تعذر إعادة إرسال رمز التحقق.");
+  if (!sentRes.sent) {
+    return err("INTERNAL_ERROR", sentRes.error ?? "تعذر إعادة إرسال رمز التحقق.");
   }
 
   return ok({ sent: true });
@@ -413,6 +544,8 @@ export async function signOutAction(): Promise<ActionResult<{ ok: true }>> {
 export interface UserContext {
   readonly userId: string;
   readonly role: UserRole;
+  readonly email: string | null;
+  readonly isSuperAdmin: boolean;
   readonly schoolId: string | null;
   readonly schoolSlug: string | null;
   readonly fullName: string;
@@ -427,7 +560,7 @@ export async function getCurrentUserContext(): Promise<UserContext | null> {
   const supabase = await createSupabaseServerClient();
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, full_name, is_active")
+    .select("role, school_id, full_name, email, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -445,9 +578,18 @@ export async function getCurrentUserContext(): Promise<UserContext | null> {
     schoolSlug = school?.slug ?? null;
   }
 
+  const resolvedEmail = profile.email ?? user.email ?? null;
+  const superAdmin = isVerifiedSuperAdmin({
+    role: profile.role,
+    is_active: profile.is_active,
+    email: resolvedEmail,
+  });
+
   return {
     userId: user.id,
     role: profile.role,
+    email: resolvedEmail,
+    isSuperAdmin: superAdmin,
     schoolId: profile.school_id,
     schoolSlug,
     fullName: profile.full_name,

@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
@@ -157,7 +158,7 @@ async function requireApprovedTeacherOrAdmin(
 ): Promise<ActionResult<{ readonly role: string; readonly userId: string }>> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, is_active")
+    .select("role, school_id, email, is_active")
     .eq("id", userId)
     .maybeSingle();
 
@@ -165,8 +166,11 @@ async function requireApprovedTeacherOrAdmin(
     return err("FORBIDDEN", "حسابك غير مفعل حالياً.");
   }
 
-  if (profile.role === "school_admin" && profile.school_id === schoolId) {
-    return ok({ role: profile.role, userId });
+  if (canAdministerSchool(profile, schoolId)) {
+    return ok({
+      role: isVerifiedSuperAdmin(profile) ? "super_admin" : "school_admin",
+      userId,
+    });
   }
 
   if (profile.role === "teacher") {
@@ -658,14 +662,14 @@ export async function getSchoolLecturesCatalog(
 
   const user = await getAuthenticatedUser();
 
-  let userRole: string | null = null;
+  let isSchoolPrivileged = false;
   let checkedInSessionIds = new Set<string>();
 
   if (user) {
     const [{ data: profile }, { data: checkedBookings }] = await Promise.all([
       supabase
         .from("profiles")
-        .select("role, school_id, is_active")
+        .select("role, school_id, email, is_active")
         .eq("id", user.id)
         .maybeSingle(),
       supabase
@@ -676,7 +680,7 @@ export async function getSchoolLecturesCatalog(
         .eq("status", "checked_in"),
     ]);
 
-    userRole = profile?.is_active ? (profile.role ?? null) : null;
+    isSchoolPrivileged = canAdministerSchool(profile, school.id);
     checkedInSessionIds = new Set(
       (checkedBookings ?? []).map((b) => b.session_id)
     );
@@ -763,7 +767,7 @@ export async function getSchoolLecturesCatalog(
     }
   }
 
-  const isPrivilegedStaff = userRole === "school_admin";
+  const isPrivilegedStaff = isSchoolPrivileged;
 
   const lectures: StudentLectureCardItem[] = rawLectures.map((l) => {
     const isOwner = Boolean(user && l.teacher_id === user.id);
@@ -874,12 +878,11 @@ export async function getLecturePlaybackAction(rawInput: {
 
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, school_id")
+      .select("role, school_id, email, is_active")
       .eq("id", user.id)
       .maybeSingle();
 
-    const isAdmin =
-      profile?.role === "school_admin" && profile.school_id === school.id;
+    const isAdmin = canAdministerSchool(profile, school.id);
 
     if (!isAdmin) {
       if (!lecture.session_id) {

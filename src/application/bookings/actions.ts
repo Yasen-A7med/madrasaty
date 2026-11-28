@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { ok, err, type ActionResult } from "@/domain/common/result";
 import { evaluateStudentSubjectEligibility } from "@/domain/academic/eligibility";
 import { GRADE_CODES, type SubjectCategory } from "@/domain/academic/schemas";
@@ -133,7 +134,7 @@ export async function getStudentPortalData(
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, role, school_id, full_name, is_active")
+    .select("id, role, school_id, full_name, email, is_active")
     .eq("id", user.id)
     .single();
 
@@ -144,6 +145,12 @@ export async function getStudentPortalData(
   if (!profile.is_active) {
     return err("FORBIDDEN", "هذا الحساب غير مفعل حالياً.");
   }
+
+  const isSuper = isVerifiedSuperAdmin({
+    role: profile.role,
+    is_active: profile.is_active,
+    email: profile.email ?? user.email,
+  });
 
   let isApprovedTeacherForSchool = false;
   if (profile.role === "teacher") {
@@ -158,8 +165,9 @@ export async function getStudentPortalData(
   }
 
   const isPrivilegedViewer =
+    isSuper ||
     isApprovedTeacherForSchool ||
-    (profile.role === "school_admin" && profile.school_id === school.id);
+    canAdministerSchool(profile, school.id);
 
   if (profile.role !== "student" && !isPrivilegedViewer) {
     return err("FORBIDDEN", "صلاحية الوصول غير متاحة لهذا الحساب.");

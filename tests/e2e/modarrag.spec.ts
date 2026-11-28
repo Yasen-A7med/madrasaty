@@ -163,9 +163,6 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
     // Removed & private moved files must all return 404 publicly
     const blockedRoutes = [
       "/onboarding",
-      "/super-admin",
-      "/super-admin/schools",
-      "/super-admin/security-logs",
       `/s/${SCHOOL_SLUG}/admin/presentation`,
       `/s/${SCHOOL_SLUG}/admin/academic`,
       `/s/${SCHOOL_SLUG}/teacher/printing`,
@@ -189,9 +186,13 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
     const healthJson = (await healthRes.json()) as { status?: string };
     expect(healthJson.status).toBe("ok");
 
-    // Unauthenticated access to protected portals must gate/redirect cleanly
+    // Unauthenticated access to protected portals (including Super Admin) must gate cleanly
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const protectedPath of [
+      "/super-admin",
+      "/super-admin/schools",
+      "/super-admin/users",
+      "/super-admin/security-logs",
       `/s/${SCHOOL_SLUG}/student`,
       `/s/${SCHOOL_SLUG}/teacher`,
       `/s/${SCHOOL_SLUG}/admin`,
@@ -201,7 +202,7 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
       await page.goto(protectedPath);
       await assertCleanLayout(page, `Protected Gate (${protectedPath})`);
       await expect(
-        page.locator("main").getByText(/تسجيل الدخول|دخول|مطلوب|صلاحيات/).first(),
+        page.locator("main").getByText(/تسجيل الدخول|دخول|مطلوب|صلاحيات|صلاحية/).first(),
       ).toBeVisible();
     }
 

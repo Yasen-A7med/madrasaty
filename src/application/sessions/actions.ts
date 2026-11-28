@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import { doBufferedSessionsOverlap } from "@/domain/booking/time-slots";
 import { err, ok, type ActionResult } from "@/domain/common/result";
@@ -101,14 +102,22 @@ async function requireApprovedTeacherForSchool(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   userId: string,
   schoolId: string
-): Promise<ActionResult<{ teacherId: string; fullName: string }>> {
+): Promise<ActionResult<{ teacherId: string; fullName: string; isSuperAdmin: boolean }>> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id, full_name, is_active")
+    .select("role, school_id, full_name, email, is_active")
     .eq("id", userId)
     .maybeSingle();
 
-  if (!profile || !profile.is_active || profile.role !== "teacher") {
+  if (!profile || !profile.is_active) {
+    return err("FORBIDDEN", "هذه اللوحة مخصصة لحسابات المعلمين المعتمدين فقط.");
+  }
+
+  if (isVerifiedSuperAdmin(profile)) {
+    return ok({ teacherId: userId, fullName: profile.full_name, isSuperAdmin: true });
+  }
+
+  if (profile.role !== "teacher") {
     return err("FORBIDDEN", "هذه اللوحة مخصصة لحسابات المعلمين المعتمدين فقط.");
   }
 
@@ -130,7 +139,7 @@ async function requireApprovedTeacherForSchool(
     );
   }
 
-  return ok({ teacherId: userId, fullName: profile.full_name });
+  return ok({ teacherId: userId, fullName: profile.full_name, isSuperAdmin: false });
 }
 
 function computeEndsAtIso(startsAtIso: string, durationMinutes: number): string {
@@ -878,7 +887,7 @@ export async function cancelSessionAction(input: {
     return err("NOT_FOUND", "الحصة غير موجودة.");
   }
 
-  if (session.teacher_id !== user.id) {
+  if (session.teacher_id !== user.id && !teacherResult.data.isSuperAdmin) {
     return err("FORBIDDEN", "يمكنك إلغاء حصصك فقط.");
   }
 
