@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut, Menu, User, X } from "lucide-react";
+import { LogOut, Menu, Settings, User, X } from "lucide-react";
 import { signOutAction } from "@/application/auth/actions";
 import { ModarragLogo } from "@/components/brand/ModarragLogo";
 import { TACTILE_SPRING, SPRING_EASE } from "@/components/motion/MotionPrimitives";
@@ -148,12 +148,17 @@ export function TopNavbar({
 
             {user ? (
               <div className="hidden items-center gap-2 sm:flex">
-                <span className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 text-sm font-semibold text-[var(--text-primary)]">
+                <Link
+                  href="/settings"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[#2563EB]/45 hover:bg-[#EEF5FF] dark:hover:bg-blue-500/15"
+                  title="إعدادات الحساب"
+                >
                   <User className="h-4 w-4 shrink-0 text-[#0B63CE] dark:text-blue-400" />
-                  <span className="max-w-[160px] truncate">
+                  <span className="max-w-[140px] truncate">
                     {user.codeLabel || user.roleLabelAr}
                   </span>
-                </span>
+                  <Settings className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+                </Link>
                 <Button
                   variant="outline"
                   size="sm"
@@ -247,6 +252,14 @@ export function TopNavbar({
                       {user.codeLabel || user.roleLabelAr}
                     </span>
                   </div>
+                  <Link
+                    href="/settings"
+                    onClick={() => setMobileOpen(false)}
+                    className={buttonVariants({ variant: "outline", size: "md", fullWidth: true })}
+                  >
+                    <Settings className="h-4 w-4" />
+                    إعدادات الحساب
+                  </Link>
                   <Button
                     variant="outline"
                     size="lg"

@@ -8,29 +8,23 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
+  GraduationCap,
   Lock,
   Mail,
-  Shield,
   Sparkles,
 } from "lucide-react";
 import {
   signInDemoRoleAction,
   signInWithPasswordAction,
+  type DemoRoleKey,
 } from "@/application/auth/actions";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonVariants } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
-
-export type DemoRoleKey =
-  | "student_201"
-  | "student_202"
-  | "teacher_101"
-  | "school_admin"
-  | "super_admin";
 
 interface DemoAccountCard {
   readonly roleKey: DemoRoleKey;
@@ -40,11 +34,11 @@ interface DemoAccountCard {
   readonly accentClass: string;
 }
 
-const PRIMARY_DEMO_ROLES: readonly DemoAccountCard[] = [
+const DEMO_ROLE_CARDS: readonly DemoAccountCard[] = [
   {
     roleKey: "student_201",
     labelAr: "طالب الهندسة",
-    hintAr: "حجز بالاسم ومتابعة البث",
+    hintAr: "تانية ثانوي · مسار الهندسة",
     artwork: "/images/role-student-3d.webp",
     accentClass:
       "border-[#2563EB]/25 bg-blue-50/60 hover:border-[#2563EB] dark:border-blue-500/30 dark:bg-blue-500/12",
@@ -52,7 +46,7 @@ const PRIMARY_DEMO_ROLES: readonly DemoAccountCard[] = [
   {
     roleKey: "student_202",
     labelAr: "طالب الآداب",
-    hintAr: "مسار الآداب واللغة الثانية",
+    hintAr: "تانية ثانوي · آداب ولغة ثانية",
     artwork: "/images/track-arts.webp",
     accentClass:
       "border-cyan-500/25 bg-cyan-50/60 hover:border-cyan-500 dark:border-cyan-500/30 dark:bg-cyan-500/12",
@@ -60,269 +54,255 @@ const PRIMARY_DEMO_ROLES: readonly DemoAccountCard[] = [
   {
     roleKey: "teacher_101",
     labelAr: "معلم المادة",
-    hintAr: "الحضور، المحاضرات، والمطبعة",
+    hintAr: "بوابة المدارس والحصص والمحاضرات",
     artwork: "/images/role-teacher-3d.webp",
     accentClass:
-      "border-emerald-500/25 bg-emerald-50/60 hover:border-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-500/12",
+      "border-emerald-600/25 bg-emerald-50/60 hover:border-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-500/12",
   },
   {
     roleKey: "school_admin",
     labelAr: "إدارة المدرسة",
-    hintAr: "القاعات، المناهج، وعرض الوزارة",
+    hintAr: "اعتماد المعلمين وإدارة القاعات",
     artwork: "/images/role-admin-3d.webp",
     accentClass:
-      "border-amber-500/25 bg-amber-50/60 hover:border-amber-600 dark:border-amber-500/30 dark:bg-amber-500/12",
+      "border-amber-600/25 bg-amber-50/60 hover:border-amber-600 dark:border-amber-500/30 dark:bg-amber-500/12",
   },
-] as const;
+];
+
+const ERROR_MESSAGES: Record<string, string> = {
+  missing_code: "لم يتم استلام رمز المصادقة من Google. أعد المحاولة مرة أخرى.",
+  oauth_failed: "تعذر إتمام تسجيل الدخول بحساب Google. تأكد من الإعدادات أو حاول مجدداً.",
+  session_missing: "انتهت الجلسة المؤقتة، يرجى تسجيل الدخول مرة أخرى.",
+  account_inactive: "هذا الحساب موقوف مؤقتاً من قِبل الإدارة.",
+};
 
 export interface LoginClientProps {
   readonly initialGoogleEnabled?: boolean;
   readonly initialErrorCode?: string | null;
 }
 
+/**
+ * Clean calm-minimalist login experience supporting email/password, Google OAuth,
+ * Teacher doorway shortcut, and Baccalaureate role demo cards.
+ */
 export function LoginClient({
-  initialGoogleEnabled,
-  initialErrorCode,
-}: LoginClientProps = {}) {
+  initialGoogleEnabled = false,
+  initialErrorCode = null,
+}: LoginClientProps) {
   const router = useRouter();
   const { toast } = useToast();
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
-  const [submitting, setSubmitting] = React.useState(false);
+  const [loading, setLoading] = React.useState(false);
   const [loadingRole, setLoadingRole] = React.useState<DemoRoleKey | null>(null);
-  const [errorMsg, setErrorMsg] = React.useState<string | null>(
-    initialErrorCode === "oauth"
-      ? "تعذر إكمال تسجيل الدخول عبر Google. يرجى المحاولة مرة أخرى."
-      : null
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(
+    initialErrorCode ? (ERROR_MESSAGES[initialErrorCode] ?? null) : null
   );
 
-  const handlePasswordSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setErrorMsg(null);
-    setSubmitting(true);
-
+  const handlePasswordSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setLoading(true);
     try {
-      const result = await signInWithPasswordAction({
-        email: email.trim(),
-        password,
-      });
-
+      const result = await signInWithPasswordAction({ email, password });
       if (!result.ok) {
-        setErrorMsg(result.error.message);
-        toast({
-          title: "تعذر تسجيل الدخول",
-          description: result.error.message,
-          variant: "error",
-        });
+        setErrorMessage(result.error.message);
         return;
       }
-
-      toast({ title: "أهلاً بك في مُدَرَّج", variant: "success" });
+      toast({
+        title: "أهلاً بك في مُدَرَّج",
+        description: "تم تسجيل الدخول بنجاح.",
+        variant: "success",
+      });
       router.push(result.data.redirectTo);
       router.refresh();
-    } catch {
-      setErrorMsg("تعذر الاتصال الآن. يرجى المحاولة مرة أخرى.");
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
   const handleDemoSignIn = async (roleKey: DemoRoleKey, labelAr: string) => {
-    setErrorMsg(null);
+    setErrorMessage(null);
     setLoadingRole(roleKey);
-
     try {
       const result = await signInDemoRoleAction({ roleKey });
-
       if (!result.ok) {
-        setErrorMsg(result.error.message);
+        setErrorMessage(result.error.message);
         toast({
-          title: "تعذر الدخول التجريبي",
+          title: "تعذر الدخول",
           description: result.error.message,
           variant: "error",
         });
         return;
       }
-
-      toast({ title: `مرحباً بك — ${labelAr}`, variant: "success" });
+      toast({
+        title: `مرحباً (${labelAr})`,
+        description: "تم تسجيل الدخول بنجاح.",
+        variant: "success",
+      });
       router.push(result.data.redirectTo);
       router.refresh();
-    } catch {
-      setErrorMsg("تعذر تسجيل الدخول للحساب التجريبي.");
     } finally {
       setLoadingRole(null);
     }
   };
 
   return (
-    <MotionReveal className="mx-auto w-full max-w-5xl">
-      <div className="grid grid-cols-1 overflow-hidden rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_24px_60px_-22px_rgba(10,31,68,0.16)] lg:grid-cols-12">
-        {/* Right Column (RTL first): Instant Role Switcher */}
-        <div className="flex flex-col justify-between gap-6 border-b border-[var(--border-hairline)] bg-[#0A1F44]/[0.025] p-6 sm:p-8 lg:col-span-6 lg:border-b-0 lg:border-e dark:bg-white/[0.02]">
-          <div>
-            <Badge variant="info" size="md">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>دخول تجريبي فوري</span>
-            </Badge>
-            <h1 className="mt-3 text-2xl font-extrabold text-[var(--text-primary)]">
-              تجربة بضغطة واحدة
-            </h1>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              اختر الدور الوظيفي للدخول مباشرةً بدون كتابة كلمة مرور
-            </p>
-
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {PRIMARY_DEMO_ROLES.map((item) => {
-                const isBusy = loadingRole === item.roleKey;
-                return (
-                  <button
-                    key={item.roleKey}
-                    type="button"
-                    disabled={loadingRole !== null || submitting}
-                    onClick={() => handleDemoSignIn(item.roleKey, item.labelAr)}
-                    className={cn(
-                      "group hover-lift-card flex min-h-[82px] w-full items-center gap-3 rounded-2xl border p-3.5 text-start cursor-pointer",
-                      "active:scale-[0.98] disabled:opacity-60",
-                      item.accentClass
-                    )}
-                  >
-                    <span className="art-pedestal h-12 w-12 shrink-0 overflow-hidden rounded-xl p-1">
-                      <Image
-                        src={item.artwork}
-                        alt={item.labelAr}
-                        width={48}
-                        height={48}
-                        className="h-full w-full rounded-lg object-cover transition-transform duration-200 group-hover:scale-105"
-                      />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-[var(--text-primary)]">
-                        {isBusy ? "جاري الدخول..." : item.labelAr}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                        {item.hintAr}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+    <MotionReveal className="w-full max-w-[500px]">
+      <div className="rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_24px_60px_-20px_rgba(10,31,68,0.14)] sm:p-8 dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
+        <div className="flex flex-col items-center text-center">
+          <div className="art-pedestal flex h-18 w-18 items-center justify-center rounded-2xl p-2">
+            <Image
+              src="/images/modarrag-mark.webp"
+              alt="شعار مُدَرَّج"
+              width={56}
+              height={56}
+              className="h-full w-full object-contain"
+              priority
+            />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">
-              إدارة المنصة على مستوى الجمهورية
-            </span>
-            <button
-              type="button"
-              disabled={loadingRole !== null || submitting}
-              onClick={() => handleDemoSignIn("super_admin", "مشرف المنصة")}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0A1F44] px-4 text-xs font-bold text-white hover:bg-[#132E5C] cursor-pointer disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
-            >
-              <Shield className="h-4 w-4 text-cyan-300" />
-              <span>
-                {loadingRole === "super_admin" ? "جاري الدخول..." : "مشرف المنصة"}
-              </span>
-            </button>
-          </div>
+          <Badge variant="info" size="sm" className="mt-4">
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>الصف الثاني الثانوي — البكالوريا المصرية</span>
+          </Badge>
+
+          <h1 className="mt-2.5 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
+            تسجيل الدخول إلى مُدَرَّج
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            أدخل بياناتك أو سجّل بحساب Google للوصول الفوري
+          </p>
         </div>
 
-        {/* Left Column: Standard Google OAuth & Email/Password */}
-        <div className="flex flex-col justify-center gap-5 p-6 sm:p-8 lg:col-span-6">
-          <div>
-            <h2 className="text-xl font-extrabold text-[var(--text-primary)]">
-              تسجيل الدخول بحسابك
-            </h2>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              ادخل بالبريد الإلكتروني أو حساب Google الرسمي
-            </p>
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200"
+          >
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>{errorMessage}</span>
           </div>
+        )}
 
-          <GoogleSignInButton initialGoogleEnabled={initialGoogleEnabled} />
-
-          <div className="relative flex items-center py-0.5">
-            <div className="flex-grow border-t border-[var(--border-hairline)]" />
-            <span className="mx-3 shrink-0 text-xs font-semibold text-[var(--text-muted)]">
-              أو بالبريد الإلكتروني
-            </span>
-            <div className="flex-grow border-t border-[var(--border-hairline)]" />
+        {initialGoogleEnabled && (
+          <div className="mt-5">
+            <GoogleSignInButton />
+            <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--text-muted)]">
+              <span className="h-px flex-1 bg-[var(--border-hairline)]" />
+              <span>أو بالبريد الإلكتروني</span>
+              <span className="h-px flex-1 bg-[var(--border-hairline)]" />
+            </div>
           </div>
+        )}
 
-          <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
-            {errorMsg && (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300"
+        <form onSubmit={handlePasswordSignIn} className="mt-4 flex flex-col gap-3.5">
+          <Input
+            label="البريد الإلكتروني"
+            type="email"
+            dir="ltr"
+            required
+            placeholder="name@school.edu.eg"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            startIcon={<Mail className="h-5 w-5" />}
+            disabled={loading || loadingRole !== null}
+          />
+
+          <Input
+            label="كلمة المرور"
+            type={showPassword ? "text" : "password"}
+            dir="ltr"
+            required
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            startIcon={<Lock className="h-5 w-5" />}
+            endAdornment={
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
               >
-                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
+            disabled={loading || loadingRole !== null}
+          />
 
-            <Input
-              label="البريد الإلكتروني"
-              type="email"
-              inputSize="lg"
-              required
-              autoComplete="email"
-              dir="ltr"
-              placeholder="name@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              startAdornment={<Mail className="h-5 w-5" />}
-            />
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            disabled={loadingRole !== null}
+            className="mt-1 min-h-[50px]"
+          >
+            دخول إلى المنصة
+          </Button>
+        </form>
 
-            <Input
-              label="كلمة المرور"
-              type={showPassword ? "text" : "password"}
-              inputSize="lg"
-              required
-              minLength={6}
-              autoComplete="current-password"
-              dir="ltr"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              startAdornment={<Lock className="h-5 w-5" />}
-              endAdornment={
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Link
+            href="/register"
+            className={buttonVariants({ variant: "outline", size: "sm", fullWidth: true })}
+          >
+            حساب طالب جديد
+          </Link>
+          <Link
+            href="/teacher/login"
+            className={buttonVariants({ variant: "outline", size: "sm", fullWidth: true })}
+          >
+            دخول وتسجيل المعلمين
+          </Link>
+        </div>
+
+        {/* Demo Accounts Switcher (Student Engineering, Student Arts, Teacher, School Admin — NO super_admin) */}
+        <div className="mt-6 border-t border-[var(--border-hairline)] pt-5">
+          <div className="mb-3 flex items-center justify-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
+            <Sparkles className="h-3.5 w-3.5 text-[#2563EB] dark:text-cyan-400" />
+            <span>دخول تجريبي سريع للمدرسة</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {DEMO_ROLE_CARDS.map((card) => {
+              const isBusy = loadingRole === card.roleKey;
+              return (
                 <button
+                  key={card.roleKey}
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                  aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-5 w-5" />
-                  ) : (
-                    <Eye className="h-5 w-5" />
+                  onClick={() => handleDemoSignIn(card.roleKey, card.labelAr)}
+                  disabled={loading || loadingRole !== null}
+                  className={cn(
+                    "group flex min-h-[72px] cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 text-right transition-all duration-150 active:scale-[0.98] disabled:opacity-60",
+                    card.accentClass
                   )}
+                >
+                  <div className="art-pedestal h-11 w-11 shrink-0 overflow-hidden rounded-xl p-1">
+                    <Image
+                      src={card.artwork}
+                      alt={card.labelAr}
+                      width={44}
+                      height={44}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-extrabold text-[var(--text-primary)]">
+                      {isBusy ? "جاري الدخول..." : card.labelAr}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                      {card.hintAr}
+                    </p>
+                  </div>
                 </button>
-              }
-            />
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              fullWidth
-              loading={submitting}
-              disabled={loadingRole !== null}
-            >
-              دخول
-            </Button>
-
-            <p className="text-center text-sm text-[var(--text-secondary)]">
-              طالب جديد وليس لديك حساب؟{" "}
-              <Link
-                href="/register"
-                className="font-bold text-[#2563EB] hover:underline dark:text-cyan-300"
-              >
-                إنشاء حساب طالب
-              </Link>
-            </p>
-          </form>
+              );
+            })}
+          </div>
         </div>
       </div>
     </MotionReveal>

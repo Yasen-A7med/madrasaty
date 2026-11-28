@@ -16,7 +16,6 @@ import {
   Sparkles,
   Users,
   Video,
-  Wallet,
   XCircle,
 } from "lucide-react";
 import {
@@ -48,7 +47,6 @@ import {
   DialogTitle,
 } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
-import { calculateSessionRevenueBreakdown } from "@/domain/finance/revenue";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
 import {
   formatArabicNumber,
@@ -94,7 +92,6 @@ export function StudentPortalClient({
 
   const isPrivilegedPreview =
     userRole === "school_admin" ||
-    userRole === "super_admin" ||
     userRole === "teacher";
 
   const activeBookings = React.useMemo(
@@ -178,7 +175,6 @@ export function StudentPortalClient({
         status: bookingStatus,
         attendanceFlag: "on_time",
         lateMinutes: 0,
-        deductionEgp: 0,
         seatNumber: res.data.seatNumber,
         waitlistPosition: res.data.waitlistPosition,
         bookedAt: new Date().toISOString(),
@@ -187,7 +183,6 @@ export function StudentPortalClient({
         sessionEndsAt: session.endsAt,
         deliveryMode: session.deliveryMode,
         meetingUrl: session.meetingUrl,
-        priceEgp: session.priceEgp,
         hallNameAr: session.hallNameAr,
         subjectNameAr: session.subjectNameAr,
         teacherSpecialtyAr: session.teacherSpecialtyAr,
@@ -199,12 +194,17 @@ export function StudentPortalClient({
           if (s.id !== session.id) return s;
           const nextCount =
             bookingStatus === "confirmed"
-              ? Math.min(s.maxCapacity, s.bookedSeatsCount + 1)
+              ? s.maxCapacity !== null
+                ? Math.min(s.maxCapacity, s.bookedSeatsCount + 1)
+                : s.bookedSeatsCount + 1
               : s.bookedSeatsCount;
           return {
             ...s,
             bookedSeatsCount: nextCount,
-            status: nextCount >= s.maxCapacity ? "full" : s.status,
+            status:
+              s.maxCapacity !== null && nextCount >= s.maxCapacity
+                ? "full"
+                : s.status,
           };
         }),
         bookings: [newBooking, ...prev.bookings],
@@ -291,10 +291,10 @@ export function StudentPortalClient({
           </p>
           <div className="mt-5">
             <Link
-              href="/onboarding"
+              href="/settings?setup=1"
               className={buttonVariants({ variant: "primary", size: "lg" })}
             >
-              تحديد المسار الدراسي
+              إعداد المسار الدراسي
             </Link>
           </div>
         </Card>
@@ -548,18 +548,12 @@ export function StudentPortalClient({
             <MotionStaggerGrid className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {filteredSessions.map((session) => {
                 const existingBooking = activeBookingBySessionId.get(session.id);
-                const isFull =
-                  session.bookedSeatsCount >= session.maxCapacity ||
-                  session.status === "full";
                 const isOnline = session.deliveryMode === "online";
-                const priceInfo =
-                  session.priceEgp > 0
-                    ? calculateSessionRevenueBreakdown({
-                        priceEgp: session.priceEgp,
-                        seatCount: 1,
-                        vatRatePct: portalData.vatRatePct,
-                      })
-                    : null;
+                const seatCap = session.maxCapacity;
+                const isUnlimited = seatCap === null;
+                const isFull =
+                  session.status === "full" ||
+                  (!isUnlimited && session.bookedSeatsCount >= seatCap);
 
                 return (
                   <MotionStaggerCard key={session.id}>
@@ -591,16 +585,9 @@ export function StudentPortalClient({
                                 </span>
                               )}
                             </Badge>
-                            {priceInfo ? (
-                              <Badge variant="warning" size="sm">
-                                <Wallet className="h-3 w-3" />
-                                <span className="tabular-nums">
-                                  {formatArabicNumber(priceInfo.studentPayablePerSeatEgp)} ج.م
-                                </span>
-                              </Badge>
-                            ) : (
+                            {isUnlimited && (
                               <Badge variant="success" size="sm">
-                                مجانية
+                                سعة مفتوحة
                               </Badge>
                             )}
                           </div>
@@ -613,15 +600,25 @@ export function StudentPortalClient({
                           </p>
                         </div>
 
-                        {/* Live Radial Seat Occupancy Ring (Slide 8: 5/40, 38/40) */}
-                        <RadialGauge
-                          value={session.bookedSeatsCount}
-                          max={session.maxCapacity}
-                          size={60}
-                          strokeWidth={5}
-                          mode="ratio"
-                          tone={isOnline ? "cyan" : "auto"}
-                        />
+                        {seatCap !== null ? (
+                          <RadialGauge
+                            value={session.bookedSeatsCount}
+                            max={seatCap}
+                            size={60}
+                            strokeWidth={5}
+                            mode="ratio"
+                            tone={isOnline ? "cyan" : "auto"}
+                          />
+                        ) : (
+                          <div className="flex shrink-0 flex-col items-center justify-center rounded-2xl border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-center">
+                            <span className="text-sm font-extrabold text-cyan-700 dark:text-cyan-300 tabular-nums">
+                              {formatArabicNumber(session.bookedSeatsCount)}
+                            </span>
+                            <span className="text-[10px] font-bold text-cyan-800/80 dark:text-cyan-200/80">
+                              مقعد محجوز
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -729,11 +726,6 @@ export function StudentPortalClient({
                       {booking.seatNumber && (
                         <Badge variant="mono" dir="ltr">
                           {booking.seatNumber}
-                        </Badge>
-                      )}
-                      {booking.deductionEgp > 0 && (
-                        <Badge variant="danger">
-                          خصم تأخير/التزام: {formatArabicNumber(booking.deductionEgp)} ج.م
                         </Badge>
                       )}
                     </div>

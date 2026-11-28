@@ -1,37 +1,36 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { resolveServerRequestOrigin } from "@/lib/auth-origin";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
-import { getPublicEnv } from "@/lib/env";
-
-function sanitizeNextPath(rawNext: string | null): string | null {
-  if (!rawNext) {
-    return null;
-  }
-  const trimmed = rawNext.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
-    return null;
-  }
-  return trimmed;
-}
 
 /**
- * Handles Supabase Google OAuth PKCE code exchange and routes returning
- * or newly onboarded users safely to their school portal or /onboarding.
+ * Handles OAuth and Email verification callbacks, syncs profile records idempotently,
+ * and routes students to their Baccalaureate school portal or /settings?setup=1,
+ * teachers to the multi-school hub /teacher, and school admins to their console.
  */
-export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get("code");
-  const nextPath = sanitizeNextPath(searchParams.get("next"));
-  const defaultSchoolSlug = getPublicEnv().NEXT_PUBLIC_DEFAULT_SCHOOL_SLUG;
+export async function GET(request: Request) {
+  const requestUrl = new URL(request.url);
+  const origin = resolveServerRequestOrigin(request);
+  const code = requestUrl.searchParams.get("code");
+  const nextParam = requestUrl.searchParams.get("next");
+
+  const safeNext =
+    nextParam &&
+    nextParam.startsWith("/") &&
+    !nextParam.startsWith("//") &&
+    !nextParam.startsWith("/onboarding") &&
+    !nextParam.startsWith("/super-admin")
+      ? nextParam
+      : null;
 
   if (!code) {
-    return NextResponse.redirect(new URL("/login?error=oauth", origin));
+    return NextResponse.redirect(new URL("/login?error=missing_code", origin));
   }
 
   const supabase = await createSupabaseServerClient();
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
 
   if (exchangeError) {
-    return NextResponse.redirect(new URL("/login?error=oauth", origin));
+    return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
   }
 
   const {
@@ -39,90 +38,90 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.redirect(new URL("/login?error=oauth", origin));
+    return NextResponse.redirect(new URL("/login?error=session_missing", origin));
   }
 
-  // Ensure a default student profile row exists even if auth.users trigger didn't run
-  const { data: existingProfile } = await supabase
+  let { data: profile } = await supabase
     .from("profiles")
     .select("id, role, school_id, is_active")
     .eq("id", user.id)
     .maybeSingle();
 
-  let profile = existingProfile;
-
   if (!profile) {
-    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const rawMeta = (user.user_metadata ?? {}) as Record<string, unknown>;
     const rawName =
-      typeof meta.full_name === "string"
-        ? meta.full_name
-        : typeof meta.name === "string"
-          ? meta.name
-          : user.email?.split("@")[0] || "طالب جديد";
+      (typeof rawMeta.full_name === "string" && rawMeta.full_name.trim()) ||
+      (typeof rawMeta.name === "string" && rawMeta.name.trim()) ||
+      user.email?.split("@")[0]?.trim() ||
+      "طالب جديد";
+
     const avatarUrl =
-      typeof meta.avatar_url === "string"
-        ? meta.avatar_url
-        : typeof meta.picture === "string"
-          ? meta.picture
+      typeof rawMeta.avatar_url === "string"
+        ? rawMeta.avatar_url
+        : typeof rawMeta.picture === "string"
+          ? rawMeta.picture
           : null;
 
-    const { data: inserted } = await supabase
+    await supabase.from("profiles").insert({
+      id: user.id,
+      school_id: null,
+      role: "student",
+      full_name: rawName.slice(0, 120),
+      email: user.email ?? null,
+      avatar_url: avatarUrl,
+      is_active: true,
+    });
+
+    const { data: createdProfile } = await supabase
       .from("profiles")
-      .insert({
-        id: user.id,
-        role: "student",
-        school_id: null,
-        full_name: rawName.trim().slice(0, 120) || "طالب جديد",
-        avatar_url: avatarUrl,
-      })
       .select("id, role, school_id, is_active")
+      .eq("id", user.id)
       .maybeSingle();
 
-    profile = inserted ?? null;
+    profile = createdProfile;
   }
 
-  if (nextPath) {
-    return NextResponse.redirect(new URL(nextPath, origin));
+  if (!profile || !profile.is_active) {
+    return NextResponse.redirect(new URL("/login?error=account_inactive", origin));
   }
 
-  if (!profile || profile.is_active === false) {
-    return NextResponse.redirect(new URL("/onboarding", origin));
+  if (safeNext && !safeNext.startsWith("/login")) {
+    return NextResponse.redirect(new URL(safeNext, origin));
   }
 
-  if (profile.role === "super_admin") {
-    return NextResponse.redirect(new URL("/super-admin", origin));
+  if (profile.role === "teacher") {
+    return NextResponse.redirect(new URL("/teacher", origin));
   }
 
-  let schoolSlug = defaultSchoolSlug;
-  if (profile.school_id) {
-    const { data: school } = await supabase
-      .from("schools")
-      .select("slug")
-      .eq("id", profile.school_id)
-      .maybeSingle();
-    if (school?.slug) {
-      schoolSlug = school.slug;
-    }
+  if (!profile.school_id) {
+    return NextResponse.redirect(new URL("/settings?setup=1", origin));
+  }
+
+  const { data: school } = await supabase
+    .from("schools")
+    .select("slug")
+    .eq("id", profile.school_id)
+    .maybeSingle();
+
+  const schoolSlug = school?.slug;
+  if (!schoolSlug) {
+    return NextResponse.redirect(new URL("/settings?setup=1", origin));
   }
 
   if (profile.role === "school_admin") {
     return NextResponse.redirect(new URL(`/s/${schoolSlug}/admin`, origin));
   }
 
-  if (profile.role === "teacher" || profile.role === "gate_scanner") {
-    return NextResponse.redirect(new URL(`/s/${schoolSlug}/teacher`, origin));
-  }
-
   const { data: enrollment } = await supabase
     .from("student_enrollments")
     .select("id")
-    .eq("student_id", user.id)
+    .eq("student_id", profile.id)
+    .eq("school_id", profile.school_id)
     .eq("is_active", true)
-    .limit(1)
     .maybeSingle();
 
-  if (!profile.school_id || !enrollment) {
-    return NextResponse.redirect(new URL("/onboarding", origin));
+  if (!enrollment) {
+    return NextResponse.redirect(new URL("/settings?setup=1", origin));
   }
 
   return NextResponse.redirect(new URL(`/s/${schoolSlug}/student`, origin));

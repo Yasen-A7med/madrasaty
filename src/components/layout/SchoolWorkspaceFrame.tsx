@@ -30,8 +30,7 @@ export interface SchoolWorkspaceFrameProps {
 
 /**
  * Adaptive workspace chrome inside `/s/[schoolSlug]/*`:
- * - Teacher & School Admin routes render the Navy (#0A1F44) RTL Sidebar matching center decks.
- * - Ministry Presentation route takes clean full canvas control without double navigation.
+ * - Teacher & School Admin routes render the Navy (#0A1F44) RTL Sidebar.
  * - Student, School Landing, and Recorded Lectures render spacious mobile-first TopNavbar + Dock.
  */
 export function SchoolWorkspaceFrame({
@@ -43,23 +42,15 @@ export function SchoolWorkspaceFrame({
   const pathname = usePathname();
   const base = `/s/${school.slug}`;
   const isTeacherRoute = pathname.startsWith(`${base}/teacher`);
-  const isPresentationRoute = pathname.startsWith(`${base}/admin/presentation`);
-  const isAdminRoute = pathname.startsWith(`${base}/admin`) && !isPresentationRoute;
-
-  if (isPresentationRoute) {
-    return (
-      <div className="min-h-dvh bg-[#0A1F44] text-white">
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
-      </div>
-    );
-  }
+  const isAdminRoute = pathname.startsWith(`${base}/admin`);
 
   if (isTeacherRoute) {
     const teacherItems: readonly PortalSidebarNavItem[] = [
+      { href: "/teacher", label: "بوابة المدارس", icon: "building" },
       { href: `${base}/teacher`, label: "لوحة القيادة", icon: "check" },
       { href: `${base}/teacher/book-hall`, label: "الجدول والحجز", icon: "plus" },
-      { href: `${base}/teacher/lectures`, label: "المحاضرات", icon: "video" },
-      { href: `${base}/teacher/printing`, label: "المطبعة", icon: "book" },
+      { href: `${base}/teacher/lectures`, label: "المحاضرات المسجلة", icon: "video" },
+      { href: "/settings", label: "إعدادات الحساب", icon: "settings" },
     ];
 
     return (
@@ -71,8 +62,8 @@ export function SchoolWorkspaceFrame({
         roleBadgeAr={userContext?.roleLabelAr || "معلم المادة"}
         userCodeLabel={userContext?.codeLabel}
         navItems={teacherItems}
-        backHref={base}
-        backLabel="بوابة المدرسة"
+        backHref="/teacher"
+        backLabel="كل مدارسي"
       >
         {children}
       </PortalSidebarShell>
@@ -82,10 +73,9 @@ export function SchoolWorkspaceFrame({
   if (isAdminRoute) {
     const adminItems: readonly PortalSidebarNavItem[] = [
       { href: `${base}/admin`, label: "لوحة القيادة", icon: "building" },
-      { href: `${base}/admin/academic`, label: "المناهج والمسارات", icon: "book" },
+      { href: `${base}/admin/teachers`, label: "اعتماد المعلمين", icon: "users" },
       { href: `${base}/admin/halls`, label: "إدارة القاعات", icon: "calendar" },
-      { href: `${base}/admin/teachers`, label: "اعتماد المعلمين", icon: "check" },
-      { href: `${base}/admin/presentation`, label: "عرض الوزارة", icon: "shield" },
+      { href: "/settings", label: "إعدادات الحساب", icon: "settings" },
     ];
 
     return (

@@ -6,6 +6,7 @@ import {
   Home,
   LayoutDashboard,
   PlusSquare,
+  Settings,
   Shield,
   Users,
   Video,
@@ -16,6 +17,7 @@ export type SchoolShellNavIcon =
   | "check"
   | "layout"
   | "plus"
+  | "settings"
   | "users"
   | "building"
   | "book"
@@ -54,6 +56,8 @@ export function renderSchoolNavIcon(
       return <Shield className={className} strokeWidth={2} />;
     case "video":
       return <Video className={className} strokeWidth={2} />;
+    case "settings":
+      return <Settings className={className} strokeWidth={2} />;
     case "home":
     default:
       return <Home className={className} strokeWidth={2} />;

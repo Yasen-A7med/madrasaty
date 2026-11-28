@@ -24,7 +24,6 @@ import { Button, buttonVariants } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { formatArabicNumber, formatCairoDate } from "@/lib/formatters";
-import { formatFileSizeAr } from "@/lib/lecture-media";
 
 export interface SecretLectureViewerClientProps {
   readonly schoolSlug: string;
@@ -140,9 +139,6 @@ export function SecretLectureViewerClient({
               <span>{formatCairoDate(preview.createdAt)}</span>
               {preview.durationMinutes && (
                 <span>· {formatArabicNumber(preview.durationMinutes)} دقيقة</span>
-              )}
-              {preview.fileSizeBytes && (
-                <span>· {formatFileSizeAr(preview.fileSizeBytes)}</span>
               )}
             </div>
           </div>

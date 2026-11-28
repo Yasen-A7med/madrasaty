@@ -75,7 +75,7 @@ export async function fetchSchoolBySlug(
   return data;
 }
 
-/** Fetches active academic grades for a school sorted by display order. */
+/** Fetches active 2nd Secondary Baccalaureate grade(s) for a school. */
 export async function fetchAcademicGradesBySchool(
   client: SupabaseClient<Database>,
   schoolId: string
@@ -84,6 +84,7 @@ export async function fetchAcademicGradesBySchool(
     .from("academic_grades")
     .select("*")
     .eq("school_id", schoolId)
+    .eq("code", "SEC_2_BACC")
     .eq("is_active", true)
     .order("sort_order", { ascending: true });
 

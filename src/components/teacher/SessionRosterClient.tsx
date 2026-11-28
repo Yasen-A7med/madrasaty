@@ -4,33 +4,32 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowRight,
-  Check,
+  CheckCircle2,
   Clock,
-  Laptop,
-  MapPin,
+  Printer,
+  RotateCcw,
   Search,
   UserCheck,
   UserX,
+  Users,
 } from "lucide-react";
 import {
-  markStudentAttendanceAction,
-  recordStudentComplianceAction,
+  setStudentAttendanceStateAction,
   type AttendanceStudentEntry,
   type SessionAttendanceData,
 } from "@/application/attendance/actions";
-import { RadialGauge } from "@/components/charts/RadialGauge";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
-import { Button, buttonVariants } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
-import { calculatePenaltyDeduction } from "@/domain/finance/revenue";
+import type { AttendanceControlState } from "@/infrastructure/supabase/database.types";
 import {
   formatArabicNumber,
   formatCairoDate,
+  formatCairoTime,
   formatCairoTimeRange,
 } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -41,9 +40,10 @@ export interface SessionRosterClientProps {
 }
 
 /**
- * Slide 5 Blueprint: Frictionless Name-Based Attendance Roster with giant `X / Y`
- * tabular counter, wide search pill, 1-tap green present toggle, and optional
- * punctuality / absence deduction logging.
+ * Attendance Roster Client (Requirements 7 & 8):
+ * - Zero monetary penalties/deductions.
+ * - Direct buttons per student: حاضر (present), متأخر (late), غائب (absent), and إعادة تعيين (reset).
+ * - Immediate optimistic state update + real DB persistence.
  */
 export function SessionRosterClient({
   schoolSlug,
@@ -55,296 +55,341 @@ export function SessionRosterClient({
   const [students, setStudents] = React.useState<readonly AttendanceStudentEntry[]>(
     initialData.students
   );
-  const [query, setQuery] = React.useState("");
-  const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [busyBookingId, setBusyBookingId] = React.useState<string | null>(null);
 
-  const confirmedRoster = React.useMemo(
+  const [prevInitialStudents, setPrevInitialStudents] = React.useState(
+    initialData.students
+  );
+  if (initialData.students !== prevInitialStudents) {
+    setPrevInitialStudents(initialData.students);
+    setStudents(initialData.students);
+  }
+
+  const { session } = initialData;
+
+  const admittedStudents = React.useMemo(
     () => students.filter((s) => s.status !== "waitlisted"),
     [students]
   );
-  const waitlistedRoster = React.useMemo(
+
+  const waitlistedStudents = React.useMemo(
     () => students.filter((s) => s.status === "waitlisted"),
     [students]
   );
 
-  const checkedInCount = confirmedRoster.filter(
-    (s) => s.status === "checked_in"
-  ).length;
+  const presentOnTimeCount = React.useMemo(
+    () =>
+      admittedStudents.filter(
+        (s) => s.status === "checked_in" && s.attendanceFlag !== "late"
+      ).length,
+    [admittedStudents]
+  );
 
-  const filteredConfirmed = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return confirmedRoster;
-    return confirmedRoster.filter(
+  const lateCount = React.useMemo(
+    () =>
+      admittedStudents.filter(
+        (s) => s.status === "checked_in" && s.attendanceFlag === "late"
+      ).length,
+    [admittedStudents]
+  );
+
+  const absentCount = React.useMemo(
+    () => admittedStudents.filter((s) => s.status === "no_show").length,
+    [admittedStudents]
+  );
+
+  const filteredAdmitted = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return admittedStudents;
+    return admittedStudents.filter(
       (s) =>
         s.fullName.toLowerCase().includes(q) ||
-        (s.phone && s.phone.includes(q)) ||
-        (s.seatNumber && s.seatNumber.toLowerCase().includes(q))
+        (s.seatNumber && s.seatNumber.toLowerCase().includes(q)) ||
+        (s.phone && s.phone.includes(q))
     );
-  }, [confirmedRoster, query]);
+  }, [admittedStudents, searchQuery]);
 
-  const handleTogglePresent = async (entry: AttendanceStudentEntry) => {
-    const nextPresent = entry.status !== "checked_in";
-    setBusyId(entry.bookingId);
-    try {
-      const res = await markStudentAttendanceAction({
-        schoolSlug,
-        sessionId: initialData.session.id,
-        bookingId: entry.bookingId,
-        present: nextPresent,
-      });
-      if (!res.ok) {
-        toast({
-          title: "تعذر تحديث التحضير",
-          description: res.error.message,
-          variant: "error",
-        });
-        return;
-      }
-
-      setStudents((prev) =>
-        prev.map((s) =>
-          s.bookingId === entry.bookingId
-            ? {
-                ...s,
-                status: res.data.status,
-                checkedInAt: res.data.checkedInAt,
-              }
-            : s
-        )
-      );
-      router.refresh();
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleRecordCompliance = async (
+  const handleStateChange = async (
     entry: AttendanceStudentEntry,
-    flag: "late" | "absent_deducted"
+    nextState: AttendanceControlState
   ) => {
-    const basePrice = Math.max(50, initialData.session.priceEgp || 50);
-    const deduction = calculatePenaltyDeduction({
-      baseAmountEgp: basePrice,
-      eventType: flag === "late" ? "student_late" : "student_absent",
-    });
+    setBusyBookingId(entry.bookingId);
 
-    setBusyId(entry.bookingId);
+    const prevStudents = students;
+    setStudents((curr) =>
+      curr.map((s) => {
+        if (s.bookingId !== entry.bookingId) return s;
+        if (nextState === "present") {
+          return {
+            ...s,
+            status: "checked_in",
+            attendanceFlag: "on_time",
+            lateMinutes: 0,
+            checkedInAt: s.checkedInAt ?? new Date().toISOString(),
+          };
+        }
+        if (nextState === "late") {
+          return {
+            ...s,
+            status: "checked_in",
+            attendanceFlag: "late",
+            lateMinutes: 10,
+            checkedInAt: s.checkedInAt ?? new Date().toISOString(),
+          };
+        }
+        if (nextState === "absent") {
+          return {
+            ...s,
+            status: "no_show",
+            attendanceFlag: "absent",
+            lateMinutes: 0,
+            checkedInAt: null,
+          };
+        }
+        return {
+          ...s,
+          status: "confirmed",
+          attendanceFlag: "on_time",
+          lateMinutes: 0,
+          checkedInAt: null,
+        };
+      })
+    );
+
     try {
-      const res = await recordStudentComplianceAction({
+      const res = await setStudentAttendanceStateAction({
         schoolSlug,
-        sessionId: initialData.session.id,
+        sessionId: session.id,
         bookingId: entry.bookingId,
-        attendanceFlag: flag,
-        lateMinutes: flag === "late" ? 15 : 0,
-        deductionEgp: deduction,
+        state: nextState,
       });
+
       if (!res.ok) {
+        setStudents(prevStudents);
         toast({
-          title: "تعذر تسجيل الالتزام",
+          title: "تعذر تحديث حالة الطالب",
           description: res.error.message,
           variant: "error",
         });
         return;
       }
 
-      setStudents((prev) =>
-        prev.map((s) =>
-          s.bookingId === entry.bookingId
-            ? {
-                ...s,
-                attendanceFlag: res.data.flag,
-                lateMinutes: flag === "late" ? 15 : 0,
-                deductionEgp: res.data.deductionEgp,
-                status: flag === "absent_deducted" ? "no_show" : "checked_in",
-              }
-            : s
-        )
-      );
+      const label =
+        nextState === "present"
+          ? `تم تسجيل حضور ${entry.fullName}`
+          : nextState === "late"
+            ? `تم تسجيل تأخر ${entry.fullName}`
+            : nextState === "absent"
+              ? `تم تسجيل غياب ${entry.fullName}`
+              : `تمت إعادة تعيين حالة ${entry.fullName}`;
 
-      toast({
-        title:
-          flag === "late"
-            ? `تم تسجيل تأخير (${formatArabicNumber(deduction)} ج.م)`
-            : `تم تسجيل غياب بخصم (${formatArabicNumber(deduction)} ج.م)`,
-        variant: "warning",
-      });
+      toast({ title: label, variant: nextState === "reset" ? "info" : "success" });
       router.refresh();
     } finally {
-      setBusyId(null);
+      setBusyBookingId(null);
     }
   };
-
-  const { session } = initialData;
-  const isOnline = session.deliveryMode === "online";
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Slide 5 Giant Header Counter */}
-      <MotionReveal className="flex flex-col gap-4 rounded-[2rem] bg-[#0A1F44] p-5 sm:p-7 text-white sm:flex-row sm:items-center sm:justify-between shadow-[0_20px_48px_-18px_rgba(10,31,68,0.45)]">
-        <div className="min-w-0">
+      <MotionReveal className="flex flex-col gap-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between print:border-slate-300">
+        <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="mono"
-              className="border-cyan-400/35 bg-cyan-400/15 text-cyan-200"
+            <Link
+              href={`/s/${schoolSlug}/teacher`}
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] hover:underline dark:text-cyan-300 print:hidden"
             >
-              {session.subjectNameAr}
-            </Badge>
-            <Badge
-              variant="info"
-              className="border-white/20 bg-white/10 text-white"
-            >
-              {isOnline ? (
-                <span className="inline-flex items-center gap-1">
-                  <Laptop className="h-3.5 w-3.5" /> أونلاين
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" /> {session.hallNameAr}
-                </span>
-              )}
+              <ArrowRight className="h-3.5 w-3.5" />
+              <span>العودة للحصص</span>
+            </Link>
+            <Badge variant="info" size="sm">
+              {session.deliveryMode === "online" ? "أونلاين" : session.hallNameAr}
             </Badge>
           </div>
-
-          <h1 className="mt-2 text-2xl font-extrabold text-white">
-            {session.titleAr}
+          <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
+            كشف تحضير الطلاب — {session.titleAr}
           </h1>
-          <p className="mt-1 text-xs text-slate-300 tabular-nums">
-            {formatCairoDate(session.startsAt)} ·{" "}
+          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+            {session.subjectNameAr} · {formatCairoDate(session.startsAt)} ·{" "}
             {formatCairoTimeRange(session.startsAt, session.endsAt)}
           </p>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="text-end">
-            <span className="block text-xs font-semibold text-cyan-200">
-              الحضور الفعلي
-            </span>
-            <p className="text-3xl font-extrabold text-white tabular-nums" dir="ltr">
-              {formatArabicNumber(checkedInCount)}{" "}
-              <span className="text-cyan-300">/ {formatArabicNumber(confirmedRoster.length)}</span>
-            </p>
-          </div>
-          <RadialGauge
-            value={checkedInCount}
-            max={Math.max(1, confirmedRoster.length)}
-            size={68}
-            strokeWidth={6}
-            tone="cyan"
-            className="text-white"
-          />
-        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="md"
+          onClick={() => window.print()}
+          leftIcon={<Printer className="h-4 w-4" />}
+          className="print:hidden"
+        >
+          طباعة الكشف
+        </Button>
       </MotionReveal>
 
-      {/* Wide Pill Search + Back Link */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Input
-          inputSize="lg"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="ابحث باسم الطالب..."
-          startAdornment={<Search className="h-5 w-5" />}
-          containerClassName="flex-1"
-        />
-
-        <Link
-          href={`/s/${schoolSlug}/teacher`}
-          className={buttonVariants({
-            variant: "outline",
-            size: "lg",
-            className: "shrink-0",
-          })}
-        >
-          <ArrowRight className="h-4 w-4" />
-          <span>العودة للجدول</span>
-        </Link>
+      {/* Summary Counters */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] font-bold text-[var(--text-muted)]">إجمالي المسجلين</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-[var(--text-primary)]">
+            {formatArabicNumber(admittedStudents.length)}
+          </p>
+        </Card>
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">حاضر</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
+            {formatArabicNumber(presentOnTimeCount)}
+          </p>
+        </Card>
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] font-bold text-amber-600 dark:text-amber-300">متأخر</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-amber-600 dark:text-amber-300">
+            {formatArabicNumber(lateCount)}
+          </p>
+        </Card>
+        <Card className="p-3.5 text-center">
+          <p className="text-[11px] font-bold text-red-600 dark:text-red-300">غائب</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-red-600 dark:text-red-300">
+            {formatArabicNumber(absentCount)}
+          </p>
+        </Card>
+        <Card className="col-span-2 p-3.5 text-center sm:col-span-1">
+          <p className="text-[11px] font-bold text-[var(--text-muted)]">قائمة انتظار</p>
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-[var(--text-secondary)]">
+            {formatArabicNumber(waitlistedStudents.length)}
+          </p>
+        </Card>
       </div>
 
-      {/* Responsive Student Attendance Cards */}
-      {filteredConfirmed.length === 0 ? (
-        <Card className="rounded-3xl p-10 text-center">
-          <UserCheck className="mx-auto h-10 w-10 text-[var(--text-muted)]" />
-          <h2 className="mt-3 text-lg font-bold text-[var(--text-primary)]">
-            {query ? "لا يوجد طالب مطابق لاسم البحث" : "لا يوجد طلاب مسجلون بعد"}
-          </h2>
+      {/* Search Bar */}
+      <div className="max-w-md print:hidden">
+        <Input
+          placeholder="ابحث باسم الطالب أو رقم المقعد أو الهاتف..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          startIcon={<Search className="h-4 w-4" />}
+        />
+      </div>
+
+      {/* Admitted Students Checklist */}
+      {filteredAdmitted.length === 0 ? (
+        <Card className="flex flex-col items-center gap-2 p-8 text-center">
+          <Users className="h-8 w-8 text-[var(--text-muted)]" />
+          <p className="text-sm font-bold text-[var(--text-secondary)]">
+            لا يوجد طلاب مطابقون للبحث في هذه الحصة حالياً.
+          </p>
         </Card>
       ) : (
         <div className="flex flex-col gap-2.5">
-          {filteredConfirmed.map((student) => {
-            const isPresent = student.status === "checked_in";
-            const isAbsentDeducted = student.attendanceFlag === "absent_deducted";
-            const isLate = student.attendanceFlag === "late";
-            const isBusy = busyId === student.bookingId;
+          {filteredAdmitted.map((entry) => {
+            const isBusy = busyBookingId === entry.bookingId;
+            const isPresent =
+              entry.status === "checked_in" && entry.attendanceFlag !== "late";
+            const isLate =
+              entry.status === "checked_in" && entry.attendanceFlag === "late";
+            const isAbsent = entry.status === "no_show";
+            const isMarked = isPresent || isLate || isAbsent;
 
             return (
               <Card
-                key={student.bookingId}
+                key={entry.bookingId}
                 className={cn(
                   "flex flex-col gap-3 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between",
-                  isPresent &&
-                    "border-emerald-300 bg-emerald-50/45 dark:border-emerald-500/35 dark:bg-emerald-500/10",
-                  isAbsentDeducted &&
-                    "border-red-300 bg-red-50/45 dark:border-red-500/35 dark:bg-red-500/10"
+                  isPresent && "border-emerald-300/70 bg-emerald-50/40 dark:border-emerald-500/35 dark:bg-emerald-500/8",
+                  isLate && "border-amber-300/70 bg-amber-50/40 dark:border-amber-500/35 dark:bg-amber-500/8",
+                  isAbsent && "border-red-300/70 bg-red-50/30 dark:border-red-500/35 dark:bg-red-500/8"
                 )}
               >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-base font-extrabold text-[var(--text-primary)]">
-                      {student.fullName}
-                    </span>
-                    {student.seatNumber && (
-                      <Badge variant="mono" dir="ltr">
-                        {student.seatNumber}
-                      </Badge>
-                    )}
-                    {isLate && (
-                      <Badge variant="warning">
-                        تأخير {formatArabicNumber(student.lateMinutes)} د (-{formatArabicNumber(student.deductionEgp)} ج.م)
-                      </Badge>
-                    )}
-                    {isAbsentDeducted && (
-                      <Badge variant="danger">
-                        تغيب بخصم (-{formatArabicNumber(student.deductionEgp)} ج.م)
-                      </Badge>
-                    )}
-                  </div>
-                  {student.phone && (
-                    <p className="mt-0.5 text-xs text-[var(--text-muted)] tabular-nums" dir="ltr">
-                      {student.phone}
+                <div className="flex items-start gap-3">
+                  <Badge variant="mono" size="md" className="mt-0.5 shrink-0">
+                    {entry.seatNumber ?? "مقعد"}
+                  </Badge>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-base font-extrabold text-[#0A1F44] dark:text-white">
+                        {entry.fullName}
+                      </p>
+                      {isPresent && (
+                        <Badge variant="success" size="sm">
+                          حاضر ✓
+                        </Badge>
+                      )}
+                      {isLate && (
+                        <Badge variant="warning" size="sm">
+                          متأخر
+                        </Badge>
+                      )}
+                      {isAbsent && (
+                        <Badge variant="danger" size="sm">
+                          غائب
+                        </Badge>
+                      )}
+                      {!isMarked && (
+                        <Badge variant="neutral" size="sm">
+                          غير مسجل بعد
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--text-muted)] tabular-nums">
+                      {entry.phone ? `${entry.phone} · ` : ""}
+                      {entry.checkedInAt
+                        ? `سُجل الساعة ${formatCairoTime(entry.checkedInAt)}`
+                        : `حجز الساعة ${formatCairoTime(entry.bookedAt)}`}
                     </p>
-                  )}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                {/* Action buttons: حاضر / متأخر / غائب + compact إعادة تعيين */}
+                <div className="flex flex-wrap items-center gap-2 print:hidden">
                   <Button
+                    type="button"
                     size="sm"
-                    variant="outline"
+                    variant={isPresent ? "emerald" : "outline"}
                     disabled={isBusy}
-                    onClick={() => handleRecordCompliance(student, "late")}
-                    leftIcon={<Clock className="h-3.5 w-3.5 text-amber-600" />}
+                    onClick={() => handleStateChange(entry, "present")}
+                    leftIcon={<UserCheck className="h-4 w-4" />}
                   >
-                    تأخير
+                    حاضر
                   </Button>
 
                   <Button
+                    type="button"
                     size="sm"
-                    variant="outline"
+                    variant={isLate ? "primary" : "outline"}
                     disabled={isBusy}
-                    onClick={() => handleRecordCompliance(student, "absent_deducted")}
-                    leftIcon={<AlertTriangle className="h-3.5 w-3.5 text-red-500" />}
+                    onClick={() => handleStateChange(entry, "late")}
+                    leftIcon={<Clock className="h-4 w-4" />}
                   >
-                    غياب
+                    متأخر
                   </Button>
 
                   <Button
-                    size="md"
-                    variant={isPresent ? "emerald" : "primary"}
-                    loading={isBusy}
-                    onClick={() => handleTogglePresent(student)}
-                    leftIcon={<Check className="h-4 w-4" />}
-                    className="min-w-[130px]"
+                    type="button"
+                    size="sm"
+                    variant={isAbsent ? "danger" : "outline"}
+                    disabled={isBusy}
+                    onClick={() => handleStateChange(entry, "absent")}
+                    leftIcon={<UserX className="h-4 w-4" />}
                   >
-                    {isPresent ? "حضر ✓" : "تسجيل حضور"}
+                    غائب
                   </Button>
+
+                  <button
+                    type="button"
+                    disabled={isBusy || !isMarked}
+                    onClick={() => handleStateChange(entry, "reset")}
+                    title="إعادة تعيين حالة الطالب إلى غير مسجل"
+                    className={cn(
+                      "inline-flex min-h-[36px] items-center gap-1 rounded-xl border px-2.5 text-xs font-bold transition-colors",
+                      isMarked
+                        ? "cursor-pointer border-[var(--border-strong)] bg-[var(--bg-sunken)] text-[var(--text-secondary)] hover:border-[#2563EB] hover:text-[var(--text-primary)]"
+                        : "cursor-not-allowed border-transparent text-[var(--text-muted)] opacity-45"
+                    )}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>إعادة تعيين</span>
+                  </button>
                 </div>
               </Card>
             );
@@ -352,24 +397,28 @@ export function SessionRosterClient({
         </div>
       )}
 
-      {waitlistedRoster.length > 0 && (
-        <section className="mt-2 flex flex-col gap-2">
+      {/* Waitlisted section */}
+      {waitlistedStudents.length > 0 && (
+        <section className="flex flex-col gap-2 pt-2">
           <h2 className="text-sm font-bold text-[var(--text-muted)]">
-            قائمة الانتظار ({formatArabicNumber(waitlistedRoster.length)})
+            قائمة الانتظار ({formatArabicNumber(waitlistedStudents.length)})
           </h2>
-          {waitlistedRoster.map((student) => (
-            <Card key={student.bookingId} className="flex items-center justify-between p-3.5 opacity-80">
-              <div className="flex items-center gap-2">
-                <UserX className="h-4 w-4 text-amber-600" />
-                <span className="text-sm font-bold text-[var(--text-primary)]">
-                  {student.fullName}
-                </span>
-              </div>
-              <Badge variant="warning">
-                انتظار #{formatArabicNumber(student.waitlistPosition ?? 1)}
-              </Badge>
-            </Card>
-          ))}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {waitlistedStudents.map((w) => (
+              <Card key={w.bookingId} className="flex items-center justify-between p-3.5 opacity-80">
+                <div>
+                  <p className="text-sm font-bold text-[var(--text-primary)]">{w.fullName}</p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    الترتيب #{formatArabicNumber(w.waitlistPosition ?? 1)}
+                  </p>
+                </div>
+                <Badge variant="neutral" size="sm">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  انتظار
+                </Badge>
+              </Card>
+            ))}
+          </div>
         </section>
       )}
     </div>

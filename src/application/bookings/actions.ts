@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ok, err, type ActionResult } from "@/domain/common/result";
 import { evaluateStudentSubjectEligibility } from "@/domain/academic/eligibility";
-import type { SubjectCategory } from "@/domain/academic/schemas";
+import { GRADE_CODES, type SubjectCategory } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { verifyTurnstileToken } from "@/infrastructure/security/turnstile";
 import {
@@ -12,10 +12,8 @@ import {
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
 import type {
+  BookingAttendanceFlag,
   BookingStatus,
-  BookStudentSeatRpcResult,
-  CancelStudentBookingRpcResult,
-  Database,
   SessionStatus,
   SubjectType,
 } from "@/infrastructure/supabase/database.types";
@@ -29,13 +27,13 @@ const SUBJECT_CATEGORY_MAP: Record<SubjectType, SubjectCategory> = {
 const schoolSlugSchema = z.string().trim().min(1).max(80);
 
 const bookSeatInputSchema = z.object({
-  sessionId: z.string().uuid("معرف الحصة غير صالح."),
+  sessionId: z.string().uuid("معرّف الحصة غير صالح."),
   schoolSlug: z.string().trim().min(1).max(80).optional(),
   turnstileToken: z.string().trim().min(1).optional(),
 });
 
 const cancelBookingInputSchema = z.object({
-  bookingId: z.string().uuid("معرف الحجز غير صالح."),
+  bookingId: z.string().uuid("معرّف الحجز غير صالح."),
   schoolSlug: z.string().trim().min(1).max(80).optional(),
 });
 
@@ -56,12 +54,11 @@ export interface StudentPortalSession {
   readonly titleAr: string;
   readonly startsAt: string;
   readonly endsAt: string;
-  readonly maxCapacity: number;
+  readonly maxCapacity: number | null;
   readonly bookedSeatsCount: number;
   readonly status: SessionStatus;
   readonly deliveryMode: "in_person" | "online";
   readonly meetingUrl: string | null;
-  readonly priceEgp: number;
   readonly hallNameAr: string;
   readonly subjectNameAr: string;
   readonly teacherSpecialtyAr: string;
@@ -71,9 +68,8 @@ export interface StudentPortalBooking {
   readonly id: string;
   readonly sessionId: string;
   readonly status: BookingStatus;
-  readonly attendanceFlag: "on_time" | "late" | "absent_deducted";
+  readonly attendanceFlag: BookingAttendanceFlag;
   readonly lateMinutes: number;
-  readonly deductionEgp: number;
   readonly seatNumber: string | null;
   readonly waitlistPosition: number | null;
   readonly bookedAt: string;
@@ -82,7 +78,6 @@ export interface StudentPortalBooking {
   readonly sessionEndsAt: string;
   readonly deliveryMode: "in_person" | "online";
   readonly meetingUrl: string | null;
-  readonly priceEgp: number;
   readonly hallNameAr: string;
   readonly subjectNameAr: string;
   readonly teacherSpecialtyAr: string;
@@ -99,7 +94,6 @@ export interface StudentPortalNotification {
 
 export interface StudentPortalData {
   readonly studentName: string;
-  readonly vatRatePct: number;
   readonly enrollment: StudentPortalEnrollment | null;
   readonly eligibleSubjectIds: readonly string[];
   readonly sessions: readonly StudentPortalSession[];
@@ -108,59 +102,66 @@ export interface StudentPortalData {
 }
 
 /**
- * Loads the student's school enrollment, eligible lecture sessions, bookings,
- * and notifications for name-based seat reservation.
+ * Loads the student's 2nd Secondary Baccalaureate enrollment, eligible sessions,
+ * bookings, and notifications cleanly without legacy prices or deductions.
  */
 export async function getStudentPortalData(
   schoolSlug: string
 ): Promise<ActionResult<StudentPortalData>> {
   const parsedSlug = schoolSlugSchema.safeParse(schoolSlug);
   if (!parsedSlug.success) {
-    return err("VALIDATION_ERROR", "رابط المدرسة غير صحيح.");
+    return err("VALIDATION_ERROR", "رابط المدرسة غير صالح.");
   }
 
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "يرجى تسجيل الدخول بحسابك أولاً.");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول لمتابعة الحجز.");
   }
 
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: school }, { data: profile }] = await Promise.all([
-    supabase
-      .from("schools")
-      .select("id, slug, is_active, vat_rate_pct")
-      .eq("slug", parsedSlug.data.toLowerCase())
-      .eq("is_active", true)
-      .maybeSingle(),
-    supabase
-      .from("profiles")
-      .select("id, role, school_id, full_name, is_active")
-      .eq("id", user.id)
-      .maybeSingle(),
-  ]);
+  const { data: school } = await supabase
+    .from("schools")
+    .select("id, slug")
+    .eq("slug", parsedSlug.data)
+    .eq("is_active", true)
+    .single();
 
   if (!school) {
-    return err("NOT_FOUND", "المدرسة المطلوبة غير موجودة.");
+    return err("NOT_FOUND", "المدرسة غير موجودة أو غير مفعلة.");
   }
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, role, school_id, full_name, is_active")
+    .eq("id", user.id)
+    .single();
+
   if (!profile) {
-    return err("NOT_FOUND", "تعذر العثور على ملف المستخدم.");
+    return err("FORBIDDEN", "يرجى استكمال ملفك الشخصي أولاً.");
   }
 
   if (!profile.is_active) {
     return err("FORBIDDEN", "هذا الحساب غير مفعل حالياً.");
   }
 
-  const isPrivilegedViewer =
-    profile.role === "super_admin" ||
-    ((profile.role === "school_admin" || profile.role === "teacher") &&
-      profile.school_id === school.id);
+  let isApprovedTeacherForSchool = false;
+  if (profile.role === "teacher") {
+    const { data: membership } = await supabase
+      .from("teacher_school_memberships")
+      .select("status")
+      .eq("teacher_id", user.id)
+      .eq("school_id", school.id)
+      .maybeSingle();
+    isApprovedTeacherForSchool =
+      membership?.status === "approved" || profile.school_id === school.id;
+  }
 
-  if (
-    profile.role !== "student" &&
-    !isPrivilegedViewer
-  ) {
+  const isPrivilegedViewer =
+    isApprovedTeacherForSchool ||
+    (profile.role === "school_admin" && profile.school_id === school.id);
+
+  if (profile.role !== "student" && !isPrivilegedViewer) {
     return err("FORBIDDEN", "صلاحية الوصول غير متاحة لهذا الحساب.");
   }
 
@@ -169,8 +170,16 @@ export async function getStudentPortalData(
     profile.school_id !== null &&
     profile.school_id !== school.id
   ) {
-    return err("FORBIDDEN", "حسابك مسجل في مدرسة أخرى.");
+    return err("FORBIDDEN", "حسابك مسجل في مدرسة أخرى. يمكنك تعديل المدرسة من إعدادات الحساب.");
   }
+
+  const { data: baccGrade } = await supabase
+    .from("academic_grades")
+    .select("id")
+    .eq("school_id", school.id)
+    .eq("code", GRADE_CODES.SEC_2_BACC)
+    .eq("is_active", true)
+    .maybeSingle();
 
   const cutoffIso = new Date(Date.now() - 2 * 3_600_000).toISOString();
 
@@ -183,7 +192,7 @@ export async function getStudentPortalData(
     { data: bookingRows },
     { data: notificationRows },
   ] = await Promise.all([
-    profile.role === "student"
+    profile.role === "student" && baccGrade
       ? supabase
           .from("student_enrollments")
           .select(`
@@ -193,30 +202,39 @@ export async function getStudentPortalData(
           `)
           .eq("student_id", user.id)
           .eq("school_id", school.id)
+          .eq("grade_id", baccGrade.id)
           .eq("is_active", true)
+          .order("created_at", { ascending: false })
+          .limit(1)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase
-      .from("subjects")
-      .select("id, school_id, grade_id, code, name_ar, name_en, subject_type, is_active")
-      .eq("school_id", school.id)
-      .eq("is_active", true),
+    baccGrade
+      ? supabase
+          .from("subjects")
+          .select("id, school_id, grade_id, code, name_ar, name_en, subject_type, is_active")
+          .eq("school_id", school.id)
+          .eq("grade_id", baccGrade.id)
+          .eq("is_active", true)
+      : Promise.resolve({ data: [] }),
     supabase
       .from("track_subjects")
       .select("school_id, track_id, subject_id, is_mandatory, elective_group_code")
       .eq("school_id", school.id),
-    supabase
-      .from("academic_tracks")
-      .select("id, school_id, grade_id, code, name_ar, name_en, is_active")
-      .eq("school_id", school.id)
-      .eq("is_active", true),
+    baccGrade
+      ? supabase
+          .from("academic_tracks")
+          .select("id, school_id, grade_id, code, name_ar, name_en, is_active")
+          .eq("school_id", school.id)
+          .eq("grade_id", baccGrade.id)
+          .eq("is_active", true)
+      : Promise.resolve({ data: [] }),
     supabase
       .from("sessions")
       .select(`
         id, subject_id, title_ar, starts_at, ends_at, max_capacity, booked_seats_count, status,
-        delivery_mode, meeting_url, price_egp,
+        delivery_mode, meeting_url,
         halls!sessions_hall_id_fkey ( name_ar ),
-        subjects!sessions_subject_id_fkey ( name_ar ),
+        subjects!sessions_subject_id_fkey ( name_ar, grade_id ),
         teacher_profiles!sessions_teacher_id_fkey ( specialty_ar )
       `)
       .eq("school_id", school.id)
@@ -228,9 +246,9 @@ export async function getStudentPortalData(
       ? supabase
           .from("bookings")
           .select(`
-            id, session_id, status, attendance_flag, late_minutes, deduction_egp, seat_number, waitlist_position, booked_at,
+            id, session_id, status, attendance_flag, late_minutes, seat_number, waitlist_position, booked_at,
             sessions!bookings_session_id_fkey (
-              title_ar, starts_at, ends_at, delivery_mode, meeting_url, price_egp,
+              title_ar, starts_at, ends_at, delivery_mode, meeting_url,
               halls!sessions_hall_id_fkey ( name_ar ),
               subjects!sessions_subject_id_fkey ( name_ar ),
               teacher_profiles!sessions_teacher_id_fkey ( specialty_ar )
@@ -342,34 +360,35 @@ export async function getStudentPortalData(
       .map((b) => b.session_id)
   );
 
-  const sessions: StudentPortalSession[] = (sessionRows ?? []).map((row) => {
-    const hall = row.halls as unknown as { name_ar: string } | null;
-    const subject = row.subjects as unknown as { name_ar: string } | null;
-    const teacher = row.teacher_profiles as unknown as { specialty_ar: string } | null;
-    const deliveryMode = row.delivery_mode ?? "in_person";
-    const canSeeMeetingUrl = isPrivilegedViewer || confirmedSessionIds.has(row.id);
+  const baccSubjectIds = new Set((subjectRows ?? []).map((s) => s.id));
 
-    return {
-      id: row.id,
-      subjectId: row.subject_id,
-      isEligible: eligibleSet.has(row.subject_id),
-      titleAr: row.title_ar,
-      startsAt: row.starts_at,
-      endsAt: row.ends_at,
-      maxCapacity: row.max_capacity,
-      bookedSeatsCount: row.booked_seats_count,
-      status: row.status,
-      deliveryMode,
-      meetingUrl: deliveryMode === "online" && canSeeMeetingUrl ? row.meeting_url : null,
-      priceEgp: row.price_egp ?? 0,
-      hallNameAr:
-        deliveryMode === "online"
-          ? "بث مباشر أونلاين"
-          : (hall?.name_ar ?? ""),
-      subjectNameAr: subject?.name_ar ?? "",
-      teacherSpecialtyAr: teacher?.specialty_ar ?? "معلم المادة",
-    };
-  });
+  const sessions: StudentPortalSession[] = (sessionRows ?? [])
+    .filter((row) => baccSubjectIds.size === 0 || baccSubjectIds.has(row.subject_id))
+    .map((row) => {
+      const hall = row.halls as unknown as { name_ar: string } | null;
+      const subject = row.subjects as unknown as { name_ar: string } | null;
+      const teacher = row.teacher_profiles as unknown as { specialty_ar: string } | null;
+      const deliveryMode = row.delivery_mode ?? "in_person";
+      const canSeeMeetingUrl = isPrivilegedViewer || confirmedSessionIds.has(row.id);
+
+      return {
+        id: row.id,
+        subjectId: row.subject_id,
+        isEligible: eligibleSet.has(row.subject_id),
+        titleAr: row.title_ar,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+        maxCapacity: row.max_capacity,
+        bookedSeatsCount: row.booked_seats_count,
+        status: row.status,
+        deliveryMode,
+        meetingUrl: deliveryMode === "online" && canSeeMeetingUrl ? row.meeting_url : null,
+        hallNameAr:
+          deliveryMode === "online" ? "بث مباشر أونلاين" : (hall?.name_ar ?? ""),
+        subjectNameAr: subject?.name_ar ?? "",
+        teacherSpecialtyAr: teacher?.specialty_ar ?? "معلم المادة",
+      };
+    });
 
   const bookings: StudentPortalBooking[] = (bookingRows ?? []).map((b) => {
     const sess = b.sessions as unknown as {
@@ -378,7 +397,6 @@ export async function getStudentPortalData(
       ends_at: string;
       delivery_mode: "in_person" | "online";
       meeting_url: string | null;
-      price_egp: number;
       halls: { name_ar: string } | null;
       subjects: { name_ar: string } | null;
       teacher_profiles: { specialty_ar: string } | null;
@@ -390,9 +408,8 @@ export async function getStudentPortalData(
       id: b.id,
       sessionId: b.session_id,
       status: b.status,
-      attendanceFlag: b.attendance_flag ?? "on_time",
+      attendanceFlag: (b.attendance_flag ?? "on_time") as BookingAttendanceFlag,
       lateMinutes: b.late_minutes ?? 0,
-      deductionEgp: b.deduction_egp ?? 0,
       seatNumber: b.seat_number,
       waitlistPosition: b.waitlist_position,
       bookedAt: b.booked_at,
@@ -401,7 +418,6 @@ export async function getStudentPortalData(
       sessionEndsAt: sess?.ends_at ?? b.booked_at,
       deliveryMode,
       meetingUrl: deliveryMode === "online" && isAdmitted ? (sess?.meeting_url ?? null) : null,
-      priceEgp: sess?.price_egp ?? 0,
       hallNameAr:
         deliveryMode === "online"
           ? "بث مباشر أونلاين"
@@ -422,7 +438,6 @@ export async function getStudentPortalData(
 
   return ok({
     studentName: profile.full_name,
-    vatRatePct: school.vat_rate_pct ?? 14,
     enrollment,
     eligibleSubjectIds: Array.from(eligibleSet),
     sessions,
@@ -431,19 +446,16 @@ export async function getStudentPortalData(
   });
 }
 
-/**
- * Reserves a student's seat by name using the atomic `reserve_student_seat` Postgres RPC.
- */
 export async function bookStudentSeatAction(input: {
   sessionId: string;
   schoolSlug?: string;
   turnstileToken?: string;
 }): Promise<
   ActionResult<{
-    readonly status: "confirmed" | "waitlisted";
-    readonly bookingId: string;
-    readonly seatNumber: string | null;
-    readonly waitlistPosition: number | null;
+    status: "confirmed" | "waitlisted";
+    bookingId: string;
+    seatNumber: string | null;
+    waitlistPosition: number | null;
   }>
 > {
   const parsed = bookSeatInputSchema.safeParse(input);
@@ -451,63 +463,59 @@ export async function bookStudentSeatAction(input: {
     return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "بيانات الحجز غير صالحة.");
   }
 
-  const turnstile = await verifyTurnstileToken(parsed.data.turnstileToken);
-  if (!turnstile.ok) {
-    return turnstile;
-  }
-
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "يرجى تسجيل الدخول لحجز مقعد.");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً لحجز مكانك.");
   }
 
-  const rl = await checkRateLimit(`book-seat:${user.id}`, {
-    limit: 20,
-    windowMs: 60_000,
-    prefix: "modarrag:book",
-  });
-  if (!rl.allowed) {
-    return err("RATE_LIMITED", "محاولات حجز متكررة بسرعة كبيرة. يرجى الانتظار قليلاً.");
+  const turnstileOk = await verifyTurnstileToken(parsed.data.turnstileToken);
+  if (!turnstileOk) {
+    return err("FORBIDDEN", "فشل التحقق الأمني، يرجى إعادة المحاولة.");
+  }
+
+  const rateLimit = await checkRateLimit(`booking:reserve:${user.id}`);
+  if (!rateLimit.allowed) {
+    return err("RATE_LIMITED", "لقد قمت بعدة محاولات سريعة، يرجى الانتظار قليلاً.");
   }
 
   const supabase = await createSupabaseServerClient();
-  type ReserveRpc = Database["public"]["Functions"]["reserve_student_seat"];
-  const args: ReserveRpc["Args"] = {
-    p_session_id: parsed.data.sessionId,
-  };
 
-  const { data: rpcRaw, error: rpcError } = await supabase.rpc("reserve_student_seat", args);
-  if (rpcError) {
-    return err("INTERNAL_ERROR", rpcError.message);
+  const { data: rpcResult, error: rpcError } = await supabase.rpc(
+    "reserve_student_seat",
+    {
+      p_session_id: parsed.data.sessionId,
+    }
+  );
+
+  if (rpcError || !rpcResult) {
+    return err("INTERNAL_ERROR", rpcError?.message ?? "حدث خطأ غير متوقع أثناء الحجز.");
   }
 
-  const rpcResult = rpcRaw as unknown as BookStudentSeatRpcResult;
-  if (!rpcResult || !rpcResult.ok) {
-    const failResult = rpcResult as Extract<BookStudentSeatRpcResult, { ok: false }>;
-    const codeMap: Record<string, Parameters<typeof err>[0]> = {
+  if (!rpcResult.ok) {
+    const codeMap: Record<
+      string,
+      "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "SCHEDULE_CONFLICT" | "ELIGIBILITY_DENIED"
+    > = {
       unauthenticated: "UNAUTHORIZED",
       profile_inactive: "FORBIDDEN",
       student_role_required: "FORBIDDEN",
       onboarding_incomplete: "FORBIDDEN",
       session_not_found: "NOT_FOUND",
       cross_tenant_forbidden: "FORBIDDEN",
-      session_not_bookable: "CONFLICT",
-      enrollment_missing: "FORBIDDEN",
+      session_not_bookable: "SCHEDULE_CONFLICT",
+      enrollment_missing: "ELIGIBILITY_DENIED",
       ineligible_subject: "ELIGIBILITY_DENIED",
-      already_booked: "CONFLICT",
-      student_time_overlap: "TIME_OVERLAP",
+      already_booked: "SCHEDULE_CONFLICT",
+      student_time_overlap: "SCHEDULE_CONFLICT",
     };
 
-    return err(
-      codeMap[failResult?.code ?? ""] ?? "INTERNAL_ERROR",
-      failResult?.message_ar ?? "تعذر إتمام حجز المقعد."
-    );
+    return err(codeMap[rpcResult.code] ?? "FORBIDDEN", rpcResult.message_ar);
   }
 
   if (parsed.data.schoolSlug) {
     revalidatePath(`/s/${parsed.data.schoolSlug}/student`);
+    revalidatePath(`/s/${parsed.data.schoolSlug}/student/schedule`);
     revalidatePath(`/s/${parsed.data.schoolSlug}/teacher`);
-    revalidatePath(`/s/${parsed.data.schoolSlug}/admin`);
   }
 
   return ok({
@@ -518,85 +526,54 @@ export async function bookStudentSeatAction(input: {
   });
 }
 
-/**
- * Cancels a student's reservation and triggers automatic waitlist promotion via RPC.
- */
 export async function cancelStudentBookingAction(input: {
   bookingId: string;
   schoolSlug?: string;
-}): Promise<
-  ActionResult<{
-    readonly cancelledBookingId: string;
-    readonly promotedBookingId: string | null;
-  }>
-> {
+}): Promise<ActionResult<{ cancelled: true; promotedBookingId: string | null }>> {
   const parsed = cancelBookingInputSchema.safeParse(input);
   if (!parsed.success) {
-    return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "معرف الحجز غير صالح.");
+    return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "بيانات الإلغاء غير صالحة.");
   }
 
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "يرجى تسجيل الدخول لإلغاء الحجز.");
-  }
-
-  const rl = await checkRateLimit(`cancel-booking:${user.id}`, {
-    limit: 20,
-    windowMs: 60_000,
-    prefix: "modarrag:cancel",
-  });
-  if (!rl.allowed) {
-    return err("RATE_LIMITED", "تم تجاوز الحد المسموح لمحاولات الإلغاء مؤقتاً.");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
   const supabase = await createSupabaseServerClient();
-  type CancelRpc = Database["public"]["Functions"]["cancel_student_booking"];
-  const args: CancelRpc["Args"] = {
-    p_booking_id: parsed.data.bookingId,
-  };
 
-  const { data: rpcRaw, error: rpcError } = await supabase.rpc("cancel_student_booking", args);
-  if (rpcError) {
-    return err("INTERNAL_ERROR", rpcError.message);
+  const { data: rpcResult, error: rpcError } = await supabase.rpc(
+    "cancel_student_booking",
+    {
+      p_booking_id: parsed.data.bookingId,
+    }
+  );
+
+  if (rpcError || !rpcResult) {
+    return err("INTERNAL_ERROR", rpcError?.message ?? "حدث خطأ غير متوقع أثناء الإلغاء.");
   }
 
-  const rpcResult = rpcRaw as unknown as CancelStudentBookingRpcResult;
-  if (!rpcResult || !rpcResult.ok) {
-    const failResult = rpcResult as Extract<CancelStudentBookingRpcResult, { ok: false }>;
-    const codeMap: Record<string, Parameters<typeof err>[0]> = {
-      unauthenticated: "UNAUTHORIZED",
-      booking_not_found: "NOT_FOUND",
-      forbidden: "FORBIDDEN",
-      cannot_cancel_status: "CONFLICT",
-    };
-
-    return err(
-      codeMap[failResult?.code ?? ""] ?? "INTERNAL_ERROR",
-      failResult?.message_ar ?? "تعذر إلغاء الحجز."
-    );
+  if (!rpcResult.ok) {
+    return err("FORBIDDEN", rpcResult.message_ar);
   }
 
   if (parsed.data.schoolSlug) {
     revalidatePath(`/s/${parsed.data.schoolSlug}/student`);
+    revalidatePath(`/s/${parsed.data.schoolSlug}/student/schedule`);
     revalidatePath(`/s/${parsed.data.schoolSlug}/teacher`);
-    revalidatePath(`/s/${parsed.data.schoolSlug}/admin`);
   }
 
   return ok({
-    cancelledBookingId: rpcResult.cancelled_booking_id,
+    cancelled: true,
     promotedBookingId: rpcResult.promoted_booking_id,
   });
 }
 
-/**
- * Marks a single student notification as read under owner-scoped RLS.
- */
 export async function markNotificationReadAction(
   notificationId: string
-): Promise<ActionResult<{ readonly read: true }>> {
-  const parsed = z.string().uuid().safeParse(notificationId);
-  if (!parsed.success) {
-    return err("VALIDATION_ERROR", "معرف الإشعار غير صالح.");
+): Promise<ActionResult<{ read: true }>> {
+  if (!z.string().uuid().safeParse(notificationId).success) {
+    return err("VALIDATION_ERROR", "معرّف الإشعار غير صالح.");
   }
 
   const user = await getAuthenticatedUser();
@@ -607,8 +584,11 @@ export async function markNotificationReadAction(
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase
     .from("notifications")
-    .update({ is_read: true })
-    .eq("id", parsed.data)
+    .update({
+      is_read: true,
+      read_at: new Date().toISOString(),
+    })
+    .eq("id", notificationId)
     .eq("recipient_id", user.id);
 
   if (error) {

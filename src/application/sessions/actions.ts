@@ -1,35 +1,38 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { GRADE_CODES } from "@/domain/academic/schemas";
+import { doBufferedSessionsOverlap } from "@/domain/booking/time-slots";
+import { err, ok, type ActionResult } from "@/domain/common/result";
 import {
-  createSupabaseAdminClient,
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
-import { doBufferedSessionsOverlap } from "@/domain/booking/time-slots";
-import { ok, err, type ActionResult } from "@/domain/common/result";
-
-// ---------------------------------------------------------------------------
-// Input schemas
-// ---------------------------------------------------------------------------
 
 const baseSessionSchemaFields = {
   schoolSlug: z.string().min(1),
-  hallId: z.string().uuid("Invalid hall ID").nullable().optional(),
-  subjectId: z.string().uuid("Invalid subject ID"),
-  titleAr: z.string().trim().min(1, "Session title is required").max(160),
-  startsAtIso: z.string().datetime({ offset: true, message: "Invalid start time" }),
+  hallId: z.string().uuid("معرّف القاعة غير صالح").nullable().optional(),
+  subjectId: z.string().uuid("معرّف المادة غير صالح"),
+  titleAr: z.string().trim().min(2, "عنوان الحصة مطلوب").max(160),
+  startsAtIso: z.string().datetime({ offset: true, message: "توقيت البداية غير صالح" }),
   durationMinutes: z.number().int().min(15).max(480),
-  maxCapacity: z.number().int().min(10).max(500).optional(),
+  maxCapacity: z.number().int().min(1).max(100000).nullable().optional(),
   deliveryMode: z.enum(["in_person", "online"]).default("in_person"),
   meetingUrl: z.string().trim().max(500).nullable().optional(),
-  priceEgp: z.number().int().min(0).max(10000).default(0),
 };
 
-const createSessionSchema = z
-  .object(baseSessionSchemaFields)
-  .superRefine((data, ctx) => {
-    if (data.deliveryMode === "in_person" && !data.hallId) {
+function validateDeliveryRules(
+  data: {
+    deliveryMode: "in_person" | "online";
+    hallId?: string | null;
+    maxCapacity?: number | null;
+    meetingUrl?: string | null;
+  },
+  ctx: z.RefinementCtx
+) {
+  if (data.deliveryMode === "in_person") {
+    if (!data.hallId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "يرجى اختيار القاعة للحصة الحضورية.",
@@ -37,55 +40,48 @@ const createSessionSchema = z
       });
     }
     if (
-      data.deliveryMode === "online" &&
-      data.meetingUrl &&
-      data.meetingUrl.trim().length > 0 &&
-      !data.meetingUrl.trim().startsWith("https://")
+      data.maxCapacity !== undefined &&
+      data.maxCapacity !== null &&
+      (data.maxCapacity < 10 || data.maxCapacity > 500)
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "رابط البث الأونلاين يجب أن يبدأ بـ https://",
-        path: ["meetingUrl"],
+        message: "سعة القاعة الحضورية يجب أن تكون بين ١٠ و ٥٠٠ طالب.",
+        path: ["maxCapacity"],
       });
     }
-  });
+  }
+
+  if (
+    data.deliveryMode === "online" &&
+    data.meetingUrl &&
+    data.meetingUrl.trim().length > 0 &&
+    !data.meetingUrl.trim().startsWith("https://")
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "رابط البث الأونلاين يجب أن يبدأ بـ https://",
+      path: ["meetingUrl"],
+    });
+  }
+}
+
+const createSessionSchema = z
+  .object(baseSessionSchemaFields)
+  .superRefine((data, ctx) => validateDeliveryRules(data, ctx));
 
 const createSessionSeriesSchema = z
   .object({
     ...baseSessionSchemaFields,
     recurrenceWeeks: z.number().int().min(1).max(52),
   })
-  .superRefine((data, ctx) => {
-    if (data.deliveryMode === "in_person" && !data.hallId) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "يرجى اختيار القاعة للحصص الحضورية.",
-        path: ["hallId"],
-      });
-    }
-    if (
-      data.deliveryMode === "online" &&
-      data.meetingUrl &&
-      data.meetingUrl.trim().length > 0 &&
-      !data.meetingUrl.trim().startsWith("https://")
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "رابط البث الأونلاين يجب أن يبدأ بـ https://",
-        path: ["meetingUrl"],
-      });
-    }
-  });
+  .superRefine((data, ctx) => validateDeliveryRules(data, ctx));
 
 const cancelSessionSchema = z.object({
   schoolSlug: z.string().min(1),
-  sessionId: z.string().uuid("Invalid session ID"),
-  reason: z.string().trim().min(1, "Cancellation reason is required").max(500),
+  sessionId: z.string().uuid("معرّف الحصة غير صالح"),
+  reason: z.string().trim().min(1, "يرجى كتابة سبب الإلغاء").max(500),
 });
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 async function resolveSchoolIdFromSlug(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -100,37 +96,40 @@ async function resolveSchoolIdFromSlug(
   return data?.id ?? null;
 }
 
-async function requireTeacher(
+async function requireApprovedTeacherForSchool(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   userId: string,
   schoolId: string
-): Promise<ActionResult<{ teacherId: string }>> {
+): Promise<ActionResult<{ teacherId: string; fullName: string }>> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id")
+    .select("role, school_id, full_name, is_active")
     .eq("id", userId)
-    .single();
+    .maybeSingle();
 
-  if (!profile || profile.role !== "teacher" || profile.school_id !== schoolId) {
-    return err("FORBIDDEN", "Teacher access required for this school");
+  if (!profile || !profile.is_active || profile.role !== "teacher") {
+    return err("FORBIDDEN", "هذه اللوحة مخصصة لحسابات المعلمين المعتمدين فقط.");
   }
 
-  const { data: teacherProfile } = await supabase
-    .from("teacher_profiles")
-    .select("id, is_approved")
-    .eq("id", userId)
+  const { data: membership } = await supabase
+    .from("teacher_school_memberships")
+    .select("status")
+    .eq("teacher_id", userId)
     .eq("school_id", schoolId)
-    .single();
+    .maybeSingle();
 
-  if (!teacherProfile) {
-    return err("FORBIDDEN", "Teacher profile not found");
+  const isApprovedHere =
+    membership?.status === "approved" ||
+    (membership === null && profile.school_id === schoolId);
+
+  if (!isApprovedHere) {
+    return err(
+      "FORBIDDEN",
+      "عضويتك في هذه المدرسة لم تُعتمد بعد. يمكنك متابعة الطلبات أو دخول مدارسك المعتمدة من بوابة المعلم."
+    );
   }
 
-  if (!teacherProfile.is_approved) {
-    return err("FORBIDDEN", "Teacher account is pending approval");
-  }
-
-  return ok({ teacherId: teacherProfile.id });
+  return ok({ teacherId: userId, fullName: profile.full_name });
 }
 
 function computeEndsAtIso(startsAtIso: string, durationMinutes: number): string {
@@ -138,21 +137,12 @@ function computeEndsAtIso(startsAtIso: string, durationMinutes: number): string 
   return new Date(start.getTime() + durationMinutes * 60_000).toISOString();
 }
 
-// ---------------------------------------------------------------------------
-// getTeacherConsoleData
-// ---------------------------------------------------------------------------
-
 export interface TeacherConsoleData {
+  readonly schoolNameAr: string;
   readonly teacherCode: string;
+  readonly teacherFullName: string;
   readonly specialtyAr: string;
   readonly isApproved: boolean;
-  readonly complianceScore: number;
-  readonly totalDeductionsEgp: number;
-  readonly financialPolicy: {
-    readonly teacherSharePct: number;
-    readonly platformFeePct: number;
-    readonly vatRatePct: number;
-  };
   readonly subjects: readonly {
     readonly id: string;
     readonly nameAr: string;
@@ -177,13 +167,12 @@ export interface TeacherConsoleData {
     readonly startsAt: string;
     readonly endsAt: string;
     readonly bufferMinutes: number;
-    readonly maxCapacity: number;
+    readonly maxCapacity: number | null;
     readonly bookedSeatsCount: number;
     readonly checkedInCount: number;
     readonly status: string;
     readonly deliveryMode: "in_person" | "online";
     readonly meetingUrl: string | null;
-    readonly priceEgp: number;
     readonly hallCode: string;
     readonly hallNameAr: string;
     readonly subjectCode: string;
@@ -191,68 +180,106 @@ export interface TeacherConsoleData {
   }[];
 }
 
+/**
+ * Loads active SEC_2_BACC subjects, active halls, and upcoming + recent sessions
+ * with NO 14-day schedule cap and multi-school teacher authorization.
+ */
 export async function getTeacherConsoleData(
   schoolSlug: string
 ): Promise<ActionResult<TeacherConsoleData>> {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "Authentication required");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, schoolSlug);
-  if (!schoolId) {
-    return err("NOT_FOUND", "School not found");
+  const { data: school } = await supabase
+    .from("schools")
+    .select("id, name_ar")
+    .eq("slug", schoolSlug)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!school) {
+    return err("NOT_FOUND", "المدرسة غير موجودة.");
   }
 
-  const teacherResult = await requireTeacher(supabase, user.id, schoolId);
+  const teacherResult = await requireApprovedTeacherForSchool(
+    supabase,
+    user.id,
+    school.id
+  );
   if (!teacherResult.ok) {
     return teacherResult;
   }
 
-  // Fetch teacher profile + school financial policy
-  const [{ data: teacherProfile }, { data: schoolFinance }] = await Promise.all([
+  const [{ data: teacherProfile }, { data: baccGrade }] = await Promise.all([
     supabase
       .from("teacher_profiles")
-      .select("teacher_code, specialty_ar, is_approved, compliance_score, total_deductions_egp")
+      .select("teacher_code, specialty_ar")
       .eq("id", user.id)
-      .eq("school_id", schoolId)
-      .single(),
+      .maybeSingle(),
     supabase
-      .from("schools")
-      .select("teacher_share_pct, platform_fee_pct, vat_rate_pct")
-      .eq("id", schoolId)
-      .single(),
+      .from("academic_grades")
+      .select("id")
+      .eq("school_id", school.id)
+      .eq("code", GRADE_CODES.SEC_2_BACC)
+      .eq("is_active", true)
+      .maybeSingle(),
   ]);
 
-  if (!teacherProfile) {
-    return err("NOT_FOUND", "Teacher profile not found");
-  }
+  const [teacherSubjectsRes, allBaccSubjectsRes, hallsRes] = await Promise.all([
+    supabase
+      .from("teacher_subjects")
+      .select(
+        "subject_id, subjects!teacher_subjects_subject_id_fkey ( id, name_ar, code, grade_id, is_active )"
+      )
+      .eq("teacher_id", user.id)
+      .eq("school_id", school.id),
+    baccGrade
+      ? supabase
+          .from("subjects")
+          .select("id, name_ar, code")
+          .eq("school_id", school.id)
+          .eq("grade_id", baccGrade.id)
+          .eq("is_active", true)
+          .order("name_ar", { ascending: true })
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from("halls")
+      .select("id, name_ar, code, max_capacity, status")
+      .eq("school_id", school.id)
+      .eq("status", "active")
+      .order("code", { ascending: true }),
+  ]);
 
-  // Fetch authorized subjects
-  const { data: teacherSubjects } = await supabase
-    .from("teacher_subjects")
-    .select(`
-      subject_id,
-      subjects!teacher_subjects_subject_id_fkey ( id, name_ar, code )
-    `)
-    .eq("teacher_id", user.id)
-    .eq("school_id", schoolId);
+  const assignedSubjects = (teacherSubjectsRes.data ?? [])
+    .map(
+      (ts) =>
+        ts.subjects as unknown as {
+          id: string;
+          name_ar: string;
+          code: string;
+          grade_id: string;
+          is_active: boolean;
+        } | null
+    )
+    .filter(
+      (s): s is { id: string; name_ar: string; code: string; grade_id: string; is_active: boolean } =>
+        Boolean(s && s.is_active && (!baccGrade || s.grade_id === baccGrade.id))
+    )
+    .map((s) => ({ id: s.id, nameAr: s.name_ar, code: s.code }));
 
-  const subjects = (teacherSubjects ?? []).map((ts) => {
-    const subj = ts.subjects as unknown as { id: string; name_ar: string; code: string };
-    return { id: subj.id, nameAr: subj.name_ar, code: subj.code };
-  });
+  const fallbackSubjects = (allBaccSubjectsRes.data ?? []).map((s) => ({
+    id: s.id,
+    nameAr: s.name_ar,
+    code: s.code,
+  }));
 
-  // Fetch active halls
-  const { data: hallsData } = await supabase
-    .from("halls")
-    .select("id, name_ar, code, max_capacity, status")
-    .eq("school_id", schoolId)
-    .eq("status", "active")
-    .order("code", { ascending: true });
+  const subjects =
+    assignedSubjects.length > 0 ? assignedSubjects : fallbackSubjects;
 
-  const halls = (hallsData ?? []).map((h) => ({
+  const halls = (hallsRes.data ?? []).map((h) => ({
     id: h.id,
     nameAr: h.name_ar,
     code: h.code,
@@ -260,25 +287,22 @@ export async function getTeacherConsoleData(
     status: h.status,
   }));
 
-  // Fetch recent past 7 days + next 14 days so teachers can manage attendance rosters and Cal.com hall slots
-  const now = new Date();
-  const twoWeeksLater = new Date(now.getTime() + 14 * 86_400_000);
-
-  const recentCutoff = new Date(now.getTime() - 7 * 86_400_000);
+  // Fetch recent past 7 days + all future scheduled sessions (no arbitrary 14-day cap)
+  const recentCutoff = new Date(Date.now() - 7 * 86_400_000);
   const { data: sessionsData } = await supabase
     .from("sessions")
     .select(`
       id, hall_id, subject_id, teacher_id, title_ar, starts_at, ends_at, buffer_minutes, max_capacity, booked_seats_count, status,
-      delivery_mode, meeting_url, price_egp,
+      delivery_mode, meeting_url,
       halls!sessions_hall_id_fkey ( code, name_ar ),
       subjects!sessions_subject_id_fkey ( code, name_ar ),
       teacher_profiles!sessions_teacher_id_fkey ( teacher_code, specialty_ar )
     `)
-    .eq("school_id", schoolId)
+    .eq("school_id", school.id)
     .in("status", ["scheduled", "full", "ongoing", "completed"])
     .gte("ends_at", recentCutoff.toISOString())
-    .lte("starts_at", twoWeeksLater.toISOString())
-    .order("starts_at", { ascending: true });
+    .order("starts_at", { ascending: true })
+    .limit(250);
 
   const sessionIds = (sessionsData ?? []).map((s) => s.id);
   const checkedInCountBySession = new Map<string, number>();
@@ -324,7 +348,6 @@ export async function getTeacherConsoleData(
       status: s.status,
       deliveryMode,
       meetingUrl: s.meeting_url ?? null,
-      priceEgp: s.price_egp ?? 0,
       hallCode: deliveryMode === "online" ? "ONLINE" : (hall?.code ?? ""),
       hallNameAr: deliveryMode === "online" ? "بث مباشر أونلاين" : (hall?.name_ar ?? ""),
       subjectCode: subject?.code ?? "",
@@ -333,25 +356,16 @@ export async function getTeacherConsoleData(
   });
 
   return ok({
-    teacherCode: teacherProfile.teacher_code,
-    specialtyAr: teacherProfile.specialty_ar,
-    isApproved: teacherProfile.is_approved,
-    complianceScore: teacherProfile.compliance_score ?? 100,
-    totalDeductionsEgp: teacherProfile.total_deductions_egp ?? 0,
-    financialPolicy: {
-      teacherSharePct: schoolFinance?.teacher_share_pct ?? 70,
-      platformFeePct: schoolFinance?.platform_fee_pct ?? 30,
-      vatRatePct: schoolFinance?.vat_rate_pct ?? 14,
-    },
+    schoolNameAr: school.name_ar,
+    teacherCode: teacherProfile?.teacher_code ?? "T-MEMBER",
+    teacherFullName: teacherResult.data.fullName,
+    specialtyAr: teacherProfile?.specialty_ar ?? "معلم البكالوريا",
+    isApproved: true,
     subjects,
     halls,
     sessions,
   });
 }
-
-// ---------------------------------------------------------------------------
-// getTeacherSessionRoster
-// ---------------------------------------------------------------------------
 
 export interface SessionRosterEntry {
   readonly bookingId: string;
@@ -370,21 +384,20 @@ export async function getTeacherSessionRoster(
 ): Promise<ActionResult<readonly SessionRosterEntry[]>> {
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "Authentication required");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
   const supabase = await createSupabaseServerClient();
   const schoolId = await resolveSchoolIdFromSlug(supabase, schoolSlug);
   if (!schoolId) {
-    return err("NOT_FOUND", "School not found");
+    return err("NOT_FOUND", "المدرسة غير موجودة.");
   }
 
-  const teacherResult = await requireTeacher(supabase, user.id, schoolId);
+  const teacherResult = await requireApprovedTeacherForSchool(supabase, user.id, schoolId);
   if (!teacherResult.ok) {
     return teacherResult;
   }
 
-  // Verify teacher owns this session
   const { data: session } = await supabase
     .from("sessions")
     .select("id, teacher_id")
@@ -393,7 +406,7 @@ export async function getTeacherSessionRoster(
     .single();
 
   if (!session || session.teacher_id !== user.id) {
-    return err("FORBIDDEN", "You can only view rosters for your own sessions");
+    return err("FORBIDDEN", "يمكنك فتح كشف الحضور لحصصك فقط.");
   }
 
   const { data: bookingsData } = await supabase
@@ -428,47 +441,38 @@ export async function getTeacherSessionRoster(
   return ok(roster);
 }
 
-// ---------------------------------------------------------------------------
-// createSessionAction
-// ---------------------------------------------------------------------------
-
-export async function createSessionAction(
-  input: {
-    schoolSlug: string;
-    hallId?: string | null;
-    subjectId: string;
-    titleAr: string;
-    startsAtIso: string;
-    durationMinutes: number;
-    maxCapacity?: number;
-    deliveryMode?: "in_person" | "online";
-    meetingUrl?: string | null;
-    priceEgp?: number;
-  }
-): Promise<ActionResult<{ sessionId: string }>> {
+/**
+ * Schedules a single session cleanly on any future date,
+ * supporting unlimited (null) capacity for online sessions.
+ */
+export async function createSessionAction(input: {
+  schoolSlug: string;
+  hallId?: string | null;
+  subjectId: string;
+  titleAr: string;
+  startsAtIso: string;
+  durationMinutes: number;
+  maxCapacity?: number | null;
+  deliveryMode?: "in_person" | "online";
+  meetingUrl?: string | null;
+}): Promise<ActionResult<{ sessionId: string }>> {
   const parsed = createSessionSchema.safeParse(input);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string[]> = {};
-    for (const issue of parsed.error.issues) {
-      const key = issue.path.join(".");
-      const existing = fieldErrors[key];
-      fieldErrors[key] = existing ? [...existing, issue.message] : [issue.message];
-    }
-    return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid session input", { fieldErrors });
+    return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "البيانات المدخلة غير صالحة.");
   }
 
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "Authentication required");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
   const supabase = await createSupabaseServerClient();
   const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
-    return err("NOT_FOUND", "School not found");
+    return err("NOT_FOUND", "المدرسة غير موجودة.");
   }
 
-  const teacherResult = await requireTeacher(supabase, user.id, schoolId);
+  const teacherResult = await requireApprovedTeacherForSchool(supabase, user.id, schoolId);
   if (!teacherResult.ok) {
     return teacherResult;
   }
@@ -476,9 +480,10 @@ export async function createSessionAction(
   const isOnline = parsed.data.deliveryMode === "online";
   const resolvedHallId = isOnline ? null : (parsed.data.hallId ?? null);
 
-  // Resolve max capacity: use provided or fall back to hall capacity (150 default for online)
-  let maxCapacity = parsed.data.maxCapacity;
-  if (maxCapacity === undefined) {
+  let maxCapacity: number | null =
+    parsed.data.maxCapacity === undefined ? null : parsed.data.maxCapacity;
+
+  if (!isOnline && maxCapacity === null) {
     if (resolvedHallId) {
       const { data: hall } = await supabase
         .from("halls")
@@ -488,13 +493,12 @@ export async function createSessionAction(
         .single();
       maxCapacity = hall?.max_capacity ?? 30;
     } else {
-      maxCapacity = 150;
+      maxCapacity = 30;
     }
   }
 
   const endsAt = computeEndsAtIso(parsed.data.startsAtIso, parsed.data.durationMinutes);
 
-  // Fetch school default buffer
   const { data: school } = await supabase
     .from("schools")
     .select("default_buffer_minutes")
@@ -521,16 +525,13 @@ export async function createSessionAction(
       max_capacity: maxCapacity,
       delivery_mode: parsed.data.deliveryMode,
       meeting_url: cleanMeetingUrl,
-      price_egp: parsed.data.priceEgp,
       created_by: user.id,
     })
     .select("id")
     .single();
 
   if (insertError) {
-    // Catch PostgreSQL exclusion constraint violation (23P01)
     if (insertError.code === "23P01") {
-      // Suggest next available slot in the same hall or an alternative free hall
       const requestedStart = new Date(parsed.data.startsAtIso);
       const dayStart = new Date(requestedStart);
       dayStart.setUTCHours(0, 0, 0, 0);
@@ -594,7 +595,7 @@ export async function createSessionAction(
       };
       const alternativeHall = (activeHalls ?? []).find((hall) => {
         if (hall.id === parsed.data.hallId) return false;
-        const occupied = (nearbySessions ?? []).some(
+        return !(nearbySessions ?? []).some(
           (s) =>
             s.hall_id === hall.id &&
             doBufferedSessionsOverlap(candidateWindow, {
@@ -603,7 +604,6 @@ export async function createSessionAction(
               bufferMinutes: s.buffer_minutes,
             })
         );
-        return !occupied;
       });
 
       const suggestions: string[] = [];
@@ -635,48 +635,45 @@ export async function createSessionAction(
   }
 
   if (!sessionRow) {
-    return err("INTERNAL_ERROR", "Session was created but could not be retrieved");
+    return err("INTERNAL_ERROR", "تعذر تأكيد إنشاء الحصة.");
   }
+
+  revalidatePath(`/s/${parsed.data.schoolSlug}/teacher`);
+  revalidatePath(`/s/${parsed.data.schoolSlug}/teacher/book-hall`);
+  revalidatePath(`/s/${parsed.data.schoolSlug}/student`);
 
   return ok({ sessionId: sessionRow.id });
 }
 
-// ---------------------------------------------------------------------------
-// createSessionSeriesAction
-// ---------------------------------------------------------------------------
-
-export async function createSessionSeriesAction(
-  input: {
-    schoolSlug: string;
-    hallId?: string | null;
-    subjectId: string;
-    titleAr: string;
-    startsAtIso: string;
-    durationMinutes: number;
-    recurrenceWeeks: number;
-    maxCapacity?: number;
-    deliveryMode?: "in_person" | "online";
-    meetingUrl?: string | null;
-    priceEgp?: number;
-  }
-): Promise<ActionResult<{ createdCount: number; conflictDates: string[] }>> {
+export async function createSessionSeriesAction(input: {
+  schoolSlug: string;
+  hallId?: string | null;
+  subjectId: string;
+  titleAr: string;
+  startsAtIso: string;
+  durationMinutes: number;
+  recurrenceWeeks: number;
+  maxCapacity?: number | null;
+  deliveryMode?: "in_person" | "online";
+  meetingUrl?: string | null;
+}): Promise<ActionResult<{ createdCount: number; conflictDates: string[] }>> {
   const parsed = createSessionSeriesSchema.safeParse(input);
   if (!parsed.success) {
-    return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid session series input");
+    return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "بيانات السلسلة غير صالحة.");
   }
 
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "Authentication required");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
   const supabase = await createSupabaseServerClient();
   const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
-    return err("NOT_FOUND", "School not found");
+    return err("NOT_FOUND", "المدرسة غير موجودة.");
   }
 
-  const teacherResult = await requireTeacher(supabase, user.id, schoolId);
+  const teacherResult = await requireApprovedTeacherForSchool(supabase, user.id, schoolId);
   if (!teacherResult.ok) {
     return teacherResult;
   }
@@ -684,15 +681,21 @@ export async function createSessionSeriesAction(
   const isOnline = parsed.data.deliveryMode === "online";
   const resolvedHallId = isOnline ? null : (parsed.data.hallId ?? null);
 
-  let maxCapacity = parsed.data.maxCapacity ?? 150;
-  if (resolvedHallId && parsed.data.maxCapacity === undefined) {
-    const { data: hall } = await supabase
-      .from("halls")
-      .select("max_capacity")
-      .eq("id", resolvedHallId)
-      .eq("school_id", schoolId)
-      .single();
-    maxCapacity = hall?.max_capacity ?? 30;
+  let maxCapacity: number | null =
+    parsed.data.maxCapacity === undefined ? null : parsed.data.maxCapacity;
+
+  if (!isOnline && maxCapacity === null) {
+    if (resolvedHallId) {
+      const { data: hall } = await supabase
+        .from("halls")
+        .select("max_capacity")
+        .eq("id", resolvedHallId)
+        .eq("school_id", schoolId)
+        .single();
+      maxCapacity = hall?.max_capacity ?? 30;
+    } else {
+      maxCapacity = 30;
+    }
   }
 
   const { data: school } = await supabase
@@ -730,13 +733,12 @@ export async function createSessionSeriesAction(
       ends_on: endsOnDate.toISOString().slice(0, 10),
       delivery_mode: parsed.data.deliveryMode,
       meeting_url: cleanMeetingUrl,
-      price_egp: parsed.data.priceEgp,
     })
     .select("id")
     .single();
 
   if (seriesError || !seriesRow) {
-    return err("INTERNAL_ERROR", seriesError?.message ?? "Failed to create session series");
+    return err("INTERNAL_ERROR", seriesError?.message ?? "تعذر إنشاء سلسلة الحصص.");
   }
 
   let createdCount = 0;
@@ -762,54 +764,48 @@ export async function createSessionSeriesAction(
         max_capacity: maxCapacity,
         delivery_mode: parsed.data.deliveryMode,
         meeting_url: cleanMeetingUrl,
-        price_egp: parsed.data.priceEgp,
         created_by: user.id,
       });
 
     if (insertError) {
-      if (insertError.code === "23P01") {
-        conflictDates.push(new Date(weekStartMs).toISOString().slice(0, 10));
-      } else {
-        // Non-conflict errors are unexpected; still record and continue
-        conflictDates.push(new Date(weekStartMs).toISOString().slice(0, 10));
-      }
+      conflictDates.push(new Date(weekStartMs).toISOString().slice(0, 10));
     } else {
       createdCount++;
     }
   }
 
+  revalidatePath(`/s/${parsed.data.schoolSlug}/teacher`);
+  revalidatePath(`/s/${parsed.data.schoolSlug}/student`);
+
   return ok({ createdCount, conflictDates });
 }
 
-// ---------------------------------------------------------------------------
-// cancelSessionAction
-// ---------------------------------------------------------------------------
-
-export async function cancelSessionAction(
-  input: { schoolSlug: string; sessionId: string; reason: string }
-): Promise<ActionResult<{ notifiedCount: number }>> {
+export async function cancelSessionAction(input: {
+  schoolSlug: string;
+  sessionId: string;
+  reason: string;
+}): Promise<ActionResult<{ cancelled: true }>> {
   const parsed = cancelSessionSchema.safeParse(input);
   if (!parsed.success) {
-    return err("VALIDATION_ERROR", "Invalid cancellation input");
+    return err("VALIDATION_ERROR", "يرجى كتابة سبب الإلغاء.");
   }
 
   const user = await getAuthenticatedUser();
   if (!user) {
-    return err("UNAUTHORIZED", "Authentication required");
+    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
   }
 
   const supabase = await createSupabaseServerClient();
   const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
-    return err("NOT_FOUND", "School not found");
+    return err("NOT_FOUND", "المدرسة غير موجودة.");
   }
 
-  const teacherResult = await requireTeacher(supabase, user.id, schoolId);
+  const teacherResult = await requireApprovedTeacherForSchool(supabase, user.id, schoolId);
   if (!teacherResult.ok) {
     return teacherResult;
   }
 
-  // Verify session ownership
   const { data: session } = await supabase
     .from("sessions")
     .select("id, teacher_id, status")
@@ -818,18 +814,17 @@ export async function cancelSessionAction(
     .single();
 
   if (!session) {
-    return err("NOT_FOUND", "Session not found");
+    return err("NOT_FOUND", "الحصة غير موجودة.");
   }
 
   if (session.teacher_id !== user.id) {
-    return err("FORBIDDEN", "You can only cancel your own sessions");
+    return err("FORBIDDEN", "يمكنك إلغاء حصصك فقط.");
   }
 
   if (session.status === "cancelled" || session.status === "completed") {
-    return err("CONFLICT", "This session is already cancelled or completed");
+    return err("CONFLICT", "هذه الحصة ملغاة أو منتهية بالفعل.");
   }
 
-  // Update session status
   const { error: updateError } = await supabase
     .from("sessions")
     .update({
@@ -842,44 +837,8 @@ export async function cancelSessionAction(
     return err("INTERNAL_ERROR", updateError.message);
   }
 
-  // Cancel all active bookings and notify students
-  const { data: activeBookings } = await supabase
-    .from("bookings")
-    .select("id, student_id")
-    .eq("session_id", parsed.data.sessionId)
-    .in("status", ["confirmed", "waitlisted"]);
+  revalidatePath(`/s/${parsed.data.schoolSlug}/teacher`);
+  revalidatePath(`/s/${parsed.data.schoolSlug}/student`);
 
-  let notifiedCount = 0;
-
-  if (activeBookings && activeBookings.length > 0) {
-    const adminClient = createSupabaseAdminClient();
-    if (adminClient) {
-      // Bookings & notifications tables restrict direct authenticated mutations under RLS;
-      // use privileged admin client after verifying teacher ownership above.
-      const bookingIds = activeBookings.map((b) => b.id);
-      await adminClient
-        .from("bookings")
-        .update({ status: "cancelled_by_system", cancelled_at: new Date().toISOString() })
-        .in("id", bookingIds);
-
-      const notifications = activeBookings.map((b) => ({
-        school_id: schoolId,
-        recipient_id: b.student_id,
-        type: "session_cancelled" as const,
-        title_ar: "تم إلغاء الحصة",
-        body_ar: `تم إلغاء الحصة. السبب: ${parsed.data.reason}`,
-        metadata: { sessionId: parsed.data.sessionId, reason: parsed.data.reason },
-      }));
-
-      const { error: notifError } = await adminClient
-        .from("notifications")
-        .insert(notifications);
-
-      if (!notifError) {
-        notifiedCount = notifications.length;
-      }
-    }
-  }
-
-  return ok({ notifiedCount });
+  return ok({ cancelled: true });
 }

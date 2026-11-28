@@ -1,140 +1,199 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient, getAuthenticatedUser } from "@/infrastructure/supabase/server";
+import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import {
+  formatCairoDate,
+  formatCairoTime,
+  getBookingStatusLabel,
+} from "@/lib/formatters";
 
 function escapeCsvCell(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) {
-    return "";
-  }
-  const str = String(value);
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  const str = String(value ?? "");
+  const sanitized = /^[=+\-@]/.test(str) ? `'${str}` : str;
+  return `"${sanitized.replace(/"/g, '""')}"`;
 }
 
-function buildCsvRow(cells: (string | number | null | undefined)[]): string {
-  return cells.map(escapeCsvCell).join(",");
-}
-
-export async function GET(req: NextRequest): Promise<NextResponse> {
-  const { searchParams } = new URL(req.url);
+/**
+ * Exports clean student session attendance CSV records for school coordinators.
+ */
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
   const schoolSlug = searchParams.get("schoolSlug");
-  const format = searchParams.get("format") ?? "csv";
-
-  if (format !== "csv") {
-    return NextResponse.json({ error: "Only format=csv is supported" }, { status: 400 });
-  }
+  const sessionId = searchParams.get("sessionId");
 
   if (!schoolSlug) {
-    return NextResponse.json({ error: "schoolSlug query parameter is required" }, { status: 400 });
-  }
-
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json(
+      { error: "MISSING_SCHOOL_SLUG" },
+      { status: 400 }
+    );
   }
 
   const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  }
 
   const { data: school } = await supabase
     .from("schools")
-    .select("id, name_ar, slug")
+    .select("id, slug, name_ar")
     .eq("slug", schoolSlug)
-    .single();
+    .eq("is_active", true)
+    .maybeSingle();
 
   if (!school) {
-    return NextResponse.json({ error: "School not found" }, { status: 404 });
+    return NextResponse.json({ error: "SCHOOL_NOT_FOUND" }, { status: 404 });
   }
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, school_id")
+    .select("role, school_id, is_active")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
-  const isSchoolAdmin = profile?.role === "school_admin" && profile.school_id === school.id;
-  const isSuperAdmin = profile?.role === "super_admin";
+  const isSchoolAdmin =
+    profile?.is_active === true &&
+    profile.role === "school_admin" &&
+    profile.school_id === school.id;
 
-  if (!isSchoolAdmin && !isSuperAdmin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isSchoolAdmin) {
+    return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
-  const { data: bookingsData, error: bookingsError } = await supabase
-    .from("bookings")
-    .select(`
-      id, status, seat_number, waitlist_position, booked_at, checked_in_at,
-      sessions!bookings_session_id_fkey (
-        title_ar, starts_at, ends_at,
-        halls!sessions_hall_id_fkey ( name_ar ),
-        subjects!sessions_subject_id_fkey ( name_ar ),
-        teacher_profiles!sessions_teacher_id_fkey ( specialty_ar )
-      ),
-      profiles!bookings_student_id_fkey ( full_name, phone )
-    `)
+  let sessionsQuery = supabase
+    .from("sessions")
+    .select(
+      `
+      id, title_ar, delivery_mode, starts_at, ends_at,
+      max_capacity, booked_seats_count,
+      subjects!sessions_subject_id_fkey ( name_ar ),
+      halls!sessions_hall_id_fkey ( code ),
+      teacher_profiles!sessions_teacher_id_fkey ( teacher_code, profiles!teacher_profiles_id_fkey ( full_name ) )
+    `
+    )
     .eq("school_id", school.id)
-    .order("booked_at", { ascending: false })
-    .limit(10000);
+    .order("starts_at", { ascending: false })
+    .limit(100);
 
-  if (bookingsError) {
-    return NextResponse.json({ error: bookingsError.message }, { status: 500 });
+  if (sessionId) {
+    sessionsQuery = sessionsQuery.eq("id", sessionId);
   }
 
-  const BOM = "\uFEFF";
+  const { data: sessions } = await sessionsQuery;
+  const sessionIds = (sessions ?? []).map((s) => s.id);
+
+  let bookings: Array<{
+    session_id: string;
+    seat_number: string | null;
+    status: string;
+    attendance_flag: string;
+    checked_in_at: string | null;
+    profiles: { full_name: string; phone: string | null } | null;
+  }> = [];
+
+  if (sessionIds.length > 0) {
+    const { data: bookingRows } = await supabase
+      .from("bookings")
+      .select(
+        `
+        session_id, seat_number, status, attendance_flag, checked_in_at,
+        profiles!bookings_student_id_fkey ( full_name, phone )
+      `
+      )
+      .in("session_id", sessionIds)
+      .order("booked_at", { ascending: true });
+
+    bookings = (bookingRows ?? []) as unknown as typeof bookings;
+  }
 
   const headers = [
-    "Student Name",
-    "Phone",
-    "Attendance Status",
-    "Seat Number",
-    "Waitlist Position",
-    "Subject (AR)",
-    "Session Title (AR)",
-    "Session Starts At",
-    "Hall Name (AR)",
-    "Teacher Specialty (AR)",
-    "Booked At",
-    "Checked In At",
+    "المدرسة",
+    "عنوان الحصة",
+    "المادة",
+    "نوع الحضور",
+    "القاعة",
+    "المعلم",
+    "التاريخ",
+    "الساعة",
+    "اسم الطالب",
+    "رقم الهاتف",
+    "رقم الحجز",
+    "حالة الحضور",
+    "وقت التسجيل",
   ];
 
-  const rows: string[] = [buildCsvRow(headers)];
-
-  for (const b of bookingsData ?? []) {
-    const session = b.sessions as unknown as {
-      title_ar: string;
-      starts_at: string;
-      ends_at: string;
-      halls: { name_ar: string } | null;
-      subjects: { name_ar: string } | null;
-      teacher_profiles: { specialty_ar: string } | null;
-    } | null;
-
-    const studentProfile = b.profiles as unknown as {
-      full_name: string | null;
-      phone: string | null;
-    } | null;
-
-    rows.push(
-      buildCsvRow([
-        studentProfile?.full_name ?? "",
-        studentProfile?.phone ?? "",
-        b.status,
-        b.seat_number,
-        b.waitlist_position,
-        session?.subjects?.name_ar ?? "",
-        session?.title_ar ?? "",
-        session?.starts_at ?? "",
-        session?.halls?.name_ar ?? "بث أونلاين",
-        session?.teacher_profiles?.specialty_ar ?? "",
-        b.booked_at,
-        b.checked_in_at ?? "",
-      ])
-    );
+  const rows: string[][] = [];
+  const bookingsBySession = new Map<string, typeof bookings>();
+  for (const b of bookings) {
+    const list = bookingsBySession.get(b.session_id) ?? [];
+    list.push(b);
+    bookingsBySession.set(b.session_id, list);
   }
 
-  const csv = BOM + rows.join("\r\n");
-  const filename = `modarrag-attendance-${school.slug}-${new Date().toISOString().slice(0, 10)}.csv`;
+  for (const sess of sessions ?? []) {
+    const subj = sess.subjects as unknown as { name_ar: string } | null;
+    const hall = sess.halls as unknown as { code: string } | null;
+    const tp = sess.teacher_profiles as unknown as {
+      teacher_code: string;
+      profiles: { full_name: string } | null;
+    } | null;
 
-  return new NextResponse(csv, {
+    const list = bookingsBySession.get(sess.id) ?? [];
+    if (list.length === 0) {
+      rows.push([
+        school.name_ar,
+        sess.title_ar,
+        subj?.name_ar ?? "",
+        sess.delivery_mode === "online" ? "أونلاين" : "حضوري",
+        hall?.code ?? "بث مباشر",
+        tp?.profiles?.full_name ?? tp?.teacher_code ?? "",
+        formatCairoDate(sess.starts_at),
+        formatCairoTime(sess.starts_at),
+        "—",
+        "—",
+        "—",
+        "لا يوجد مسجلون",
+        "—",
+      ]);
+      continue;
+    }
+
+    for (const b of list) {
+      const flagLabel =
+        b.status === "checked_in" && b.attendance_flag === "late"
+          ? "متأخر"
+          : getBookingStatusLabel(b.status as Parameters<typeof getBookingStatusLabel>[0]);
+      rows.push([
+        school.name_ar,
+        sess.title_ar,
+        subj?.name_ar ?? "",
+        sess.delivery_mode === "online" ? "أونلاين" : "حضوري",
+        hall?.code ?? "بث مباشر",
+        tp?.profiles?.full_name ?? tp?.teacher_code ?? "",
+        formatCairoDate(sess.starts_at),
+        formatCairoTime(sess.starts_at),
+        b.profiles?.full_name ?? "طالب",
+        b.profiles?.phone ?? "—",
+        b.seat_number ?? "انتظار",
+        flagLabel,
+        b.checked_in_at ? formatCairoTime(b.checked_in_at) : "—",
+      ]);
+    }
+  }
+
+  const csvContent =
+    "\uFEFF" +
+    [headers, ...rows]
+      .map((line) => line.map((cell) => escapeCsvCell(cell)).join(","))
+      .join("\r\n");
+
+  const filename = sessionId
+    ? `modarrag-roster-${school.slug}.csv`
+    : `modarrag-report-${school.slug}.csv`;
+
+  return new NextResponse(csvContent, {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

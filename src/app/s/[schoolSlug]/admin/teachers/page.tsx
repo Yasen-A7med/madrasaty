@@ -1,13 +1,11 @@
-import { getSchoolAdminDashboardData } from "@/application/academic/actions";
+import { getSchoolAdminTeachersManagementData } from "@/application/teacher-portal/actions";
 import {
   AdminAccessNotice,
   AdminPortalNav,
 } from "@/components/admin/AdminOverviewClient";
-import {
-  TeachersApprovalClient,
-  type ApprovedTeacherRow,
-} from "@/components/admin/TeachersApprovalClient";
-import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import { TeachersApprovalClient } from "@/components/admin/TeachersApprovalClient";
+
+export const dynamic = "force-dynamic";
 
 export interface SchoolAdminTeachersPageProps {
   readonly params: Promise<{ readonly schoolSlug: string }>;
@@ -17,7 +15,7 @@ export default async function SchoolAdminTeachersPage({
   params,
 }: SchoolAdminTeachersPageProps) {
   const { schoolSlug } = await params;
-  const result = await getSchoolAdminDashboardData(schoolSlug);
+  const result = await getSchoolAdminTeachersManagementData(schoolSlug);
 
   if (!result.ok) {
     return (
@@ -29,40 +27,13 @@ export default async function SchoolAdminTeachersPage({
     );
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data: approvedRows } = await supabase
-    .from("teacher_profiles")
-    .select(
-      "id, teacher_code, specialty_ar, qualifications_ar, experience_years, compliance_score, total_deductions_egp, approved_at"
-    )
-    .eq("school_id", result.data.school.id)
-    .eq("is_approved", true)
-    .order("teacher_code", { ascending: true });
-
-  const approvedTeachers: readonly ApprovedTeacherRow[] = (approvedRows ?? []).map(
-    (row) => ({
-      id: row.id,
-      teacherCode: row.teacher_code,
-      specialtyAr: row.specialty_ar,
-      qualificationsAr: row.qualifications_ar,
-      experienceYears: row.experience_years ?? 0,
-      complianceScore: row.compliance_score ?? 100,
-      totalDeductionsEgp: row.total_deductions_egp ?? 0,
-      approvedAt: row.approved_at,
-    })
-  );
-
   return (
     <div>
       <AdminPortalNav
         schoolSlug={schoolSlug}
-        pendingCount={result.data.pendingTeachers.length}
+        pendingCount={result.data.pendingRequests.length}
       />
-      <TeachersApprovalClient
-        schoolSlug={schoolSlug}
-        dashboard={result.data}
-        approvedTeachers={approvedTeachers}
-      />
+      <TeachersApprovalClient data={result.data} />
     </div>
   );
 }

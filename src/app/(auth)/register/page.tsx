@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
+import { listBaccalaureateRegistrationCatalog } from "@/application/account/actions";
 import { RegisterClient } from "@/components/auth/RegisterClient";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { isGoogleOAuthEnabled } from "@/lib/auth-providers";
 
 export const metadata: Metadata = {
-  title: "إنشاء حساب طالب جديد",
+  title: "إنشاء حساب طالب جديد — تانية ثانوي بكالوريا",
 };
 
 export const dynamic = "force-dynamic";
 
 export default async function RegisterPage() {
-  const googleEnabled = await isGoogleOAuthEnabled();
+  const [googleEnabled, schoolsCatalog] = await Promise.all([
+    isGoogleOAuthEnabled(),
+    listBaccalaureateRegistrationCatalog(),
+  ]);
 
   return (
     <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
@@ -19,10 +23,14 @@ export default async function RegisterPage() {
         links={[
           { href: "/", label: "الرئيسية" },
           { href: "/login", label: "تسجيل الدخول" },
+          { href: "/teacher/register", label: "حساب معلم جديد" },
         ]}
       />
       <main className="mx-auto flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4 py-8 sm:px-6">
-        <RegisterClient initialGoogleEnabled={googleEnabled} />
+        <RegisterClient
+          initialGoogleEnabled={googleEnabled}
+          schoolsCatalog={schoolsCatalog}
+        />
       </main>
     </div>
   );

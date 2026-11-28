@@ -5,22 +5,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpLeft,
-  BookOpen,
   Building2,
   CalendarClock,
   Download,
   GraduationCap,
   LayoutDashboard,
-  Presentation,
   ShieldAlert,
   UserCheck,
   Users,
 } from "lucide-react";
 import type { SchoolAdminDashboardData } from "@/application/academic/actions";
-import type { SchoolFinancialSummary } from "@/application/finance/actions";
 import type { HallOccupancyData } from "@/application/halls/actions";
 import { LiveOccupancyBento } from "@/components/admin/LiveOccupancyBento";
-import { FinancialSplitCard } from "@/components/finance/FinancialSplitCard";
 import {
   MotionReveal,
   MotionStaggerCard,
@@ -38,7 +34,7 @@ export interface AdminPortalNavProps {
 }
 
 /**
- * Compact mobile/tablet strip (hidden on lg desktop because Navy Sidebar owns primary nav).
+ * Compact mobile/tablet strip (desktop uses Navy Sidebar).
  */
 export function AdminPortalNav({
   schoolSlug,
@@ -49,16 +45,19 @@ export function AdminPortalNav({
 
   const tabs = [
     { href: base, label: "النظرة العامة", icon: LayoutDashboard, active: pathname === base },
-    { href: `${base}/academic`, label: "المناهج", icon: BookOpen, active: pathname.startsWith(`${base}/academic`) },
-    { href: `${base}/halls`, label: "القاعات", icon: Building2, active: pathname.startsWith(`${base}/halls`) },
     {
       href: `${base}/teachers`,
-      label: "المعلمون",
+      label: "اعتماد المعلمين",
       icon: UserCheck,
       active: pathname.startsWith(`${base}/teachers`),
       badge: pendingCount > 0 ? formatArabicNumber(pendingCount) : undefined,
     },
-    { href: `${base}/presentation`, label: "عرض الوزارة", icon: Presentation, active: pathname.startsWith(`${base}/presentation`) },
+    {
+      href: `${base}/halls`,
+      label: "إدارة القاعات",
+      icon: Building2,
+      active: pathname.startsWith(`${base}/halls`),
+    },
   ] as const;
 
   return (
@@ -90,38 +89,34 @@ export function AdminPortalNav({
   );
 }
 
-export interface AdminAccessNoticeProps {
-  readonly schoolSlug: string;
-  readonly errorCode: string;
-  readonly errorMessage: string;
-}
-
 export function AdminAccessNotice({
   schoolSlug,
   errorCode,
   errorMessage,
-}: AdminAccessNoticeProps) {
-  const isUnauth = errorCode === "UNAUTHORIZED";
+}: {
+  readonly schoolSlug: string;
+  readonly errorCode: string;
+  readonly errorMessage: string;
+}) {
   return (
-    <Card className="mx-auto max-w-xl rounded-3xl">
+    <Card className="mx-auto max-w-lg">
       <CardHeader>
-        <div className="flex items-center gap-3">
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
-            <ShieldAlert className="h-6 w-6" />
-          </span>
+        <div className="flex items-center gap-2.5">
+          <ShieldAlert className="h-6 w-6 text-amber-600 dark:text-amber-400" />
           <CardTitle className="text-xl">
-            {isUnauth
-              ? "سجّل دخولك لفتح إدارة المدرسة"
-              : "هذه الصفحة مخصصة لإدارة المدرسة"}
+            {errorCode === "UNAUTHORIZED"
+              ? "مطلوب تسجيل الدخول"
+              : "صلاحيات إدارة المدرسة فقط"}
           </CardTitle>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          {errorMessage}
-        </p>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Link href="/login" className={buttonVariants({ variant: "primary", size: "md" })}>
+        <p className="text-base text-[var(--text-secondary)]">{errorMessage}</p>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/login"
+            className={buttonVariants({ variant: "primary", size: "md" })}
+          >
             تسجيل الدخول
           </Link>
           <Link
@@ -140,191 +135,171 @@ export interface AdminOverviewClientProps {
   readonly schoolSlug: string;
   readonly dashboard: SchoolAdminDashboardData;
   readonly occupancy: HallOccupancyData;
-  readonly financialSummary?: SchoolFinancialSummary;
 }
 
 /**
- * Slide 6 Blueprint: School Admin Overview featuring CSV Export action, 4 cyan-accented
- * KPI bento cards, Live Radial Occupancy Bento, and 70/30 + 14% VAT financial governance.
+ * Clean School Admin Command Overview: Baccalaureate student metrics, Teacher approval queue,
+ * Live Hall Occupancy grid, and Attendance CSV export (ZERO tax/finance/presentation noise).
  */
 export function AdminOverviewClient({
   schoolSlug,
   dashboard,
   occupancy,
-  financialSummary,
 }: AdminOverviewClientProps) {
-  const { school, stats, pendingTeachers, tracks, subjects } = dashboard;
+  const { stats, school } = dashboard;
 
-  const kpiCards = [
+  const metrics = [
     {
-      label: "الطلاب المقيدون",
-      value: stats.totalStudents,
-      meta: `${formatArabicNumber(tracks.length)} مسارات مفعلة`,
+      label: "طلاب تانية ثانوي بكالوريا",
+      value: formatArabicNumber(stats.totalStudents),
       icon: GraduationCap,
-      barClass: "border-b-[#2563EB]",
+      color: "text-[#2563EB] bg-blue-50 dark:bg-blue-500/15 dark:text-cyan-300",
     },
     {
       label: "المعلمون المعتمدون",
-      value: stats.totalTeachers,
-      meta:
-        pendingTeachers.length > 0
-          ? `${formatArabicNumber(pendingTeachers.length)} بانتظار المراجعة`
-          : "لا توجد طلبات معلقة",
+      value: formatArabicNumber(stats.totalTeachers),
+      icon: UserCheck,
+      color: "text-emerald-700 bg-emerald-50 dark:bg-emerald-500/15 dark:text-emerald-300",
+    },
+    {
+      label: "طلبات انضمام معلمين",
+      value: formatArabicNumber(stats.pendingTeachersCount),
       icon: Users,
-      barClass: "border-b-[#16A34A]",
+      color:
+        stats.pendingTeachersCount > 0
+          ? "text-amber-700 bg-amber-50 dark:bg-amber-500/15 dark:text-amber-300"
+          : "text-slate-600 bg-slate-100 dark:bg-white/10 dark:text-slate-300",
     },
     {
-      label: "القاعات النشطة",
-      value: stats.totalHalls,
-      meta: `من إجمالي ${formatArabicNumber(occupancy.halls.length)} قاعة`,
+      label: "القاعات الفعالة",
+      value: formatArabicNumber(stats.totalHalls),
       icon: Building2,
-      barClass: "border-b-[#22D3EE]",
+      color: "text-indigo-700 bg-indigo-50 dark:bg-indigo-500/15 dark:text-indigo-300",
     },
     {
-      label: "حصص اليوم",
-      value: stats.activeSessionsToday,
-      meta: `${formatArabicNumber(subjects.length)} مادة دراسية`,
+      label: "الحصص النشطة",
+      value: formatArabicNumber(stats.activeSessionsCount),
       icon: CalendarClock,
-      barClass: "border-b-[#0A1F44]",
+      color: "text-cyan-700 bg-cyan-50 dark:bg-cyan-500/15 dark:text-cyan-300",
     },
   ] as const;
 
-  const quickActions = [
+  const quickLinks = [
     {
-      href: `/s/${schoolSlug}/admin/academic`,
-      title: "المناهج والمسارات",
-      subtitle: "الصفوف K-12 ومصفوفة التعيين",
-      icon: BookOpen,
-      badge: `${formatArabicNumber(subjects.length)} مادة`,
+      href: `/s/${schoolSlug}/admin/teachers`,
+      title: "المعلمون وطلبات الانضمام",
+      subtitle:
+        stats.pendingTeachersCount > 0
+          ? `${formatArabicNumber(stats.pendingTeachersCount)} طلبات بانتظار المراجعة والاعتماد`
+          : "قائمة المعلمين المعتمدين وإجمالي حصص كل معلم",
+      icon: UserCheck,
+      badge:
+        stats.pendingTeachersCount > 0
+          ? `${formatArabicNumber(stats.pendingTeachersCount)} قيد المراجعة`
+          : "محدث",
     },
     {
       href: `/s/${schoolSlug}/admin/halls`,
-      title: "إدارة القاعات",
-      subtitle: "السعات، الصيانة، والنقل الطارئ",
+      title: "إدارة القاعات ونقل الحصص",
+      subtitle: "إضافة القاعات وتعديل السعات ونقل أي حصة لقاعة بديلة دون تعارض",
       icon: Building2,
-      badge: `${formatArabicNumber(occupancy.halls.length)} قاعة`,
-    },
-    {
-      href: `/s/${schoolSlug}/admin/teachers`,
-      title: "اعتماد المعلمين",
-      subtitle: "مراجعة المؤهلات والأكواد والالتزام",
-      icon: UserCheck,
-      badge:
-        pendingTeachers.length > 0
-          ? `${formatArabicNumber(pendingTeachers.length)} معلق`
-          : "مكتمل",
-    },
-    {
-      href: `/s/${schoolSlug}/admin/presentation`,
-      title: "عرض الوزارة",
-      subtitle: "لوحة المتابعة القيادية وملء الشاشة",
-      icon: Presentation,
-      badge: "مباشر",
+      badge: `${formatArabicNumber(stats.totalHalls)} قاعة`,
     },
   ] as const;
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header Bar */}
-      <MotionReveal className="flex flex-col gap-4 rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 hairline-lift">
+      <MotionReveal className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <Badge variant={school.isActive ? "success" : "neutral"} dot size="md">
-            {school.tenantType === "center" ? "سنتر معتمد" : "مدرسة مفعلة"}
-          </Badge>
-          <h1 className="mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
-            إدارة {school.nameAr}
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="primary" size="sm" dot>
+              إدارة المدرسة المعتمدة
+            </Badge>
+            <Badge variant="info" size="sm">
+              الصف الثاني الثانوي — البكالوريا
+            </Badge>
+          </div>
+          <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white sm:text-3xl">
+            {school.nameAr}
           </h1>
           <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            الإشراف المباشر على القاعات، المناهج، الاعتماد، والتقارير المالية
+            لوحة متابعة انتظام الحصص، إشغال المدرجات، واعتماد المعلمين
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`/api/reports/export?schoolSlug=${encodeURIComponent(schoolSlug)}&format=csv`}
-            className={buttonVariants({ variant: "outline", size: "md" })}
-          >
-            <Download className="h-4 w-4" />
-            <span>تصدير CSV</span>
-          </a>
-          <Link
-            href={`/s/${schoolSlug}/admin/presentation`}
-            className={buttonVariants({ variant: "primary", size: "md" })}
-          >
-            <Presentation className="h-4 w-4" />
-            <span>عرض الوزارة</span>
-          </Link>
-        </div>
+        <a
+          href={`/api/reports/export?schoolSlug=${encodeURIComponent(schoolSlug)}`}
+          className={buttonVariants({ variant: "emerald", size: "md" })}
+        >
+          <Download className="h-4 w-4" />
+          <span>تصدير سجل الحضور (CSV)</span>
+        </a>
       </MotionReveal>
 
-      {/* 4 Bento KPIs */}
-      <MotionStaggerGrid className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {kpiCards.map((item) => {
-          const Icon = item.icon;
+      {/* KPI Metrics Strip */}
+      <MotionStaggerGrid className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {metrics.map((m) => {
+          const Icon = m.icon;
           return (
-            <MotionStaggerCard key={item.label}>
-              <Card className={cn("hover-lift-card border-b-[3px] p-4", item.barClass)}>
-                <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
-                  <span>{item.label}</span>
-                  <Icon className="h-4 w-4 text-[#2563EB] dark:text-cyan-300" />
+            <MotionStaggerCard key={m.label}>
+              <Card className="p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      "inline-flex h-9 w-9 items-center justify-center rounded-xl",
+                      m.color
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
                 </div>
-                <p className="mt-2 text-2xl font-extrabold text-[var(--text-primary)] tabular-nums">
-                  {formatArabicNumber(item.value)}
+                <p className="mt-3 text-2xl font-extrabold tabular-nums text-[#0A1F44] dark:text-white">
+                  {m.value}
                 </p>
-                <p className="mt-0.5 text-xs text-[var(--text-muted)]">{item.meta}</p>
+                <p className="mt-0.5 text-xs font-semibold text-[var(--text-muted)]">
+                  {m.label}
+                </p>
               </Card>
             </MotionStaggerCard>
           );
         })}
       </MotionStaggerGrid>
 
-      {/* Live Hall Occupancy Radial SVG Bento */}
+      {/* Quick Admin Doorways */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {quickLinks.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link key={item.href} href={item.href} className="group block">
+              <Card variant="interactive" className="flex h-full flex-col justify-between gap-4 p-6">
+                <div className="flex items-start justify-between gap-3">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EEF5FF] text-[#2563EB] dark:bg-blue-500/15 dark:text-cyan-300">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <Badge variant="neutral" size="sm">
+                    {item.badge}
+                  </Badge>
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+                    {item.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                    {item.subtitle}
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 text-xs font-bold text-[#2563EB] dark:text-cyan-300">
+                  <span>فتح القسم</span>
+                  <ArrowUpLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
+                </div>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Live Hall Occupancy Bento Grid */}
       <LiveOccupancyBento schoolSlug={schoolSlug} halls={occupancy.halls} />
-
-      {/* 70/30 + 14% VAT + Print Commissions Ledger */}
-      {financialSummary && (
-        <FinancialSplitCard summary={financialSummary} audience="admin" />
-      )}
-
-      {/* Quick Actions */}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-base font-extrabold text-[var(--text-primary)]">
-          الإجراءات الإدارية السريعة
-        </h2>
-        <MotionStaggerGrid className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-            return (
-              <MotionStaggerCard key={action.href}>
-                <Link href={action.href} className="group block h-full">
-                  <Card variant="interactive" className="flex h-full flex-col justify-between p-4">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0A1F44] text-cyan-300">
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <Badge variant="neutral" size="sm">
-                          {action.badge}
-                        </Badge>
-                      </div>
-                      <h3 className="mt-3 text-sm font-extrabold text-[var(--text-primary)]">
-                        {action.title}
-                      </h3>
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">
-                        {action.subtitle}
-                      </p>
-                    </div>
-                    <div className="mt-3 flex items-center gap-1 text-xs font-bold text-[#2563EB] dark:text-cyan-300">
-                      <span>فتح</span>
-                      <ArrowUpLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </div>
-                  </Card>
-                </Link>
-              </MotionStaggerCard>
-            );
-          })}
-        </MotionStaggerGrid>
-      </section>
     </div>
   );
 }

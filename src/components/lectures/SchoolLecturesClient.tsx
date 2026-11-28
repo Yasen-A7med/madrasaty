@@ -10,7 +10,6 @@ import {
   PlayCircle,
   UserCheck,
   Video,
-  Wallet,
 } from "lucide-react";
 import {
   getLecturePlaybackAction,
@@ -37,10 +36,7 @@ import {
 } from "@/components/ui/Dialog";
 import { useToast } from "@/components/ui/Toast";
 import { formatArabicNumber, formatCairoDate } from "@/lib/formatters";
-import {
-  formatFileSizeAr,
-  LECTURE_VISIBILITY_META,
-} from "@/lib/lecture-media";
+import { LECTURE_VISIBILITY_META } from "@/lib/lecture-media";
 import { cn } from "@/lib/utils";
 
 export interface SchoolLecturesClientProps {
@@ -239,16 +235,9 @@ export function SchoolLecturesClient({ data }: SchoolLecturesClientProps) {
                           ? `${formatArabicNumber(lecture.durationMinutes)} دقيقة`
                           : formatCairoDate(lecture.createdAt)}
                       </span>
-                      {lecture.fileSizeBytes && (
-                        <span className="tabular-nums">
-                          {formatFileSizeAr(lecture.fileSizeBytes)}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
-                        <Wallet className="h-3.5 w-3.5" />
-                        {lecture.priceEgp > 0
-                          ? `${formatArabicNumber(lecture.priceEgp)} ج.م`
-                          : "مجانية"}
+                      <span className="inline-flex items-center gap-1 font-bold text-[#2563EB] dark:text-cyan-300">
+                        <Video className="h-3.5 w-3.5" />
+                        {lecture.providerLabelAr}
                       </span>
                     </div>
                   </div>

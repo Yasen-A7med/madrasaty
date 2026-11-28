@@ -15,7 +15,6 @@ import {
   getSchoolCatalogBySlug,
   type SchoolCatalogBundle,
 } from "@/infrastructure/supabase/catalog";
-import { formatArabicNumber } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
 export interface SchoolPortalPageProps {
@@ -49,11 +48,9 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
         return `/s/${school.slug}/student`;
       case "teacher":
       case "gate_scanner":
-        return `/s/${school.slug}/teacher`;
+        return "/teacher";
       case "school_admin":
         return `/s/${school.slug}/admin`;
-      case "super_admin":
-        return "/super-admin";
       default:
         return `/s/${school.slug}/student`;
     }
@@ -71,7 +68,7 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
     {
       href: `/s/${school.slug}/lectures`,
       title: "المحاضرات المسجلة",
-      description: "فيديوهات المراجعة العامة وللحاضرين",
+      description: "مكتبة الفيديو والروابط التعليمية",
       ctaLabel: "مكتبة الفيديو",
       artwork: "/images/step-attend-3d.webp",
       accentClass: "border-t-4 border-t-[#22D3EE] dark:border-t-cyan-400",
@@ -79,7 +76,7 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
     {
       href: `/s/${school.slug}/teacher`,
       title: "بوابة المعلم",
-      description: "الحضور بالاسم، المحاضرات، والمطبعة",
+      description: "الحضور بالاسم، الجدول، وروابط المحاضرات",
       ctaLabel: "لوحة المعلم",
       artwork: "/images/role-teacher-3d.webp",
       accentClass: "border-t-4 border-t-[#16A34A] dark:border-t-emerald-500",
@@ -87,7 +84,7 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
     {
       href: `/s/${school.slug}/admin`,
       title: "إدارة المدرسة",
-      description: "القاعات، المناهج، وعرض الوزارة",
+      description: "اعتماد المعلمين، القاعات، والتقارير",
       ctaLabel: "لوحة الإدارة",
       artwork: "/images/role-admin-3d.webp",
       accentClass: "border-t-4 border-t-[#D97706] dark:border-t-amber-500",
@@ -115,7 +112,7 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
                 </Badge>
                 <Badge variant="info" size="sm">
                   <GraduationCap className="h-3.5 w-3.5" />
-                  <span>{formatArabicNumber(grades.length)} صفاً مفعلاً</span>
+                  <span>الصف الثاني الثانوي — بكالوريا</span>
                 </Badge>
               </div>
               <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
@@ -155,7 +152,8 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
                     alt={doorway.title}
                     width={72}
                     height={72}
-                    className="h-full w-full rounded-xl object-cover transition-transform duration-200 group-hover:scale-105"
+                    loading="eager"
+                    className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
                   />
                 </div>
                 <h2 className="mt-4 text-lg font-extrabold text-[var(--text-primary)]">
@@ -175,22 +173,22 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
         ))}
       </MotionStaggerGrid>
 
-      {/* Track Strip + K-12 Stages Overview */}
+      {/* Baccalaureate Tracks Overview */}
       <MotionReveal className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 hairline-lift">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
-              المسارات والصفوف المتاحة
+              مسارات الصف الثاني الثانوي (نظام البكالوريا)
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
               المواد المشتركة: {commonSubjects.map((s) => s.name_ar).join(" · ")}
             </p>
           </div>
           <Link
-            href="/onboarding"
+            href="/settings"
             className="text-xs font-bold text-[#2563EB] hover:underline dark:text-cyan-300"
           >
-            اختر صفك ومسارك الآن ←
+            إعدادات المسار والحساب ←
           </Link>
         </div>
 

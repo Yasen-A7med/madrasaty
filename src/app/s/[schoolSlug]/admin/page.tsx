@@ -1,11 +1,12 @@
 import { getSchoolAdminDashboardData } from "@/application/academic/actions";
-import { computeSchoolFinancialSummary } from "@/application/finance/actions";
 import { getHallOccupancyData } from "@/application/halls/actions";
 import {
   AdminAccessNotice,
   AdminOverviewClient,
   AdminPortalNav,
 } from "@/components/admin/AdminOverviewClient";
+
+export const dynamic = "force-dynamic";
 
 export interface SchoolAdminOverviewPageProps {
   readonly params: Promise<{ readonly schoolSlug: string }>;
@@ -31,24 +32,18 @@ export default async function SchoolAdminOverviewPage({
     );
   }
 
-  const [occupancy, financialSummary] = await Promise.all([
-    Promise.resolve(occupancyResult.ok ? occupancyResult.data : { halls: [] }),
-    computeSchoolFinancialSummary({
-      schoolId: dashboardResult.data.school.id,
-    }).catch(() => undefined),
-  ]);
+  const occupancy = occupancyResult.ok ? occupancyResult.data : { halls: [] };
 
   return (
     <div>
       <AdminPortalNav
         schoolSlug={schoolSlug}
-        pendingCount={dashboardResult.data.pendingTeachers.length}
+        pendingCount={dashboardResult.data.stats.pendingTeachersCount}
       />
       <AdminOverviewClient
         schoolSlug={schoolSlug}
         dashboard={dashboardResult.data}
         occupancy={occupancy}
-        financialSummary={financialSummary}
       />
     </div>
   );

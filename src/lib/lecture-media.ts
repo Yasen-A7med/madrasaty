@@ -1,61 +1,36 @@
-import type { LectureVisibility } from "@/infrastructure/supabase/database.types";
-import { formatArabicNumber } from "@/lib/formatters";
+/**
+ * Supported external lecture video providers and privacy-enhanced embed resolvers.
+ * Strict HTTPS-only allowlist — link-only mode with zero video file uploads.
+ */
 
-export const LECTURE_BUCKET_NAME = "lectures" as const;
+export type VideoProviderKey =
+  | "youtube"
+  | "google_drive"
+  | "vimeo"
+  | "dailymotion"
+  | "loom"
+  | "bunny"
+  | "direct";
 
-export const MAX_LECTURE_UPLOAD_BYTES = 52_428_800; // 50 MB matching Supabase Storage config
-
-export const ALLOWED_LECTURE_VIDEO_MIME_TYPES = [
-  "video/mp4",
-  "video/webm",
-  "video/quicktime",
-  "video/x-matroska",
-] as const;
-
-export const LECTURE_VISIBILITY_META: Readonly<
-  Record<
-    LectureVisibility,
-    {
-      readonly labelAr: string;
-      readonly shortLabelAr: string;
-      readonly descriptionAr: string;
-      readonly badgeClass: string;
+export type VideoEmbedResolution =
+  | {
+      readonly kind: "iframe";
+      readonly src: string;
+      readonly provider: VideoProviderKey;
+      readonly providerLabelAr: string;
     }
-  >
-> = {
-  public: {
-    labelAr: "عامة — متاحة للجميع",
-    shortLabelAr: "عامة للجميع",
-    descriptionAr: "يمكن لأي طالب أو زائر في صفحة المدرسة مشاهدتها مباشرة بدون شروط.",
-    badgeClass:
-      "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-200",
-  },
-  attendees_only: {
-    labelAr: "للحاضرين في الحصة فقط",
-    shortLabelAr: "للحاضرين فقط",
-    descriptionAr: "تفتح تلقائياً فقط للطلاب الذين حضروا الحصة المرتبطة وتم تسجيل حضورهم.",
-    badgeClass:
-      "border-blue-200 bg-[#EEF5FF] text-[#1D4ED8] dark:border-blue-500/35 dark:bg-blue-500/15 dark:text-blue-200",
-  },
-  secret: {
-    labelAr: "سرية ومخفية — برابط وكلمة مرور",
-    shortLabelAr: "سرية ومخفية",
-    descriptionAr: "تختفي تماماً من قوائم المدرسة ولا تفتح إلا لمن يملك الرابط الخاص وكلمة المرور.",
-    badgeClass:
-      "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200",
-  },
-};
-
-export interface ResolvedLecturePlaybackSource {
-  readonly kind: "video" | "iframe";
-  readonly src: string;
-}
+  | {
+      readonly kind: "video";
+      readonly src: string;
+      readonly provider: VideoProviderKey;
+      readonly providerLabelAr: string;
+    };
 
 /**
- * Validates and converts external video URLs (YouTube, Vimeo, Google Drive, direct HTTPS MP4/WebM)
- * into a safe player source allowed by CSP, rejecting unsafe protocols.
+ * Parses a pasted HTTPS video URL and returns a safe, privacy-enhanced iframe embed
+ * or direct video source across common educational platforms.
  */
-export function resolveExternalVideoEmbed(rawUrl: string): ResolvedLecturePlaybackSource | null {
+export function resolveExternalVideoEmbed(rawUrl: string): VideoEmbedResolution | null {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return null;
@@ -74,100 +49,167 @@ export function resolveExternalVideoEmbed(rawUrl: string): ResolvedLecturePlayba
 
   const host = parsed.hostname.toLowerCase();
 
-  // YouTube (youtube.com/watch?v=, youtu.be/, youtube.com/shorts/, youtube.com/embed/)
+  // 1. YouTube (watch, youtu.be, shorts, live, embed)
   if (
-    host === "youtu.be" ||
-    host === "www.youtu.be" ||
-    host === "youtube.com" ||
     host === "www.youtube.com" ||
+    host === "youtube.com" ||
     host === "m.youtube.com" ||
-    host === "www.youtube-nocookie.com"
+    host === "www.youtube-nocookie.com" ||
+    host === "youtu.be"
   ) {
     let videoId: string | null = null;
-    if (host.endsWith("youtu.be")) {
+    if (host === "youtu.be") {
       videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? null;
-    } else if (parsed.pathname === "/watch") {
+    } else if (parsed.pathname.startsWith("/watch")) {
       videoId = parsed.searchParams.get("v");
-    } else {
-      const parts = parsed.pathname.split("/").filter(Boolean);
-      if ((parts[0] === "shorts" || parts[0] === "embed" || parts[0] === "live") && parts[1]) {
-        videoId = parts[1];
-      }
+    } else if (
+      parsed.pathname.startsWith("/embed/") ||
+      parsed.pathname.startsWith("/shorts/") ||
+      parsed.pathname.startsWith("/live/")
+    ) {
+      videoId = parsed.pathname.split("/").filter(Boolean)[1] ?? null;
     }
 
-    if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
+    if (videoId && /^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
       return {
         kind: "iframe",
         src: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`,
+        provider: "youtube",
+        providerLabelAr: "يوتيوب (YouTube)",
       };
     }
     return null;
   }
 
-  // Vimeo (vimeo.com/123456)
+  // 2. Vimeo
   if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
-    const idPart = parsed.pathname.split("/").filter(Boolean).pop() ?? "";
-    if (/^\d{5,15}$/.test(idPart)) {
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    const candidate = parts.find((part) => /^\d{5,15}$/.test(part));
+    if (candidate) {
       return {
         kind: "iframe",
-        src: `https://player.vimeo.com/video/${idPart}`,
+        src: `https://player.vimeo.com/video/${candidate}`,
+        provider: "vimeo",
+        providerLabelAr: "فيميو (Vimeo)",
       };
     }
     return null;
   }
 
-  // Google Drive (drive.google.com/file/d/<id>/view)
+  // 3. Google Drive (file share / preview / open?id=)
   if (host === "drive.google.com") {
-    const match = parsed.pathname.match(/\/file\/d\/([A-Za-z0-9_-]{10,80})/);
+    const fileMatch = /\/file\/d\/([a-zA-Z0-9_-]{10,80})/.exec(parsed.pathname);
+    const idParam = parsed.searchParams.get("id");
+    const fileId =
+      fileMatch?.[1] ??
+      (idParam && /^[a-zA-Z0-9_-]{10,80}$/.test(idParam) ? idParam : null);
+    if (fileId) {
+      return {
+        kind: "iframe",
+        src: `https://drive.google.com/file/d/${fileId}/preview`,
+        provider: "google_drive",
+        providerLabelAr: "جوجل درايف (Google Drive)",
+      };
+    }
+    return null;
+  }
+
+  // 4. Dailymotion (dailymotion.com/video/id or dai.ly/id)
+  if (host === "www.dailymotion.com" || host === "dailymotion.com" || host === "dai.ly") {
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    const vid =
+      host === "dai.ly"
+        ? parts[0]
+        : parts[0] === "video" || parts[0] === "embed"
+          ? parts[parts.length - 1]
+          : null;
+    if (vid && /^[a-zA-Z0-9]{5,20}$/.test(vid)) {
+      return {
+        kind: "iframe",
+        src: `https://www.dailymotion.com/embed/video/${vid}`,
+        provider: "dailymotion",
+        providerLabelAr: "ديلي موشن (Dailymotion)",
+      };
+    }
+    return null;
+  }
+
+  // 5. Loom (loom.com/share/id or loom.com/embed/id)
+  if (host === "www.loom.com" || host === "loom.com") {
+    const match = /^\/(?:share|embed)\/([a-f0-9]{16,40})/i.exec(parsed.pathname);
     if (match?.[1]) {
       return {
         kind: "iframe",
-        src: `https://drive.google.com/file/d/${match[1]}/preview`,
+        src: `https://www.loom.com/embed/${match[1]}`,
+        provider: "loom",
+        providerLabelAr: "لوم (Loom)",
       };
     }
     return null;
   }
 
-  // Direct HTML5 video URLs over HTTPS
-  const lowerPath = parsed.pathname.toLowerCase();
-  if (
-    lowerPath.endsWith(".mp4") ||
-    lowerPath.endsWith(".webm") ||
-    lowerPath.endsWith(".mov") ||
-    lowerPath.endsWith(".m4v")
-  ) {
+  // 6. Bunny Stream / Cloudflare Stream dedicated embeds
+  if (host === "iframe.mediadelivery.net") {
+    return {
+      kind: "iframe",
+      src: parsed.toString(),
+      provider: "bunny",
+      providerLabelAr: "بث فيديو مضمّن",
+    };
+  }
+
+  // 7. Direct HTTPS video files (.mp4, .webm, .mov, .m4v, .m3u8)
+  if (/\.(mp4|webm|mov|m4v|m3u8)$/i.test(parsed.pathname)) {
     return {
       kind: "video",
       src: parsed.toString(),
+      provider: "direct",
+      providerLabelAr: "رابط فيديو مباشر",
     };
   }
 
   return null;
 }
 
-export function isSupportedLectureVideoMime(mimeType: string): boolean {
-  const normalized = mimeType.trim().toLowerCase();
-  return (ALLOWED_LECTURE_VIDEO_MIME_TYPES as readonly string[]).includes(normalized);
-}
+import type { LectureVisibility } from "@/infrastructure/supabase/database.types";
 
-export function sanitizeStorageFileExtension(fileName: string, mimeType: string): string {
-  const normalizedMime = mimeType.trim().toLowerCase();
-  if (normalizedMime === "video/webm") return "webm";
-  if (normalizedMime === "video/quicktime") return "mov";
-  if (normalizedMime === "video/x-matroska") return "mkv";
-  const extMatch = fileName.trim().toLowerCase().match(/\.([a-z0-9]{2,5})$/);
-  if (extMatch?.[1] && ["mp4", "webm", "mov", "mkv"].includes(extMatch[1])) {
-    return extMatch[1];
+/**
+ * Display metadata for 3-tier lecture access control across teacher & library views.
+ */
+export const LECTURE_VISIBILITY_META: Record<
+  LectureVisibility,
+  {
+    readonly shortLabelAr: string;
+    readonly labelAr: string;
+    readonly badgeClass: string;
   }
-  return "mp4";
-}
+> = {
+  public: {
+    shortLabelAr: "عامة",
+    labelAr: "عامة لطلاب المدرسة",
+    badgeClass:
+      "border-emerald-400/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-200",
+  },
+  attendees_only: {
+    shortLabelAr: "للحاضرين",
+    labelAr: "متاحة لحاضري الحصة فقط",
+    badgeClass:
+      "border-cyan-400/40 bg-cyan-500/15 text-cyan-800 dark:text-cyan-200",
+  },
+  secret: {
+    shortLabelAr: "سرية",
+    labelAr: "محمية بكلمة مرور",
+    badgeClass:
+      "border-amber-400/40 bg-amber-500/15 text-amber-800 dark:text-amber-200",
+  },
+};
 
-export function formatFileSizeAr(bytes: number | null | undefined): string {
-  if (!bytes || bytes <= 0) {
-    return "";
+/**
+ * Formats an optional duration value in Arabic cleanly.
+ */
+export function formatLectureDurationAr(minutes: number | null | undefined): string {
+  if (!minutes || minutes <= 0) {
+    return "غير محددة";
   }
-  if (bytes < 1024 * 1024) {
-    return `${formatArabicNumber(Math.max(1, Math.round(bytes / 1024)))} ك.ب`;
-  }
-  return `${formatArabicNumber(bytes / (1024 * 1024), { maximumFractionDigits: 1 })} م.ب`;
+  return `${minutes} دقيقة`;
 }

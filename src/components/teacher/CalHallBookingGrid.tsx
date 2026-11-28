@@ -7,12 +7,12 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  Infinity as InfinityIcon,
   Laptop,
   Lock,
   MapPin,
   Plus,
   Repeat,
-  Wallet,
 } from "lucide-react";
 import {
   createSessionAction,
@@ -26,14 +26,28 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, SelectInput } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { doBufferedSessionsOverlap } from "@/domain/booking/time-slots";
-import { calculateSessionRevenueBreakdown } from "@/domain/finance/revenue";
 import { formatArabicNumber } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
-const SLOT_HOURS = [9, 11, 13, 15, 17, 19] as const;
-const DURATION_OPTIONS = [60, 90, 120] as const;
+const SLOT_PRESET_TIMES = [
+  "09:00",
+  "11:00",
+  "13:00",
+  "15:00",
+  "17:00",
+  "19:00",
+  "21:00",
+] as const;
 
-function buildCairoDayIsoList(days = 7): readonly {
+const DURATION_OPTIONS = [60, 90, 120, 150] as const;
+
+function getTodayCairoKey(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+  }).format(new Date());
+}
+
+function buildQuickUpcomingDays(days = 7): readonly {
   readonly dateKey: string;
   readonly label: string;
   readonly weekday: string;
@@ -64,10 +78,9 @@ function buildCairoDayIsoList(days = 7): readonly {
   return list;
 }
 
-function buildCairoSlotStartIso(dateKey: string, hour: number): string {
-  const padded = String(hour).padStart(2, "0");
-  // Egypt standard offset +02:00 handles Cairo scheduling cleanly without UTC day shift
-  return new Date(`${dateKey}T${padded}:00:00+02:00`).toISOString();
+function makeCairoIsoFromDateAndTime(dateKey: string, timeHHMM: string): string {
+  const normalized = /^\d{2}:\d{2}$/.test(timeHHMM) ? timeHHMM : "15:00";
+  return `${dateKey}T${normalized}:00+02:00`;
 }
 
 export interface CalHallBookingGridProps {
@@ -76,178 +89,179 @@ export interface CalHallBookingGridProps {
 }
 
 /**
- * Slide 4 Blueprint: Teacher Timetable Matrix & Online Class Scheduler.
- * Supports Dual Delivery ('in_person' physical halls OR 'online' home streaming),
- * single/weekly recurrence, transparent 70/30 + 14% VAT revenue preview,
- * interactive hall-slot availability matrix, and automatic conflict resolution hints.
+ * Smart Hall & Online Session Scheduler (Requirements 9 & 10):
+ * - Unlimited future calendar dates via native date picker (ZERO 7/14-day cap) + custom start time.
+ * - Online sessions default to UNLIMITED student capacity (maxCapacity = null) with optional custom cap toggle.
+ * - Clean UI free of price/VAT split noise.
  */
-export function CalHallBookingGrid({ schoolSlug, data }: CalHallBookingGridProps) {
+export function CalHallBookingGrid({
+  schoolSlug,
+  data,
+}: CalHallBookingGridProps) {
   const router = useRouter();
   const { toast } = useToast();
 
-  const days = React.useMemo(() => buildCairoDayIsoList(7), []);
-  const [selectedDay, setSelectedDay] = React.useState(days[0]?.dateKey ?? "");
-  const [deliveryMode, setDeliveryMode] = React.useState<"in_person" | "online">(
-    "in_person"
-  );
-  const [bookingMode, setBookingMode] = React.useState<"single" | "series">("single");
-  const [selectedHallId, setSelectedHallId] = React.useState(
-    data.halls[0]?.id ?? ""
-  );
-  const [selectedHour, setSelectedHour] = React.useState<number>(11);
+  const todayKey = React.useMemo(() => getTodayCairoKey(), []);
+  const quickDays = React.useMemo(() => buildQuickUpcomingDays(7), []);
+  const tomorrowKey = quickDays[1]?.dateKey ?? todayKey;
+
+  const [deliveryMode, setDeliveryMode] = React.useState<"in_person" | "online">("in_person");
+  const [selectedDayKey, setSelectedDayKey] = React.useState(tomorrowKey);
+  const [selectedTime, setSelectedTime] = React.useState("15:00");
+  const [selectedHallId, setSelectedHallId] = React.useState(data.halls[0]?.id ?? "");
   const [subjectId, setSubjectId] = React.useState(data.subjects[0]?.id ?? "");
   const [titleAr, setTitleAr] = React.useState("");
   const [durationMinutes, setDurationMinutes] = React.useState<number>(90);
-  const [recurrenceWeeks, setRecurrenceWeeks] = React.useState<number>(4);
-  const [priceEgp, setPriceEgp] = React.useState<string>("0");
-  const [meetingUrl, setMeetingUrl] = React.useState<string>("");
-  const [maxCapacity, setMaxCapacity] = React.useState<string>("120");
+
+  // Online capacity control: Unlimited (null) by default
+  const [unlimitedOnline, setUnlimitedOnline] = React.useState(true);
+  const [maxCapacity, setMaxCapacity] = React.useState<number>(
+    data.halls[0]?.maxCapacity ?? 30
+  );
+  const [meetingUrl, setMeetingUrl] = React.useState("");
+
+  const [isWeeklySeries, setIsWeeklySeries] = React.useState(false);
+  const [recurrenceWeeks, setRecurrenceWeeks] = React.useState(4);
   const [submitting, setSubmitting] = React.useState(false);
-  const [conflictHint, setConflictHint] = React.useState<string | null>(null);
+  const [conflictHint, setConflictHint] = React.useState<{
+    readonly message: string;
+    readonly nextFreeSlotIso: string | null;
+    readonly alternativeHallCode: string | null;
+  } | null>(null);
 
   const selectedHall = data.halls.find((h) => h.id === selectedHallId);
-  const parsedPrice = Math.max(0, Number.parseInt(priceEgp || "0", 10) || 0);
-  const sampleSeats =
-    deliveryMode === "online"
-      ? Number.parseInt(maxCapacity || "100", 10) || 100
-      : (selectedHall?.maxCapacity ?? 40);
 
-  const financePreview = calculateSessionRevenueBreakdown({
-    priceEgp: parsedPrice,
-    seatCount: sampleSeats,
-    vatRatePct: data.financialPolicy.vatRatePct,
-    teacherSharePct: data.financialPolicy.teacherSharePct,
-    platformFeePct: data.financialPolicy.platformFeePct,
-  });
+  const checkSlotStatus = (timeHHMM: string) => {
+    const startIso = makeCairoIsoFromDateAndTime(selectedDayKey, timeHHMM);
+    const start = new Date(startIso);
+    const end = new Date(start.getTime() + durationMinutes * 60_000);
 
-  const activeSessions = React.useMemo(
-    () => data.sessions.filter((s) => s.status !== "cancelled"),
-    [data.sessions]
-  );
-
-  const checkHallSlotStatus = React.useCallback(
-    (hallId: string, hour: number) => {
-      if (!selectedDay) return { occupied: false, label: null as string | null };
-      const startIso = buildCairoSlotStartIso(selectedDay, hour);
-      const startDate = new Date(startIso);
-      const endDate = new Date(startDate.getTime() + durationMinutes * 60_000);
-      const candidate = { startsAt: startDate, endsAt: endDate, bufferMinutes: 15 };
-
-      const blocking = activeSessions.find(
+    if (deliveryMode === "online") {
+      const teacherConflict = data.sessions.find(
         (s) =>
-          s.hallId === hallId &&
-          doBufferedSessionsOverlap(candidate, {
+          s.isOwnSession &&
+          doBufferedSessionsOverlap(
+            { startsAt: start, endsAt: end, bufferMinutes: 0 },
+            { startsAt: s.startsAt, endsAt: s.endsAt, bufferMinutes: 0 }
+          )
+      );
+      if (teacherConflict) {
+        return {
+          occupied: true,
+          reason: `لديك حصة أخرى (${teacherConflict.subjectNameAr})`,
+        };
+      }
+      return { occupied: false, reason: null };
+    }
+
+    if (!selectedHallId) return { occupied: false, reason: null };
+
+    const conflict = data.sessions.find(
+      (s) =>
+        s.hallId === selectedHallId &&
+        doBufferedSessionsOverlap(
+          { startsAt: start, endsAt: end, bufferMinutes: 15 },
+          {
             startsAt: s.startsAt,
             endsAt: s.endsAt,
             bufferMinutes: s.bufferMinutes,
-          })
-      );
+          }
+        )
+    );
 
-      if (blocking) {
-        return { occupied: true, label: blocking.subjectNameAr };
-      }
-      return { occupied: false, label: null };
-    },
-    [activeSessions, durationMinutes, selectedDay]
-  );
-
-  const handleSelectMatrixSlot = (hallId: string, hour: number) => {
-    setDeliveryMode("in_person");
-    setSelectedHallId(hallId);
-    setSelectedHour(hour);
-    setConflictHint(null);
+    return conflict
+      ? {
+          occupied: true,
+          reason: conflict.isOwnSession
+            ? `حجزك: ${conflict.subjectNameAr}`
+            : `محجوز (${conflict.subjectNameAr})`,
+        }
+      : { occupied: false, reason: null };
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleBook = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!subjectId) return;
+
+    const startsAtIso = makeCairoIsoFromDateAndTime(selectedDayKey, selectedTime);
+    const resolvedTitle =
+      titleAr.trim() ||
+      `مراجعة ${data.subjects.find((s) => s.id === subjectId)?.nameAr ?? "المادة"}`;
+
+    const resolvedCapacity =
+      deliveryMode === "online"
+        ? unlimitedOnline
+          ? null
+          : Math.max(1, maxCapacity)
+        : Math.max(10, Math.min(500, maxCapacity));
+
     setConflictHint(null);
-    if (!subjectId) {
-      toast({
-        title: "لا توجد مواد معتمدة",
-        description: "تواصل مع إدارة المدرسة لتعيين موادك الدراسية أولاً.",
-        variant: "error",
-      });
-      return;
-    }
-
     setSubmitting(true);
+
     try {
-      const startsAtIso = buildCairoSlotStartIso(selectedDay, selectedHour);
-      const parsedOnlineCap = Math.max(
-        10,
-        Math.min(500, Number.parseInt(maxCapacity || "150", 10) || 150)
-      );
-
-      if (bookingMode === "single") {
-        const res = await createSessionAction({
-          schoolSlug,
-          hallId: deliveryMode === "online" ? null : selectedHallId,
-          subjectId,
-          titleAr: titleAr.trim(),
-          startsAtIso,
-          durationMinutes,
-          maxCapacity:
-            deliveryMode === "online" ? parsedOnlineCap : selectedHall?.maxCapacity,
-          deliveryMode,
-          meetingUrl: deliveryMode === "online" ? meetingUrl.trim() || null : null,
-          priceEgp: parsedPrice,
-        });
-
-        if (!res.ok) {
-          if (res.error.code === "SCHEDULE_CONFLICT") {
-            setConflictHint(res.error.message);
-          }
-          toast({
-            title: "تعذر جدولة الحصة",
-            description: res.error.message,
-            variant: "error",
+      const result = isWeeklySeries
+        ? await createSessionSeriesAction({
+            schoolSlug,
+            hallId: deliveryMode === "online" ? null : selectedHallId,
+            subjectId,
+            titleAr: resolvedTitle,
+            startsAtIso,
+            durationMinutes,
+            recurrenceWeeks,
+            maxCapacity: resolvedCapacity,
+            deliveryMode,
+            meetingUrl: deliveryMode === "online" ? meetingUrl : null,
+          })
+        : await createSessionAction({
+            schoolSlug,
+            hallId: deliveryMode === "online" ? null : selectedHallId,
+            subjectId,
+            titleAr: resolvedTitle,
+            startsAtIso,
+            durationMinutes,
+            maxCapacity: resolvedCapacity,
+            deliveryMode,
+            meetingUrl: deliveryMode === "online" ? meetingUrl : null,
           });
-          return;
-        }
 
+      if (!result.ok) {
+        if (result.error.code === "SCHEDULE_CONFLICT") {
+          setConflictHint({
+            message: result.error.message,
+            nextFreeSlotIso:
+              (result.error.details?.nextFreeSlotIso as string | null) ?? null,
+            alternativeHallCode:
+              (result.error.details?.alternativeHallCode as string | null) ?? null,
+          });
+        }
         toast({
-          title:
-            deliveryMode === "online"
-              ? "تم نشر الحصة الأونلاين ✓"
-              : "تم حجز القاعة وإعلان الحصة ✓",
+          title: "تعذر إتمام الجدولة",
+          description: result.error.message,
+          variant: "error",
+        });
+        return;
+      }
+
+      if ("createdCount" in result.data) {
+        toast({
+          title: `تم جدولة ${formatArabicNumber(result.data.createdCount)} حصص أسبوعية ✓`,
+          description:
+            result.data.conflictDates.length > 0
+              ? `تعارض في ${formatArabicNumber(result.data.conflictDates.length)} تواريخ تم تخطيها`
+              : "أصبحت كافة الحصص متاحة لحجز الطلاب.",
           variant: "success",
         });
       } else {
-        const res = await createSessionSeriesAction({
-          schoolSlug,
-          hallId: deliveryMode === "online" ? null : selectedHallId,
-          subjectId,
-          titleAr: titleAr.trim(),
-          startsAtIso,
-          durationMinutes,
-          recurrenceWeeks,
-          maxCapacity:
-            deliveryMode === "online" ? parsedOnlineCap : selectedHall?.maxCapacity,
-          deliveryMode,
-          meetingUrl: deliveryMode === "online" ? meetingUrl.trim() || null : null,
-          priceEgp: parsedPrice,
-        });
-
-        if (!res.ok) {
-          toast({
-            title: "تعذر جدولة السلسلة",
-            description: res.error.message,
-            variant: "error",
-          });
-          return;
-        }
-
         toast({
-          title: `تم جدولة ${formatArabicNumber(res.data.createdCount)} حصص بنجاح ✓`,
+          title: "تم تثبيت الموعد بنجاح ✓",
           description:
-            res.data.conflictDates.length > 0
-              ? `تعارضت ${formatArabicNumber(res.data.conflictDates.length)} تواريخ وتم تخطيها`
-              : undefined,
+            deliveryMode === "online"
+              ? "حصة البث المباشر متاحة للطلاب الآن."
+              : "تم حجز القاعة وإتاحة المقاعد للطلاب.",
           variant: "success",
         });
       }
 
-      setTitleAr("");
       router.push(`/s/${schoolSlug}/teacher`);
       router.refresh();
     } finally {
@@ -256,379 +270,370 @@ export function CalHallBookingGrid({ schoolSlug, data }: CalHallBookingGridProps
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Top Controls Bar */}
-      <MotionReveal className="flex flex-wrap items-center justify-between gap-4 rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 hairline-lift">
-        <div>
-          <Badge variant="info" size="md">
-            حضوري بالمدرجات · بث أونلاين
-          </Badge>
-          <h1 className="mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
-            جدولة وحجز القاعات
+    <form onSubmit={handleBook} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {/* Left 7 Cols: Flexible Date & Time Picker */}
+      <div className="flex flex-col gap-5 lg:col-span-7">
+        <MotionReveal>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="primary" size="md">
+              نظام جدولة مرن بلا حد زمني
+            </Badge>
+            <Badge variant="info" size="md">
+              حضوري + أونلاين سعة مفتوحة
+            </Badge>
+          </div>
+          <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
+            جدولة حصة جديدة أو سلسلة مواعيد
           </h1>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            اختر توقيتاً متاحاً من المصفوفة أو أطلق حصة أونلاين مباشرة
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            اختر أي تاريخ قادم بحرية، وحدد القاعة المدرسية أو فعّل البث الأونلاين المفتوح
           </p>
-        </div>
+        </MotionReveal>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Delivery Mode Switch */}
-          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-1">
+        {/* Delivery Mode Switch */}
+        <Card className="p-2">
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--bg-sunken)] p-1">
             <button
               type="button"
               onClick={() => setDeliveryMode("in_person")}
               className={cn(
-                "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-bold cursor-pointer",
+                "flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all",
                 deliveryMode === "in_person"
-                  ? "bg-[#0A1F44] text-white dark:bg-blue-600"
-                  : "text-[var(--text-secondary)]"
+                  ? "bg-[var(--bg-surface)] text-[#0A1F44] shadow-sm dark:text-white"
+                  : "text-[var(--text-muted)]"
               )}
             >
-              <MapPin className="h-3.5 w-3.5" />
-              <span>قاعة مدرسية</span>
+              <MapPin className="h-4 w-4 text-[#2563EB]" />
+              <span>داخل قاعة بالمدرسة</span>
             </button>
             <button
               type="button"
               onClick={() => setDeliveryMode("online")}
               className={cn(
-                "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 text-xs font-bold cursor-pointer",
+                "flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all",
                 deliveryMode === "online"
-                  ? "bg-[#2563EB] text-white"
-                  : "text-[var(--text-secondary)]"
+                  ? "bg-[var(--bg-surface)] text-[#0A1F44] shadow-sm dark:text-cyan-300"
+                  : "text-[var(--text-muted)]"
               )}
             >
-              <Laptop className="h-3.5 w-3.5" />
-              <span>أونلاين من البيت</span>
+              <Laptop className="h-4 w-4 text-cyan-500" />
+              <span>بث مباشر أونلاين</span>
             </button>
-          </div>
-
-          {/* Single / Weekly Toggle */}
-          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-1">
-            <button
-              type="button"
-              onClick={() => setBookingMode("single")}
-              className={cn(
-                "inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 text-xs font-bold cursor-pointer",
-                bookingMode === "single"
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                  : "text-[var(--text-secondary)]"
-              )}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              <span>حصة مفردة</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBookingMode("series")}
-              className={cn(
-                "inline-flex min-h-[40px] items-center gap-1 rounded-lg px-3 text-xs font-bold cursor-pointer",
-                bookingMode === "series"
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                  : "text-[var(--text-secondary)]"
-              )}
-            >
-              <Repeat className="h-3.5 w-3.5" />
-              <span>تكرار أسبوعي</span>
-            </button>
-          </div>
-        </div>
-      </MotionReveal>
-
-      {/* 7-Day Selector */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {days.map((d) => {
-          const active = selectedDay === d.dateKey;
-          return (
-            <button
-              key={d.dateKey}
-              type="button"
-              onClick={() => setSelectedDay(d.dateKey)}
-              className={cn(
-                "flex min-h-[60px] min-w-[92px] shrink-0 flex-col items-center justify-center rounded-2xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer",
-                active
-                  ? "border-[#2563EB] bg-[#2563EB] text-white shadow-sm"
-                  : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
-              )}
-            >
-              <span>{d.weekday}</span>
-              <span className="mt-0.5 text-[11px] opacity-90">{d.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Slide 4 Blueprint: Interactive Hall × Time Slot Matrix */}
-      {deliveryMode === "in_person" && (
-        <Card className="overflow-hidden">
-          <CardHeader className="border-b border-[var(--border-hairline)] pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <CalendarDays className="h-4 w-4 text-[#2563EB] dark:text-cyan-300" />
-                <span>مصفوفة إتاحة القاعات والأوقات</span>
-              </CardTitle>
-              <div className="flex items-center gap-3 text-[11px] font-semibold text-[var(--text-muted)]">
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs border border-cyan-500 bg-cyan-400/20" />
-                  متاحة
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs border border-[#2563EB] bg-[#2563EB]" />
-                  اختيارك
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-xs bg-slate-300 dark:bg-slate-700" />
-                  محجوزة
-                </span>
-              </div>
-            </div>
-          </CardHeader>
-
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="مصفوفة القاعات والأوقات"
-            className="table-wrapper"
-          >
-            <table className="w-full min-w-[640px] border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-sunken)]">
-                  <th className="sticky start-0 z-10 bg-[var(--bg-sunken)] px-4 py-3 text-start font-extrabold text-[var(--text-primary)]">
-                    القاعة / السعة
-                  </th>
-                  {SLOT_HOURS.map((hour) => (
-                    <th
-                      key={hour}
-                      className="px-2.5 py-3 text-center font-bold text-[var(--text-secondary)] tabular-nums"
-                    >
-                      {hour > 12 ? `${formatArabicNumber(hour - 12)}:00 م` : `${formatArabicNumber(hour)}:00 ص`}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-hairline)]">
-                {data.halls.map((hall) => (
-                  <tr key={hall.id}>
-                    <th className="sticky start-0 z-10 bg-[var(--bg-surface)] px-4 py-3 text-start">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-[var(--text-primary)]">
-                          {hall.nameAr}
-                        </span>
-                        <span className="rounded-md bg-cyan-500/15 px-2 py-0.5 text-[11px] font-bold text-cyan-800 dark:text-cyan-300 tabular-nums">
-                          {formatArabicNumber(hall.maxCapacity)} مقعد
-                        </span>
-                      </div>
-                    </th>
-
-                    {SLOT_HOURS.map((hour) => {
-                      const slot = checkHallSlotStatus(hall.id, hour);
-                      const isSelected =
-                        selectedHallId === hall.id && selectedHour === hour;
-                      return (
-                        <td key={hour} className="p-1.5 text-center">
-                          {slot.occupied ? (
-                            <div
-                              className="slot-locked-hatch flex min-h-[46px] flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] px-2 py-1 text-[11px] text-[var(--text-muted)]"
-                              title={slot.label ?? "مشغول"}
-                            >
-                              <Lock className="h-3.5 w-3.5" />
-                              <span className="mt-0.5 max-w-[78px] truncate">
-                                {slot.label}
-                              </span>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleSelectMatrixSlot(hall.id, hour)}
-                              className={cn(
-                                "flex min-h-[46px] w-full flex-col items-center justify-center rounded-xl border text-[11px] font-bold transition-all cursor-pointer",
-                                isSelected
-                                  ? "border-[#2563EB] bg-[#2563EB] text-white shadow-sm ring-2 ring-cyan-300/60"
-                                  : "border-cyan-400/40 bg-cyan-50/40 text-cyan-900 hover:border-cyan-500 hover:bg-cyan-100/60 dark:border-cyan-500/30 dark:bg-cyan-500/10 dark:text-cyan-200"
-                              )}
-                            >
-                              {isSelected ? (
-                                <>
-                                  <CheckCircle2 className="h-4 w-4" />
-                                  <span>مختار</span>
-                                </>
-                              ) : (
-                                <span>متاح</span>
-                              )}
-                            </button>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         </Card>
-      )}
 
-      {/* Booking Details Form */}
-      <Card>
-        <CardHeader className="border-b border-[var(--border-hairline)] pb-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Plus className="h-5 w-5 text-[#2563EB]" />
-            <span>
-              {deliveryMode === "online"
-                ? "تفاصيل الحصة الأونلاين"
-                : `تأكيد الحجز — ${selectedHall?.nameAr ?? "اختر قاعة"}`}
+        {/* Hall Selector (In-Person only) */}
+        {deliveryMode === "in_person" && (
+          <Card className="p-4">
+            <label className="mb-2 block text-xs font-bold text-[var(--text-muted)]">
+              ١. اختر القاعة المدرسية
+            </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {data.halls.map((hall) => {
+                const active = hall.id === selectedHallId;
+                return (
+                  <button
+                    key={hall.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedHallId(hall.id);
+                      setMaxCapacity((prev) => Math.min(Math.max(10, prev), hall.maxCapacity));
+                    }}
+                    className={cn(
+                      "flex cursor-pointer items-center justify-between rounded-2xl border p-3.5 text-right transition-all",
+                      active
+                        ? "border-[#2563EB] bg-[#EEF5FF] dark:border-blue-400 dark:bg-blue-500/15"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-sunken)] hover:border-[#2563EB]/40"
+                    )}
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-[var(--text-primary)]">
+                        {hall.nameAr}
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)] tabular-nums">
+                        كود {hall.code} · {formatArabicNumber(hall.maxCapacity)} مقعد
+                      </p>
+                    </div>
+                    {active && <CheckCircle2 className="h-5 w-5 text-[#2563EB]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+        )}
+
+        {/* Unlimited Future Date Picker + Quick Jump */}
+        <Card className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
+              <CalendarDays className="h-4 w-4 text-[#2563EB]" />
+              <span>٢. اختر التاريخ (أي يوم قادم — بعد أسبوع، شهر، أو أكثر)</span>
+            </label>
+            <input
+              type="date"
+              min={todayKey}
+              value={selectedDayKey}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDayKey(e.target.value);
+              }}
+              dir="ltr"
+              className="min-h-[42px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-bold text-[var(--text-primary)]"
+            />
+          </div>
+
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            {quickDays.map((day) => {
+              const active = day.dateKey === selectedDayKey;
+              return (
+                <button
+                  key={day.dateKey}
+                  type="button"
+                  onClick={() => setSelectedDayKey(day.dateKey)}
+                  className={cn(
+                    "min-w-[80px] shrink-0 cursor-pointer rounded-2xl border px-3 py-2 text-center transition-all",
+                    active
+                      ? "border-[#2563EB] bg-[#2563EB] text-white"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-sunken)] text-[var(--text-primary)] hover:border-[#2563EB]/40"
+                  )}
+                >
+                  <p className="text-[11px] font-bold opacity-85">{day.weekday}</p>
+                  <p className="text-xs font-extrabold tabular-nums">{day.label}</p>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+
+        {/* Time Slots Matrix + Custom Time Input */}
+        <Card className="p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
+              <Clock className="h-4 w-4 text-[#2563EB]" />
+              <span>٣. التوقيت (اختر فترة أو حدد ساعة مخصصة)</span>
             </span>
-          </CardTitle>
-        </CardHeader>
+            <input
+              type="time"
+              value={selectedTime}
+              onChange={(e) => {
+                if (e.target.value) setSelectedTime(e.target.value);
+              }}
+              dir="ltr"
+              className="min-h-[40px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm font-bold tabular-nums text-[var(--text-primary)]"
+            />
+          </div>
 
-        <CardContent className="pt-5">
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {SLOT_PRESET_TIMES.map((timeStr) => {
+              const slotStatus = checkSlotStatus(timeStr);
+              const isSelected = selectedTime === timeStr;
+              const hourNum = Number(timeStr.split(":")[0]);
+              const label12 =
+                hourNum === 12
+                  ? "١٢:٠٠ م"
+                  : hourNum > 12
+                    ? `${formatArabicNumber(hourNum - 12)}:٠٠ م`
+                    : `${formatArabicNumber(hourNum)}:٠٠ ص`;
+
+              return (
+                <button
+                  key={timeStr}
+                  type="button"
+                  disabled={slotStatus.occupied}
+                  onClick={() => {
+                    setSelectedTime(timeStr);
+                    setConflictHint(null);
+                  }}
+                  className={cn(
+                    "min-h-[64px] rounded-2xl border p-2.5 text-right transition-all",
+                    slotStatus.occupied
+                      ? "slot-locked-hatch cursor-not-allowed border-[var(--border-hairline)] opacity-65"
+                      : isSelected
+                        ? "cursor-pointer border-[#2563EB] bg-[#EEF5FF] ring-2 ring-[#2563EB]/25 dark:border-blue-400 dark:bg-blue-500/20"
+                        : "cursor-pointer border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[#2563EB]/50"
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold tabular-nums text-[var(--text-primary)]">
+                      {label12}
+                    </span>
+                    {slotStatus.occupied ? (
+                      <Lock className="h-3.5 w-3.5 text-red-500" />
+                    ) : isSelected ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#2563EB]" />
+                    ) : null}
+                  </div>
+                  <p className="mt-1 truncate text-[10px] font-semibold text-[var(--text-muted)]">
+                    {slotStatus.occupied ? slotStatus.reason : "متاح للحجز"}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+
+      {/* Right 5 Cols: Details & Submit */}
+      <div className="lg:col-span-5">
+        <Card className="sticky top-24">
+          <CardHeader className="border-b border-[var(--border-hairline)]">
+            <CardTitle className="text-lg">تفاصيل الحصة وسعة الحضور</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4 pt-5">
             {conflictHint && (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
-              >
-                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-                <span>{conflictHint}</span>
+              <div className="rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-semibold text-red-900 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{conflictHint.message}</span>
+                </div>
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <SelectInput
-                label="المادة الدراسية"
-                value={subjectId}
-                onChange={(e) => setSubjectId(e.target.value)}
-              >
-                {data.subjects.map((subj) => (
-                  <option key={subj.id} value={subj.id}>
-                    {subj.nameAr}
-                  </option>
-                ))}
-              </SelectInput>
+            <SelectInput
+              label="المادة (الصف الثاني الثانوي — بكالوريا)"
+              value={subjectId}
+              onChange={(e) => setSubjectId(e.target.value)}
+            >
+              {data.subjects.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.nameAr}
+                </option>
+              ))}
+            </SelectInput>
 
-              <Input
-                label="عنوان الحصة"
-                required
-                placeholder="مثال: مراجعة الجبر والهندسة الفراغية"
-                value={titleAr}
-                onChange={(e) => setTitleAr(e.target.value)}
-              />
+            <Input
+              label="عنوان المراجعة أو الحصة"
+              placeholder="مثال: مراجعة الفصل الأول — الكهرباء"
+              value={titleAr}
+              onChange={(e) => setTitleAr(e.target.value)}
+            />
 
-              <SelectInput
-                label="الساعة (بتوقيت القاهرة)"
-                value={String(selectedHour)}
-                onChange={(e) => setSelectedHour(Number(e.target.value))}
-              >
-                {SLOT_HOURS.map((h) => (
-                  <option key={h} value={String(h)}>
-                    {h > 12 ? `${formatArabicNumber(h - 12)}:00 م` : `${formatArabicNumber(h)}:00 ص`}
-                  </option>
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-[var(--text-muted)]">
+                مدة الحصة (بالدقائق)
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {DURATION_OPTIONS.map((dur) => (
+                  <button
+                    key={dur}
+                    type="button"
+                    onClick={() => setDurationMinutes(dur)}
+                    className={cn(
+                      "min-h-[42px] cursor-pointer rounded-xl border text-xs font-bold tabular-nums",
+                      durationMinutes === dur
+                        ? "border-[#2563EB] bg-[#2563EB] text-white"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-sunken)] text-[var(--text-primary)]"
+                    )}
+                  >
+                    {formatArabicNumber(dur)} د
+                  </button>
                 ))}
-              </SelectInput>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <SelectInput
-                label="مدة الحصة"
-                value={String(durationMinutes)}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
-              >
-                {DURATION_OPTIONS.map((m) => (
-                  <option key={m} value={String(m)}>
-                    {formatArabicNumber(m)} دقيقة
-                  </option>
-                ))}
-              </SelectInput>
-
-              <Input
-                label="سعر المقعد (ج.م — 0 للمجانية)"
-                type="number"
-                min={0}
-                max={10000}
-                dir="ltr"
-                value={priceEgp}
-                onChange={(e) => setPriceEgp(e.target.value)}
-                startAdornment={<Wallet className="h-4 w-4" />}
-              />
-
-              {bookingMode === "series" ? (
-                <SelectInput
-                  label="عدد الأسابيع المتكررة"
-                  value={String(recurrenceWeeks)}
-                  onChange={(e) => setRecurrenceWeeks(Number(e.target.value))}
-                >
-                  <option value="2">أسبوعان</option>
-                  <option value="4">٤ أسابيع (شهر)</option>
-                  <option value="8">٨ أسابيع</option>
-                </SelectInput>
-              ) : deliveryMode === "online" ? (
+            {deliveryMode === "online" ? (
+              <div className="flex flex-col gap-3 rounded-2xl border border-cyan-500/25 bg-cyan-50/50 p-3.5 dark:bg-cyan-500/10">
                 <Input
-                  label="أقصى عدد للطلاب أونلاين"
-                  type="number"
-                  min={10}
-                  max={500}
+                  label="رابط البث المباشر (HTTPS — اختياري)"
                   dir="ltr"
-                  value={maxCapacity}
-                  onChange={(e) => setMaxCapacity(e.target.value)}
+                  type="url"
+                  placeholder="https://meet.google.com/..."
+                  value={meetingUrl}
+                  onChange={(e) => setMeetingUrl(e.target.value)}
                 />
-              ) : (
-                <SelectInput
-                  label="القاعة المختارة"
-                  value={selectedHallId}
-                  onChange={(e) => setSelectedHallId(e.target.value)}
+
+                <button
+                  type="button"
+                  onClick={() => setUnlimitedOnline((prev) => !prev)}
+                  className={cn(
+                    "flex min-h-[44px] cursor-pointer items-center justify-between rounded-xl border px-3 text-xs font-bold transition-colors",
+                    unlimitedOnline
+                      ? "border-[#2563EB] bg-[#EEF5FF] text-[#0B63CE] dark:border-cyan-400 dark:bg-blue-500/20 dark:text-cyan-200"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                  )}
                 >
-                  {data.halls.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.nameAr} ({formatArabicNumber(h.maxCapacity)} مقعد)
-                    </option>
-                  ))}
-                </SelectInput>
+                  <span className="inline-flex items-center gap-2">
+                    <InfinityIcon className="h-4 w-4" />
+                    <span>سعة مفتوحة لجميع الطلاب (بلا حد أقصى)</span>
+                  </span>
+                  <span>{unlimitedOnline ? "مفعل ✓" : "مخصص"}</span>
+                </button>
+
+                {!unlimitedOnline && (
+                  <Input
+                    label="الحد الأقصى للطلاب (عدد مخصص)"
+                    type="number"
+                    dir="ltr"
+                    min={1}
+                    max={100000}
+                    value={maxCapacity}
+                    onChange={(e) => setMaxCapacity(Number(e.target.value) || 50)}
+                  />
+                )}
+              </div>
+            ) : (
+              <Input
+                label={`سعة المقاعد المسموحة (حد القاعة ${formatArabicNumber(
+                  selectedHall?.maxCapacity ?? 50
+                )})`}
+                type="number"
+                dir="ltr"
+                min={10}
+                max={selectedHall?.maxCapacity ?? 500}
+                value={maxCapacity}
+                onChange={(e) => setMaxCapacity(Number(e.target.value) || 30)}
+              />
+            )}
+
+            {/* Optional Weekly Recurrence */}
+            <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-3.5">
+              <button
+                type="button"
+                onClick={() => setIsWeeklySeries((prev) => !prev)}
+                className="flex w-full cursor-pointer items-center justify-between text-xs font-bold text-[var(--text-primary)]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Repeat className="h-4 w-4 text-[#2563EB]" />
+                  <span>تكرار الحصة أسبوعياً تلقائياً</span>
+                </span>
+                <Badge variant={isWeeklySeries ? "primary" : "neutral"} size="sm">
+                  {isWeeklySeries ? "مفعل" : "مرة واحدة"}
+                </Badge>
+              </button>
+
+              {isWeeklySeries && (
+                <div className="mt-3">
+                  <Input
+                    label="عدد الأسابيع"
+                    type="number"
+                    dir="ltr"
+                    min={1}
+                    max={24}
+                    value={recurrenceWeeks}
+                    onChange={(e) =>
+                      setRecurrenceWeeks(
+                        Math.max(1, Math.min(24, Number(e.target.value) || 4))
+                      )
+                    }
+                  />
+                </div>
               )}
             </div>
-
-            {deliveryMode === "online" && (
-              <Input
-                label="رابط البث المباشر (Zoom / Google Meet — اختياري الآن)"
-                type="url"
-                dir="ltr"
-                placeholder="https://meet.google.com/..."
-                value={meetingUrl}
-                onChange={(e) => setMeetingUrl(e.target.value)}
-                startAdornment={<Laptop className="h-4 w-4" />}
-              />
-            )}
-
-            {parsedPrice > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#22D3EE]/35 bg-cyan-50/40 px-4 py-3 text-xs dark:bg-cyan-950/20">
-                <span className="font-bold text-[var(--text-primary)]">
-                  السعر للطالب شامل {formatArabicNumber(data.financialPolicy.vatRatePct)}٪ VAT:{" "}
-                  <strong className="text-[#2563EB] dark:text-cyan-300 tabular-nums">
-                    {formatArabicNumber(financePreview.studentPayablePerSeatEgp)} ج.م
-                  </strong>
-                </span>
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  متوقع صافي المعلم ({formatArabicNumber(data.financialPolicy.teacherSharePct)}٪ عند اكتمال السعة):{" "}
-                  {formatArabicNumber(financePreview.teacherNetEgp)} ج.م
-                </span>
-              </div>
-            )}
 
             <Button
               type="submit"
-              variant="primary"
+              variant="emerald"
               size="lg"
               fullWidth
               loading={submitting}
-              leftIcon={<CheckCircle2 className="h-5 w-5" />}
+              leftIcon={<Plus className="h-5 w-5" />}
             >
-              {bookingMode === "series"
-                ? "اعتماد وجدولة السلسلة الأسبوعية"
-                : deliveryMode === "online"
-                  ? "إطلاق الحصة الأونلاين"
-                  : "تأكيد حجز المدرج والحصة"}
+              {isWeeklySeries
+                ? `جدولة ${formatArabicNumber(recurrenceWeeks)} حصص أسبوعية`
+                : "تأكيد ونشر الحصة للطلاب"}
             </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+          </CardContent>
+        </Card>
+      </div>
+    </form>
   );
 }

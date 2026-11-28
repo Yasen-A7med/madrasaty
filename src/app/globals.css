@@ -149,16 +149,16 @@ html.dark .ambient-mesh {
 
 .art-pedestal {
   background:
-    radial-gradient(circle at 50% 35%, rgb(37 99 235 / 0.08), rgb(248 250 252 / 0.96) 72%);
+    radial-gradient(circle at 50% 42%, rgb(37 99 235 / 0.14), rgb(34 211 238 / 0.05) 55%, transparent 78%);
   border: 1px solid var(--border-hairline);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 8px 18px -10px rgb(10 31 68 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 10px 24px -14px rgb(10 31 68 / 0.12);
 }
 
 html.dark .art-pedestal {
   background:
-    radial-gradient(circle at 50% 35%, rgb(34 211 238 / 0.14), rgb(17 24 39 / 0.96) 75%);
+    radial-gradient(circle at 50% 42%, rgb(34 211 238 / 0.2), rgb(37 99 235 / 0.1) 55%, rgb(17 24 39 / 0.65) 85%);
   border: 1px solid var(--border-hairline);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 12px 24px -12px rgb(0 0 0 / 0.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 28px -14px rgb(0 0 0 / 0.65);
 }
 
 .hover-lift-card {

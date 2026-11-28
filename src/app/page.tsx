@@ -1,6 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Globe2, GraduationCap, School } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Globe2,
+  GraduationCap,
+  School,
+  Users,
+} from "lucide-react";
 import { getCurrentUserContext } from "@/application/auth/actions";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
 import { HeroShowcase } from "@/components/landing/HeroShowcase";
@@ -24,20 +31,20 @@ export const dynamic = "force-dynamic";
 const STEPS = [
   {
     stepNum: "1",
-    title: "اختر المدرسة والصف",
-    desc: "من الصف الأول الابتدائي حتى الثالث الثانوي ونظام البكالوريا.",
+    title: "اختر المدرسة والمسار",
+    desc: "حساب فعلي للصف الثاني الثانوي (نظام البكالوريا المصرية) عبر البريد.",
     image: "/images/step-school-3d.webp",
   },
   {
     stepNum: "2",
-    title: "احجز قاعة أو أونلاين",
-    desc: "مقاعد مدرسية منضبطة السعة أو حصص مباشرة مع معلمك.",
+    title: "احجز مدرجاً أو أونلاين",
+    desc: "مقاعد مدرسية منضبطة السعة أو حصص أونلاين مفتوحة الاستيعاب.",
     image: "/images/step-seat-3d.webp",
   },
   {
     stepNum: "3",
     title: "تحضير فوري بالاسم",
-    desc: "يحضر الطالب باسمه مباشرةً بدون تذاكر ورقية أو رموز معقدة.",
+    desc: "يحضر الطالب باسمه مباشرةً مع إمكانية متابعة المحاضرات المسجلة.",
     image: "/images/step-attend-3d.webp",
   },
 ] as const;
@@ -57,6 +64,19 @@ export default async function HomePage() {
 
   const primarySchool =
     schools.find((s) => s.slug === defaultSlug) ?? schools[0] ?? null;
+
+  let portalHref = primarySchool ? `/s/${primarySchool.slug}` : "/login";
+  if (userCtx) {
+    if (userCtx.role === "teacher") portalHref = "/teacher";
+    else if (userCtx.role === "school_admin" && userCtx.schoolSlug) {
+      portalHref = `/s/${userCtx.schoolSlug}/admin`;
+    } else if (userCtx.role === "student" && userCtx.schoolSlug) {
+      portalHref = `/s/${userCtx.schoolSlug}/student`;
+    } else {
+      portalHref = "/settings?setup=1";
+    }
+  }
+
   const schoolPortalHref = primarySchool ? `/s/${primarySchool.slug}` : "/login";
 
   const bacGradeId =
@@ -81,6 +101,7 @@ export default async function HomePage() {
             href: primarySchool ? `/s/${primarySchool.slug}/lectures` : "/login",
             label: "المحاضرات المسجلة",
           },
+          { href: "/teacher/login", label: "بوابة المعلم" },
         ]}
         user={
           userCtx
@@ -91,21 +112,21 @@ export default async function HomePage() {
               }
             : null
         }
-        ctaHref="/login"
-        ctaLabel="ابدأ الآن"
+        ctaHref="/register"
+        ctaLabel="حساب طالب جديد"
       />
 
-      {/* Section 1: Serene Institutional Split Hero */}
+      {/* Hero Section */}
       <section className="ambient-mesh border-b border-[var(--border-hairline)]">
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:py-16">
           <MotionReveal className="flex flex-col items-start gap-5 lg:col-span-6">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="primary" size="md" dot>
-                السنتر المدرسي الرسمي · حضوري وأونلاين
+                المنصة المدرسية الرسمية · حضوري وأونلاين
               </Badge>
               <Badge variant="info" size="md">
                 <GraduationCap className="h-3.5 w-3.5" />
-                <span>من ١ ابتدائي إلى ٣ ثانوي وبكالوريا</span>
+                <span>الصف الثاني الثانوي — نظام البكالوريا فقط</span>
               </Badge>
             </div>
 
@@ -117,43 +138,48 @@ export default async function HomePage() {
             </h1>
 
             <p className="max-w-lg text-base leading-relaxed text-[var(--text-secondary)]">
-              منصة مدرسية متكاملة لحجز حصص المراجعة بالاسم داخل مدرجات المدرسة أو أونلاين من البيت،
-              مع مكتبة محاضرات مسجلة ومطبعة مذكرات معتمدة.
+              منصة مخصصة لطلاب الصف الثاني الثانوي (نظام البكالوريا المصرية) لحجز حصص
+              المراجعة بالاسم داخل مدرجات المدرسة أو أونلاين من البيت، مع مكتبة محاضرات
+              مسجلة بالروابط الذكية.
             </p>
 
-            <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row">
+            <div className="flex w-full flex-wrap gap-3 pt-1 sm:w-auto">
               <Link
-                href={userCtx ? schoolPortalHref : "/login"}
+                href={userCtx ? portalHref : "/register"}
                 className={buttonVariants({
                   variant: "primary",
                   size: "lg",
                   className: "min-h-[54px] px-7 text-base",
                 })}
               >
-                <span>{userCtx ? "ادخل بوابتك الآن" : "ابدأ الحجز الآن"}</span>
+                <span>{userCtx ? "ادخل بوابتك الآن" : "سجّل حسابك كطالب"}</span>
                 <ArrowLeft className="h-5 w-5" />
               </Link>
               <Link
-                href="#schools-directory"
+                href="/teacher/login"
                 className={buttonVariants({
                   variant: "outline",
                   size: "lg",
                   className: "min-h-[54px] bg-[var(--bg-surface)] px-6 text-base",
                 })}
               >
-                <School className="h-5 w-5" />
-                <span>اختر مدرستك</span>
+                <Users className="h-5 w-5 text-[#2563EB] dark:text-cyan-300" />
+                <span>بوابة المعلم متعددة المدارس</span>
               </Link>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 pt-2 text-xs font-semibold text-[var(--text-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                تحضير بالاسم بدون تذاكر
+                تفعيل آمن بالبريد (OTP)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Globe2 className="h-4 w-4 text-[#2563EB] dark:text-cyan-300" />
-                مدرج مدرسي + بث مباشر
+                مدرجات المدرسة + بث مباشر مفتوح السعة
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <School className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                {formatArabicNumber(schools.length)} مدارس مفعلة
               </span>
             </div>
           </MotionReveal>
@@ -164,7 +190,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Section 2: 3 Clean Numbered Steps */}
+      {/* 3 Steps */}
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {STEPS.map((item) => (
@@ -176,7 +202,7 @@ export default async function HomePage() {
                     alt={item.title}
                     width={64}
                     height={64}
-                    className="h-full w-full rounded-xl object-cover"
+                    className="h-full w-full object-contain"
                   />
                 </div>
                 <div className="min-w-0">
@@ -196,7 +222,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Section 3: Live Searchable School & Center Directory */}
+      {/* School Directory */}
       <section
         id="schools-directory"
         className="mx-auto max-w-6xl px-4 pb-12 sm:px-6"
@@ -216,22 +242,20 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Section 4: Baccalaureate Specialized Tracks + Common Subjects */}
+      {/* Baccalaureate Tracks Showcase */}
       <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
-              مسارات البكالوريا التخصصية
+              مسارات الصف الثاني الثانوي — البكالوريا المصرية
             </h2>
             <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-              تنظيم آلي للمواد المشتركة والتخصصية دون تداخل المواعيد
+              يختار الطالب مساره عند التسجيل لتظهر له المواد المشتركة ومواد التخصص تلقائياً
             </p>
           </div>
-          {catalog?.grades && catalog.grades.length > 0 && (
-            <Badge variant="neutral" size="md">
-              {formatArabicNumber(catalog.grades.length)} صفاً دراسياً مفعلاً
-            </Badge>
-          )}
+          <Badge variant="neutral" size="md">
+            الصف الثاني الثانوي بكالوريا
+          </Badge>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -259,7 +283,7 @@ export default async function HomePage() {
         {commonSubjects.length > 0 && (
           <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
             <span className="text-xs font-bold text-[var(--text-muted)]">
-              المواد المشتركة:
+              المواد المشتركة للجميع:
             </span>
             {commonSubjects.map((subj) => (
               <Badge key={subj.id} variant="neutral" size="sm">
@@ -272,8 +296,8 @@ export default async function HomePage() {
 
       <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-[var(--text-muted)] sm:px-6">
-          <span>مُدَرَّج — المنصة المدرسية المنظمة لحصص المراجعة والمحاضرات</span>
-          <span>معزولة بالمدرسة · تحضير بالاسم · بث أونلاين</span>
+          <span>مُدَرَّج — المنصة المدرسية المنظمة لحصص المراجعة والمحاضرات (تانية ثانوي بكالوريا)</span>
+          <span>تفعيل بالبريد · بوابة متعددة المدارس للمعلمين · تحضير بالاسم</span>
         </div>
       </footer>
     </div>

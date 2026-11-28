@@ -69,7 +69,7 @@ export function TrackArtwork({
         width={dims.px}
         height={dims.px}
         loading="eager"
-        className="h-full w-full rounded-xl object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+        className="h-full w-full object-contain p-1 transition-transform duration-300 ease-out group-hover:scale-105"
       />
     </div>
   );

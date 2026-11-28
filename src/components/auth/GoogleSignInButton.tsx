@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Loader2 } from "lucide-react";
+import { resolveBrowserAuthOrigin } from "@/lib/auth-origin";
 import { createSupabaseBrowserClient } from "@/infrastructure/supabase/client";
 import { useToast } from "@/components/ui/Toast";
 import { getPublicEnv } from "@/lib/env";
@@ -65,7 +66,7 @@ export function GoogleSignInButton({
       }
 
       const supabase = createSupabaseBrowserClient();
-      const callbackUrl = new URL("/auth/callback", window.location.origin);
+      const callbackUrl = new URL("/auth/callback", resolveBrowserAuthOrigin());
       if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
         callbackUrl.searchParams.set("next", nextPath);
       }

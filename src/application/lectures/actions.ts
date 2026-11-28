@@ -1,7 +1,10 @@
 "use server";
 
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { err, ok, type ActionResult } from "@/domain/common/result";
+import { GRADE_CODES } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import type {
   LectureVisibility,
@@ -9,26 +12,10 @@ import type {
   UnlockSecretLectureRpcResult,
 } from "@/infrastructure/supabase/database.types";
 import {
-  createSupabaseAdminClient,
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
-import { err, ok, type ActionResult } from "@/domain/common/result";
-import { getServerEnv } from "@/lib/env";
-import {
-  isSupportedLectureVideoMime,
-  LECTURE_BUCKET_NAME,
-  MAX_LECTURE_UPLOAD_BYTES,
-  resolveExternalVideoEmbed,
-  sanitizeStorageFileExtension,
-} from "@/lib/lecture-media";
-
-const uploadIntentSchema = z.object({
-  schoolSlug: z.string().min(1),
-  fileName: z.string().trim().min(1).max(200),
-  mimeType: z.string().trim().min(1).max(100),
-  fileSizeBytes: z.number().int().positive().max(MAX_LECTURE_UPLOAD_BYTES),
-});
+import { resolveExternalVideoEmbed } from "@/lib/lecture-media";
 
 const publishLectureSchema = z.object({
   schoolSlug: z.string().min(1),
@@ -37,11 +24,7 @@ const publishLectureSchema = z.object({
   titleAr: z.string().trim().min(3, "عنوان المحاضرة يجب أن يكون ٣ أحرف على الأقل").max(160),
   descriptionAr: z.string().trim().max(1000).optional(),
   visibility: z.enum(["public", "attendees_only", "secret"]),
-  priceEgp: z.number().int().min(0).max(10000).default(0),
-  storagePath: z.string().trim().max(400).nullable().optional(),
-  externalVideoUrl: z.string().trim().max(500).nullable().optional(),
-  fileSizeBytes: z.number().int().positive().max(MAX_LECTURE_UPLOAD_BYTES).nullable().optional(),
-  mimeType: z.string().trim().max(100).nullable().optional(),
+  externalVideoUrl: z.string().trim().url("يرجى إدخال رابط فيديو صحيح يبدأ بـ https://").max(600),
   durationMinutes: z.number().int().min(1).max(600).nullable().optional(),
   secretPassword: z.string().max(100).optional(),
 });
@@ -53,6 +36,7 @@ const updateLectureSchema = z.object({
   descriptionAr: z.string().trim().max(1000).optional(),
   visibility: z.enum(["public", "attendees_only", "secret"]),
   sessionId: z.string().uuid().nullable().optional(),
+  externalVideoUrl: z.string().trim().max(600).optional(),
   isPublished: z.boolean().optional(),
   newSecretPassword: z.string().max(100).optional(),
 });
@@ -73,17 +57,14 @@ export interface TeacherLectureRecord {
   readonly titleAr: string;
   readonly descriptionAr: string | null;
   readonly visibility: LectureVisibility;
-  readonly priceEgp: number;
   readonly subjectId: string;
   readonly subjectNameAr: string;
   readonly sessionId: string | null;
   readonly sessionTitleAr: string | null;
   readonly shareToken: string;
-  readonly fileSizeBytes: number | null;
-  readonly mimeType: string | null;
   readonly durationMinutes: number | null;
-  readonly hasUploadedFile: boolean;
-  readonly hasExternalUrl: boolean;
+  readonly externalVideoUrl: string | null;
+  readonly providerLabelAr: string;
   readonly isPublished: boolean;
   readonly createdAt: string;
 }
@@ -109,7 +90,6 @@ export interface StudentLectureCardItem {
   readonly titleAr: string;
   readonly descriptionAr: string | null;
   readonly visibility: LectureVisibility;
-  readonly priceEgp: number;
   readonly subjectId: string;
   readonly subjectNameAr: string;
   readonly teacherCode: string;
@@ -117,7 +97,7 @@ export interface StudentLectureCardItem {
   readonly sessionTitleAr: string | null;
   readonly sessionStartsAt: string | null;
   readonly durationMinutes: number | null;
-  readonly fileSizeBytes: number | null;
+  readonly providerLabelAr: string;
   readonly createdAt: string;
   readonly canWatch: boolean;
   readonly accessReasonAr: string;
@@ -147,7 +127,6 @@ export interface SecretLecturePreviewData {
   readonly descriptionAr: string | null;
   readonly visibility: LectureVisibility;
   readonly durationMinutes: number | null;
-  readonly fileSizeBytes: number | null;
   readonly createdAt: string;
   readonly schoolNameAr: string;
   readonly schoolSlug: string;
@@ -185,55 +164,29 @@ async function requireApprovedTeacherOrAdmin(
     return err("FORBIDDEN", "حسابك غير مفعل حالياً.");
   }
 
-  if (profile.role === "super_admin") {
-    return ok({ role: profile.role, userId });
-  }
-
   if (profile.role === "school_admin" && profile.school_id === schoolId) {
     return ok({ role: profile.role, userId });
   }
 
-  if (profile.role !== "teacher" || profile.school_id !== schoolId) {
-    return err("FORBIDDEN", "هذه الصفحة خاصة بمعلمي المدرسة فقط.");
+  if (profile.role === "teacher") {
+    const { data: membership } = await supabase
+      .from("teacher_school_memberships")
+      .select("status")
+      .eq("teacher_id", userId)
+      .eq("school_id", schoolId)
+      .maybeSingle();
+
+    if (membership?.status === "approved") {
+      return ok({ role: profile.role, userId });
+    }
+    return err("FORBIDDEN", "يلزم اعتماد عضويتك في هذه المدرسة أولاً.");
   }
 
-  const { data: teacherProfile } = await supabase
-    .from("teacher_profiles")
-    .select("is_approved")
-    .eq("id", userId)
-    .eq("school_id", schoolId)
-    .maybeSingle();
-
-  if (!teacherProfile || !teacherProfile.is_approved) {
-    return err("FORBIDDEN", "حساب المعلم بانتظار اعتماد إدارة المدرسة.");
-  }
-
-  return ok({ role: profile.role, userId });
-}
-
-async function signStoragePlaybackUrl(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  storagePath: string
-): Promise<ActionResult<string>> {
-  const adminClient = createSupabaseAdminClient();
-  const storageClient = adminClient ? adminClient.storage : supabase.storage;
-
-  const { data, error } = await storageClient
-    .from(LECTURE_BUCKET_NAME)
-    .createSignedUrl(storagePath, 3600);
-
-  if (error || !data?.signedUrl) {
-    return err(
-      "INTERNAL_ERROR",
-      "تعذر تجهيز رابط تشغيل الفيديو الآن. تأكد من تسجيل الدخول أو أعد المحاولة."
-    );
-  }
-
-  return ok(data.signedUrl);
+  return err("FORBIDDEN", "هذه الصفحة خاصة بمعلمي المدرسة المعتمدين فقط.");
 }
 
 /**
- * Loads subjects, sessions, and uploaded lectures for the Teacher Lectures dashboard.
+ * Loads Baccalaureate subjects, sessions, and link-only lectures for a school.
  */
 export async function getTeacherLecturesData(
   schoolSlug: string
@@ -256,64 +209,89 @@ export async function getTeacherLecturesData(
 
   const isTeacherOnly = authCheck.data.role === "teacher";
 
-  const [subjectsRes, sessionsRes, lecturesRes] = await Promise.all([
-    isTeacherOnly
-      ? supabase
-          .from("teacher_subjects")
-          .select("subjects!teacher_subjects_subject_id_fkey(id, name_ar)")
-          .eq("teacher_id", user.id)
-          .eq("school_id", school.id)
-      : supabase
-          .from("subjects")
-          .select("id, name_ar")
-          .eq("school_id", school.id)
-          .eq("is_active", true)
-          .order("name_ar"),
-    supabase
-      .from("sessions")
-      .select("id, title_ar, subject_id, starts_at, teacher_id, subjects!sessions_subject_id_fkey(name_ar)")
-      .eq("school_id", school.id)
-      .neq("status", "cancelled")
-      .order("starts_at", { ascending: false })
-      .limit(40),
-    supabase
-      .from("lectures")
-      .select(`
-        id,
-        title_ar,
-        description_ar,
-        visibility,
-        price_egp,
-        subject_id,
-        session_id,
-        share_token,
-        file_size_bytes,
-        mime_type,
-        duration_minutes,
-        is_published,
-        created_at,
-        subjects!lectures_subject_id_fkey(name_ar),
-        sessions!lectures_session_id_fkey(title_ar),
-        lecture_media(storage_path, external_video_url)
-      `)
-      .eq("school_id", school.id)
-      .order("created_at", { ascending: false }),
-  ]);
+  const { data: baccGrade } = await supabase
+    .from("academic_grades")
+    .select("id")
+    .eq("school_id", school.id)
+    .eq("code", GRADE_CODES.SEC_2_BACC)
+    .eq("is_active", true)
+    .maybeSingle();
 
-  const rawSubjects = isTeacherOnly
-    ? ((subjectsRes.data ?? []) as Array<{ subjects: { id: string; name_ar: string } | null }>)
-        .map((row) => row.subjects)
-        .filter((s): s is { id: string; name_ar: string } => Boolean(s))
-    : ((subjectsRes.data ?? []) as Array<{ id: string; name_ar: string }>);
+  const [teacherSubjectsRes, allSubjectsRes, sessionsRes, lecturesRes] =
+    await Promise.all([
+      isTeacherOnly
+        ? supabase
+            .from("teacher_subjects")
+            .select("subjects!teacher_subjects_subject_id_fkey(id, name_ar, grade_id, is_active)")
+            .eq("teacher_id", user.id)
+            .eq("school_id", school.id)
+        : Promise.resolve({ data: [] }),
+      baccGrade
+        ? supabase
+            .from("subjects")
+            .select("id, name_ar")
+            .eq("school_id", school.id)
+            .eq("grade_id", baccGrade.id)
+            .eq("is_active", true)
+            .order("name_ar")
+        : Promise.resolve({ data: [] }),
+      supabase
+        .from("sessions")
+        .select("id, title_ar, subject_id, starts_at, teacher_id, subjects!sessions_subject_id_fkey(name_ar)")
+        .eq("school_id", school.id)
+        .neq("status", "cancelled")
+        .order("starts_at", { ascending: false })
+        .limit(60),
+      supabase
+        .from("lectures")
+        .select(`
+          id,
+          title_ar,
+          description_ar,
+          visibility,
+          subject_id,
+          session_id,
+          share_token,
+          duration_minutes,
+          is_published,
+          created_at,
+          subjects!lectures_subject_id_fkey(name_ar),
+          sessions!lectures_session_id_fkey(title_ar),
+          lecture_media(external_video_url)
+        `)
+        .eq("school_id", school.id)
+        .order("created_at", { ascending: false }),
+    ]);
 
-  const sessions = ((sessionsRes.data ?? []) as Array<{
-    id: string;
-    title_ar: string;
-    subject_id: string;
-    starts_at: string;
-    teacher_id: string;
-    subjects: { name_ar: string } | null;
-  }>)
+  const assignedSubjects = (
+    (teacherSubjectsRes.data ?? []) as Array<{
+      subjects: { id: string; name_ar: string; grade_id: string; is_active: boolean } | null;
+    }>
+  )
+    .map((r) => r.subjects)
+    .filter(
+      (s): s is { id: string; name_ar: string; grade_id: string; is_active: boolean } =>
+        Boolean(s && s.is_active && (!baccGrade || s.grade_id === baccGrade.id))
+    )
+    .map((s) => ({ id: s.id, nameAr: s.name_ar }));
+
+  const fallbackSubjects = (
+    (allSubjectsRes.data ?? []) as Array<{ id: string; name_ar: string }>
+  ).map((s) => ({ id: s.id, nameAr: s.name_ar }));
+
+  const subjects =
+    isTeacherOnly && assignedSubjects.length > 0 ? assignedSubjects : fallbackSubjects;
+
+  const sessions = (
+    (sessionsRes.data ?? []) as Array<{
+      id: string;
+      title_ar: string;
+      subject_id: string;
+      starts_at: string;
+      teacher_id: string;
+      subjects: { name_ar: string } | null;
+    }>
+  )
     .filter((s) => !isTeacherOnly || s.teacher_id === user.id)
     .map((s) => ({
       id: s.id,
@@ -328,20 +306,17 @@ export async function getTeacherLecturesData(
     title_ar: string;
     description_ar: string | null;
     visibility: LectureVisibility;
-    price_egp: number | null;
     subject_id: string;
     session_id: string | null;
     share_token: string;
-    file_size_bytes: number | null;
-    mime_type: string | null;
     duration_minutes: number | null;
     is_published: boolean;
     created_at: string;
     subjects: { name_ar: string } | null;
     sessions: { title_ar: string } | null;
     lecture_media:
-      | { storage_path: string | null; external_video_url: string | null }
-      | Array<{ storage_path: string | null; external_video_url: string | null }>
+      | { external_video_url: string | null }
+      | Array<{ external_video_url: string | null }>
       | null;
   }>;
 
@@ -349,22 +324,21 @@ export async function getTeacherLecturesData(
     const media = Array.isArray(l.lecture_media)
       ? l.lecture_media[0]
       : l.lecture_media;
+    const url = media?.external_video_url ?? null;
+    const resolved = url ? resolveExternalVideoEmbed(url) : null;
     return {
       id: l.id,
       titleAr: l.title_ar,
       descriptionAr: l.description_ar,
       visibility: l.visibility,
-      priceEgp: l.price_egp ?? 0,
       subjectId: l.subject_id,
       subjectNameAr: l.subjects?.name_ar ?? "مادة دراسية",
       sessionId: l.session_id,
       sessionTitleAr: l.sessions?.title_ar ?? null,
       shareToken: l.share_token,
-      fileSizeBytes: l.file_size_bytes,
-      mimeType: l.mime_type,
       durationMinutes: l.duration_minutes,
-      hasUploadedFile: Boolean(media?.storage_path),
-      hasExternalUrl: Boolean(media?.external_video_url),
+      externalVideoUrl: url,
+      providerLabelAr: resolved?.providerLabelAr ?? "رابط خارجي",
       isPublished: l.is_published,
       createdAt: l.created_at,
     };
@@ -375,83 +349,25 @@ export async function getTeacherLecturesData(
     schoolSlug: school.slug,
     schoolNameAr: school.name_ar,
     teacherId: user.id,
-    subjects: rawSubjects.map((s) => ({ id: s.id, nameAr: s.name_ar })),
+    subjects,
     sessions,
     lectures,
   });
 }
 
 /**
- * Generates a scoped one-time Supabase Storage signed upload URL for direct browser-to-storage video upload.
- */
-export async function createLectureUploadIntentAction(
-  rawInput: z.infer<typeof uploadIntentSchema>
-): Promise<
-  ActionResult<{
-    readonly storagePath: string;
-    readonly signedUrl: string;
-    readonly token: string;
-  }>
-> {
-  const parsed = uploadIntentSchema.safeParse(rawInput);
-  if (!parsed.success) {
-    return err(
-      "VALIDATION_ERROR",
-      "الملف غير صالح أو يتجاوز الحد الأقصى المسموح به (٥٠ ميجابايت)."
-    );
-  }
-
-  if (!isSupportedLectureVideoMime(parsed.data.mimeType)) {
-    return err(
-      "VALIDATION_ERROR",
-      "صيغة الفيديو غير مدعومة. الصيغ المتاحة: MP4 و WebM و MOV."
-    );
-  }
-
-  const user = await getAuthenticatedUser();
-  if (!user) {
-    return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
-  }
-
-  const supabase = await createSupabaseServerClient();
-  const school = await resolveActiveSchool(supabase, parsed.data.schoolSlug);
-  if (!school) {
-    return err("NOT_FOUND", "المدرسة غير موجودة.");
-  }
-
-  const authCheck = await requireApprovedTeacherOrAdmin(supabase, user.id, school.id);
-  if (!authCheck.ok) {
-    return authCheck;
-  }
-
-  const ext = sanitizeStorageFileExtension(parsed.data.fileName, parsed.data.mimeType);
-  const storagePath = `${school.id}/${user.id}/${randomUUID()}.${ext}`;
-
-  const { data, error } = await supabase.storage
-    .from(LECTURE_BUCKET_NAME)
-    .createSignedUploadUrl(storagePath);
-
-  if (error || !data) {
-    return err(
-      "INTERNAL_ERROR",
-      error?.message ?? "تعذر تجهيز مسار رفع الفيديو في الخادم."
-    );
-  }
-
-  return ok({
-    storagePath: data.path,
-    signedUrl: data.signedUrl,
-    token: data.token,
-  });
-}
-
-/**
- * Publishes a recorded lecture record, binds its storage file or verified HTTPS video URL,
- * and configures 3-tier access control (public / attendees_only / secret with password).
+ * Publishes a Link-Only recorded lecture record bound to a validated video embed URL
+ * with 3-tier access control (public / attendees_only / secret password).
  */
 export async function publishLectureAction(
   rawInput: z.input<typeof publishLectureSchema>
-): Promise<ActionResult<{ readonly lectureId: string; readonly shareToken: string }>> {
+): Promise<
+  ActionResult<{
+    readonly lectureId: string;
+    readonly shareToken: string;
+    readonly providerLabelAr: string;
+  }>
+> {
   const parsed = publishLectureSchema.safeParse(rawInput);
   if (!parsed.success) {
     return err("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "البيانات غير مكتملة.");
@@ -480,17 +396,12 @@ export async function publishLectureAction(
     );
   }
 
-  const cleanStoragePath = input.storagePath?.trim() || null;
-  const cleanExternalUrl = input.externalVideoUrl?.trim() || null;
-
-  if (!cleanStoragePath && !cleanExternalUrl) {
-    return err("VALIDATION_ERROR", "يرجى رفع ملف فيديو أو إدخال رابط فيديو صحيح.");
-  }
-
-  if (cleanExternalUrl && !resolveExternalVideoEmbed(cleanExternalUrl)) {
+  const cleanExternalUrl = input.externalVideoUrl.trim();
+  const embed = resolveExternalVideoEmbed(cleanExternalUrl);
+  if (!embed) {
     return err(
       "VALIDATION_ERROR",
-      "الرابط غير مدعوم. استخدم رابط يوتيوب أو Vimeo أو Google Drive أو رابط فيديو HTTPS مباشر."
+      "الرابط غير مدعوم. استخدم رابط يوتيوب أو Google Drive أو Vimeo أو Dailymotion أو Loom أو رابط فيديو HTTPS مباشر."
     );
   }
 
@@ -505,10 +416,6 @@ export async function publishLectureAction(
     return authCheck;
   }
 
-  if (cleanStoragePath && !cleanStoragePath.startsWith(`${school.id}/${user.id}/`)) {
-    return err("FORBIDDEN", "مسار الفيديو لا يطابق حساب المعلم الحالي.");
-  }
-
   const shareToken = randomBytes(12).toString("base64url");
 
   const { data: inserted, error: insertError } = await supabase
@@ -521,9 +428,6 @@ export async function publishLectureAction(
       title_ar: input.titleAr,
       description_ar: input.descriptionAr?.trim() || null,
       visibility: input.visibility,
-      price_egp: input.priceEgp,
-      file_size_bytes: input.fileSizeBytes ?? null,
-      mime_type: input.mimeType ?? null,
       duration_minutes: input.durationMinutes ?? null,
       share_token: shareToken,
       is_published: true,
@@ -537,13 +441,13 @@ export async function publishLectureAction(
 
   const { error: mediaError } = await supabase.from("lecture_media").insert({
     lecture_id: inserted.id,
-    storage_path: cleanStoragePath,
+    storage_path: null,
     external_video_url: cleanExternalUrl,
   });
 
   if (mediaError) {
     await supabase.from("lectures").delete().eq("id", inserted.id);
-    return err("INTERNAL_ERROR", "تعذر حفظ مصدر الفيديو للمحاضرة.");
+    return err("INTERNAL_ERROR", "تعذر حفظ رابط الفيديو للمحاضرة.");
   }
 
   if (input.visibility === "secret" && input.secretPassword) {
@@ -564,12 +468,16 @@ export async function publishLectureAction(
     }
   }
 
-  return ok({ lectureId: inserted.id, shareToken: inserted.share_token });
+  revalidatePath(`/s/${school.slug}/teacher/lectures`);
+  revalidatePath(`/s/${school.slug}/lectures`);
+
+  return ok({
+    lectureId: inserted.id,
+    shareToken: inserted.share_token,
+    providerLabelAr: embed.providerLabelAr,
+  });
 }
 
-/**
- * Updates visibility tier, linked session, published status, or secret password for a lecture.
- */
 export async function updateLectureAccessAction(
   rawInput: z.infer<typeof updateLectureSchema>
 ): Promise<ActionResult<{ readonly updated: true }>> {
@@ -584,6 +492,13 @@ export async function updateLectureAccessAction(
       "VALIDATION_ERROR",
       "اختر الحصة المرتبطة عند تفعيل خيار «للحاضرين فقط»."
     );
+  }
+
+  if (input.externalVideoUrl?.trim()) {
+    const valid = resolveExternalVideoEmbed(input.externalVideoUrl.trim());
+    if (!valid) {
+      return err("VALIDATION_ERROR", "رابط الفيديو المحدث غير مدعوم.");
+    }
   }
 
   const user = await getAuthenticatedUser();
@@ -618,6 +533,13 @@ export async function updateLectureAccessAction(
     return err("INTERNAL_ERROR", updateErr.message);
   }
 
+  if (input.externalVideoUrl?.trim()) {
+    await supabase
+      .from("lecture_media")
+      .update({ external_video_url: input.externalVideoUrl.trim() })
+      .eq("lecture_id", input.lectureId);
+  }
+
   if (input.visibility === "secret" && input.newSecretPassword?.trim()) {
     const { data: pwRes, error: pwErr } = await supabase.rpc(
       "set_lecture_secret_password",
@@ -634,12 +556,12 @@ export async function updateLectureAccessAction(
     }
   }
 
+  revalidatePath(`/s/${school.slug}/teacher/lectures`);
+  revalidatePath(`/s/${school.slug}/lectures`);
+
   return ok({ updated: true });
 }
 
-/**
- * Deletes a recorded lecture and removes its stored video asset from private storage.
- */
 export async function deleteLectureAction(
   rawInput: z.infer<typeof deleteLectureSchema>
 ): Promise<ActionResult<{ readonly deleted: true }>> {
@@ -664,18 +586,6 @@ export async function deleteLectureAction(
     return authCheck;
   }
 
-  const { data: mediaRow } = await supabase
-    .from("lecture_media")
-    .select("storage_path")
-    .eq("lecture_id", parsed.data.lectureId)
-    .maybeSingle();
-
-  if (mediaRow?.storage_path) {
-    await supabase.storage
-      .from(LECTURE_BUCKET_NAME)
-      .remove([mediaRow.storage_path]);
-  }
-
   const { error: delErr } = await supabase
     .from("lectures")
     .delete()
@@ -686,13 +596,12 @@ export async function deleteLectureAction(
     return err("INTERNAL_ERROR", delErr.message);
   }
 
+  revalidatePath(`/s/${school.slug}/teacher/lectures`);
+  revalidatePath(`/s/${school.slug}/lectures`);
+
   return ok({ deleted: true });
 }
 
-/**
- * Returns the student/public lecture catalog for a school.
- * Secret lectures are NEVER exposed here; attendees_only lectures display lock/unlock state.
- */
 export async function getSchoolLecturesCatalog(
   schoolSlug: string
 ): Promise<ActionResult<SchoolLecturesCatalogData>> {
@@ -724,13 +633,24 @@ export async function getSchoolLecturesCatalog(
     );
   }
 
+  const { data: baccGrade } = await supabase
+    .from("academic_grades")
+    .select("id")
+    .eq("school_id", school.id)
+    .eq("code", GRADE_CODES.SEC_2_BACC)
+    .eq("is_active", true)
+    .maybeSingle();
+
   const [{ data: subjectsData }, { data: lecturesData }] = await Promise.all([
-    supabase
-      .from("subjects")
-      .select("id, name_ar")
-      .eq("school_id", school.id)
-      .eq("is_active", true)
-      .order("name_ar"),
+    baccGrade
+      ? supabase
+          .from("subjects")
+          .select("id, name_ar")
+          .eq("school_id", school.id)
+          .eq("grade_id", baccGrade.id)
+          .eq("is_active", true)
+          .order("name_ar")
+      : Promise.resolve({ data: [] }),
     supabase
       .from("lectures")
       .select(`
@@ -738,15 +658,14 @@ export async function getSchoolLecturesCatalog(
         title_ar,
         description_ar,
         visibility,
-        price_egp,
         subject_id,
         session_id,
         teacher_id,
         duration_minutes,
-        file_size_bytes,
         created_at,
         subjects!lectures_subject_id_fkey(name_ar),
-        sessions!lectures_session_id_fkey(title_ar, starts_at)
+        sessions!lectures_session_id_fkey(title_ar, starts_at),
+        lecture_media(external_video_url)
       `)
       .eq("school_id", school.id)
       .eq("is_published", true)
@@ -759,37 +678,55 @@ export async function getSchoolLecturesCatalog(
     title_ar: string;
     description_ar: string | null;
     visibility: LectureVisibility;
-    price_egp: number | null;
     subject_id: string;
     session_id: string | null;
     teacher_id: string;
     duration_minutes: number | null;
-    file_size_bytes: number | null;
     created_at: string;
     subjects: { name_ar: string } | null;
     sessions: { title_ar: string; starts_at: string } | null;
+    lecture_media:
+      | { external_video_url: string | null }
+      | Array<{ external_video_url: string | null }>
+      | null;
   }>;
 
   const teacherIds = [...new Set(rawLectures.map((l) => l.teacher_id))];
   const teacherCodeMap = new Map<string, string>();
   if (teacherIds.length > 0) {
-    const { data: tpRows } = await supabase
-      .from("teacher_profiles")
-      .select("id, teacher_code, specialty_ar")
-      .in("id", teacherIds);
+    const [{ data: tpRows }, { data: profRows }] = await Promise.all([
+      supabase
+        .from("teacher_profiles")
+        .select("id, teacher_code, specialty_ar")
+        .in("id", teacherIds),
+      supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", teacherIds),
+    ]);
+    const nameMap = new Map((profRows ?? []).map((p) => [p.id, p.full_name]));
     for (const row of tpRows ?? []) {
-      teacherCodeMap.set(row.id, `${row.teacher_code} · ${row.specialty_ar}`);
+      const fullName = nameMap.get(row.id);
+      teacherCodeMap.set(
+        row.id,
+        fullName ? `${fullName} · ${row.specialty_ar}` : `${row.teacher_code} · ${row.specialty_ar}`
+      );
     }
   }
 
-  const isPrivilegedStaff =
-    userRole === "school_admin" || userRole === "super_admin";
+  const isPrivilegedStaff = userRole === "school_admin";
 
   const lectures: StudentLectureCardItem[] = rawLectures.map((l) => {
     const isOwner = Boolean(user && l.teacher_id === user.id);
     const hasAttended = Boolean(
       l.session_id && checkedInSessionIds.has(l.session_id)
     );
+    const media = Array.isArray(l.lecture_media)
+      ? l.lecture_media[0]
+      : l.lecture_media;
+    const resolved = media?.external_video_url
+      ? resolveExternalVideoEmbed(media.external_video_url)
+      : null;
 
     let canWatch = false;
     let accessReasonAr = "";
@@ -818,7 +755,6 @@ export async function getSchoolLecturesCatalog(
       titleAr: l.title_ar,
       descriptionAr: l.description_ar,
       visibility: l.visibility,
-      priceEgp: l.price_egp ?? 0,
       subjectId: l.subject_id,
       subjectNameAr: l.subjects?.name_ar ?? "مادة دراسية",
       teacherCode: teacherCodeMap.get(l.teacher_id) ?? "معلم المادة",
@@ -826,7 +762,7 @@ export async function getSchoolLecturesCatalog(
       sessionTitleAr: l.sessions?.title_ar ?? null,
       sessionStartsAt: l.sessions?.starts_at ?? null,
       durationMinutes: l.duration_minutes,
-      fileSizeBytes: l.file_size_bytes,
+      providerLabelAr: resolved?.providerLabelAr ?? "رابط فيديو",
       createdAt: l.created_at,
       canWatch,
       accessReasonAr,
@@ -847,10 +783,6 @@ export async function getSchoolLecturesCatalog(
   });
 }
 
-/**
- * Verifies viewer authorization (public OR checked-in student OR owner/admin) and
- * mints a short-lived signed video playback source.
- */
 export async function getLecturePlaybackAction(rawInput: {
   readonly schoolSlug: string;
   readonly lectureId: string;
@@ -898,8 +830,7 @@ export async function getLecturePlaybackAction(rawInput: {
       .maybeSingle();
 
     const isAdmin =
-      profile?.role === "super_admin" ||
-      (profile?.role === "school_admin" && profile.school_id === school.id);
+      profile?.role === "school_admin" && profile.school_id === school.id;
 
     if (!isAdmin) {
       if (!lecture.session_id) {
@@ -917,7 +848,7 @@ export async function getLecturePlaybackAction(rawInput: {
       if (!checkedBooking) {
         return err(
           "ELIGIBILITY_DENIED",
-          "هذه المحاضرة متاحة فقط للطلاب الذين سجل المعلم حضورهم الفعلي في الحصة."
+          "هذه المحاضرة متاحة فقط للطلاب الذين سجل المعلم حضورهم في الحصة."
         );
       }
     }
@@ -925,46 +856,27 @@ export async function getLecturePlaybackAction(rawInput: {
 
   const { data: media } = await supabase
     .from("lecture_media")
-    .select("storage_path, external_video_url")
+    .select("external_video_url")
     .eq("lecture_id", lecture.id)
     .maybeSingle();
 
-  if (!media) {
-    return err("NOT_FOUND", "لم يتم العثور على ملف الفيديو لهذه المحاضرة.");
+  if (!media?.external_video_url) {
+    return err("NOT_FOUND", "لم يتم العثور على رابط الفيديو لهذه المحاضرة.");
   }
 
-  if (media.storage_path) {
-    const signed = await signStoragePlaybackUrl(supabase, media.storage_path);
-    if (!signed.ok) {
-      return signed;
-    }
-    return ok({
-      lectureId: lecture.id,
-      titleAr: lecture.title_ar,
-      kind: "video",
-      src: signed.data,
-    });
+  const resolved = resolveExternalVideoEmbed(media.external_video_url);
+  if (!resolved) {
+    return err("VALIDATION_ERROR", "رابط الفيديو غير مدعوم.");
   }
 
-  if (media.external_video_url) {
-    const resolved = resolveExternalVideoEmbed(media.external_video_url);
-    if (!resolved) {
-      return err("VALIDATION_ERROR", "رابط الفيديو الخارجي غير صالح.");
-    }
-    return ok({
-      lectureId: lecture.id,
-      titleAr: lecture.title_ar,
-      kind: resolved.kind,
-      src: resolved.src,
-    });
-  }
-
-  return err("NOT_FOUND", "لا يوجد مصدر فيديو مرتبط بهذه المحاضرة.");
+  return ok({
+    lectureId: lecture.id,
+    titleAr: lecture.title_ar,
+    kind: resolved.kind,
+    src: resolved.src,
+  });
 }
 
-/**
- * Fetches safe public preview metadata for a hidden/secret lecture route (/lectures/[shareToken]).
- */
 export async function getSecretLecturePreviewAction(
   schoolSlug: string,
   shareToken: string
@@ -991,7 +903,6 @@ export async function getSecretLecturePreviewAction(
     descriptionAr: result.description_ar,
     visibility: result.visibility,
     durationMinutes: result.duration_minutes,
-    fileSizeBytes: result.file_size_bytes,
     createdAt: result.created_at,
     schoolNameAr: result.school_name_ar,
     schoolSlug: result.school_slug,
@@ -1002,9 +913,6 @@ export async function getSecretLecturePreviewAction(
   });
 }
 
-/**
- * Verifies secret lecture password (with rate limiting) and issues a signed video stream URL.
- */
 export async function unlockSecretLectureAction(
   rawInput: z.infer<typeof unlockSecretSchema>
 ): Promise<ActionResult<PlaybackMediaPayload>> {
@@ -1054,29 +962,5 @@ export async function unlockSecretLectureAction(
     });
   }
 
-  if (res.storage_path) {
-    const env = getServerEnv();
-    const user = await getAuthenticatedUser();
-    if (!user && !env.SUPABASE_SERVICE_ROLE_KEY) {
-      return err(
-        "UNAUTHORIZED",
-        "كلمة المرور صحيحة، ولكن تشغيل الفيديو المرفوع يتطلب تسجيل دخولك أولاً لتفعيل الجلسة الآمنة.",
-        { details: { reason: "AUTH_REQUIRED_FOR_PRIVATE_STREAM" } }
-      );
-    }
-
-    const signed = await signStoragePlaybackUrl(supabase, res.storage_path);
-    if (!signed.ok) {
-      return signed;
-    }
-
-    return ok({
-      lectureId: res.lecture_id,
-      titleAr: "المحاضرة المسجلة",
-      kind: "video",
-      src: signed.data,
-    });
-  }
-
-  return err("NOT_FOUND", "لا يوجد ملف فيديو مرتبط بهذه المحاضرة.");
+  return err("NOT_FOUND", "لا يوجد رابط فيديو مرتبط بهذه المحاضرة.");
 }

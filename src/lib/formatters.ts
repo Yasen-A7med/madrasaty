@@ -10,7 +10,6 @@ export const CAIRO_TIME_ZONE = "Africa/Cairo" as const;
 export const USER_ROLE_LABELS: Readonly<
   Record<UserRole, { readonly ar: string; readonly en: string }>
 > = {
-  super_admin: { ar: "مشرف المنصة", en: "Platform Admin" },
   school_admin: { ar: "إدارة المدرسة", en: "School Coordinator" },
   teacher: { ar: "معلم المادة", en: "Subject Teacher" },
   student: { ar: "طالب", en: "Student" },
@@ -127,8 +126,14 @@ export function formatCairoTimeRange(
   return `${formatCairoTime(startsAt, { locale })} – ${formatCairoTime(endsAt, { locale })}`;
 }
 
-/** Formats seat occupancy count cleanly for tabular display. */
-export function formatSeatOccupancyAr(bookedSeats: number, maxCapacity: number): string {
+/** Formats seat occupancy count cleanly for tabular display (including unlimited online capacity). */
+export function formatSeatOccupancyAr(
+  bookedSeats: number,
+  maxCapacity: number | null
+): string {
+  if (maxCapacity === null) {
+    return `مسجل ${formatArabicNumber(bookedSeats)} طالب · سعة مفتوحة`;
+  }
   const remaining = Math.max(0, maxCapacity - bookedSeats);
   return `متبقي ${formatArabicNumber(remaining)} مقعد من ${formatArabicNumber(maxCapacity)}`;
 }

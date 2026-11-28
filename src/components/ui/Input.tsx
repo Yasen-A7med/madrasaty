@@ -9,6 +9,7 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   readonly error?: string;
   readonly inputSize?: "md" | "lg";
   readonly startAdornment?: React.ReactNode;
+  readonly startIcon?: React.ReactNode;
   readonly endAdornment?: React.ReactNode;
   readonly containerClassName?: string;
 }
@@ -25,6 +26,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       error,
       inputSize = "md",
       startAdornment,
+      startIcon,
       endAdornment,
       containerClassName,
       className,
@@ -34,6 +36,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     },
     ref
   ) => {
+    const resolvedStart = startAdornment ?? startIcon;
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
     const msgId = `${inputId}-msg`;
@@ -54,9 +57,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         )}
 
         <div className="relative flex items-center">
-          {startAdornment && (
+          {resolvedStart && (
             <span className="pointer-events-none absolute inset-y-0 start-3.5 flex items-center text-[var(--text-muted)]">
-              {startAdornment}
+              {resolvedStart}
             </span>
           )}
 
@@ -75,7 +78,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               inputSize === "lg"
                 ? "h-[54px] rounded-xl px-4 text-base"
                 : "min-h-[46px] rounded-xl px-3.5 text-base",
-              startAdornment && "ps-11",
+              resolvedStart && "ps-11",
               endAdornment && "pe-11",
               className
             )}

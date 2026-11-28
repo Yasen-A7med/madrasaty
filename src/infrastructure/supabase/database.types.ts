@@ -7,14 +7,12 @@ export type Json =
   | Json[];
 
 export type UserRole =
-  | "super_admin"
   | "school_admin"
   | "teacher"
   | "student"
   | "gate_scanner";
 
 export type SubjectType = "common" | "track_core" | "track_elective";
-
 export type HallStatus = "active" | "maintenance" | "archived";
 
 export type SessionStatus =
@@ -40,26 +38,59 @@ export type NotificationType =
   | "session_reminder"
   | "checkin_confirmed"
   | "teacher_approved"
+  | "teacher_rejected"
+  | "teacher_applied"
   | "hall_reallocated"
-  | "print_order_updated"
-  | "compliance_notice"
   | "system";
 
 export type DeliveryMode = "in_person" | "online";
 export type TenantType = "school" | "center";
 export type TeacherApprovalStatus = "pending" | "approved" | "rejected";
-export type BookingAttendanceFlag = "on_time" | "late" | "absent_deducted";
-export type PrintSpec = "bw_single" | "bw_double" | "color";
-export type PrintBindingType = "none" | "staple" | "spiral";
-export type PrintOrderStatus = "pending" | "printing" | "ready" | "delivered" | "cancelled";
-
+export type BookingAttendanceFlag = "on_time" | "late" | "absent";
+export type AttendanceControlState = "present" | "late" | "absent" | "reset";
 export type LectureVisibility = "public" | "attendees_only" | "secret";
 
-export type RecordBookingComplianceRpcResult =
-  | { readonly ok: true; readonly flag: BookingAttendanceFlag; readonly deduction_egp: number }
+export type SetStudentAttendanceStatusRpcResult =
+  | {
+      readonly ok: true;
+      readonly state: AttendanceControlState;
+      readonly booking_id: string;
+    }
   | {
       readonly ok: false;
-      readonly code: "unauthenticated" | "validation_error" | "forbidden" | "not_found";
+      readonly code:
+        | "unauthenticated"
+        | "validation_error"
+        | "forbidden"
+        | "not_found"
+        | "invalid_status";
+      readonly message_ar: string;
+    };
+
+export type ApplyTeacherToSchoolRpcResult =
+  | {
+      readonly ok: true;
+      readonly school_id: string;
+      readonly status: "pending";
+    }
+  | {
+      readonly ok: false;
+      readonly code:
+        | "unauthenticated"
+        | "forbidden"
+        | "not_found"
+        | "already_approved";
+      readonly message_ar: string;
+    };
+
+export type ReviewTeacherMembershipRpcResult =
+  | {
+      readonly ok: true;
+      readonly decision: "approved" | "rejected";
+    }
+  | {
+      readonly ok: false;
+      readonly code: "unauthenticated" | "validation_error" | "forbidden";
       readonly message_ar: string;
     };
 
@@ -98,7 +129,7 @@ export type UnlockSecretLectureRpcResult =
     }
   | {
       readonly ok: false;
-      readonly code: "not_found" | "invalid_password";
+      readonly code: "not_found" | "invalid_password" | "unauthenticated" | "attendance_required";
       readonly message_ar: string;
     };
 
@@ -110,7 +141,7 @@ export type BookStudentSeatRpcResult =
       readonly seat_number: string;
       readonly waitlist_position: null;
       readonly booked_seats_count: number;
-      readonly max_capacity: number;
+      readonly max_capacity: number | null;
     }
   | {
       readonly ok: true;
@@ -119,7 +150,7 @@ export type BookStudentSeatRpcResult =
       readonly seat_number: null;
       readonly waitlist_position: number;
       readonly booked_seats_count: number;
-      readonly max_capacity: number;
+      readonly max_capacity: number | null;
     }
   | {
       readonly ok: false;
@@ -158,18 +189,16 @@ export type CancelStudentBookingRpcResult =
 export type MarkStudentAttendanceRpcResult =
   | {
       readonly ok: true;
-      readonly status: "confirmed" | "checked_in";
+      readonly state: AttendanceControlState;
       readonly booking_id: string;
-      readonly session_id: string;
-      readonly student_id: string;
-      readonly checked_in_at: string | null;
     }
   | {
       readonly ok: false;
       readonly code:
         | "unauthenticated"
+        | "validation_error"
         | "forbidden"
-        | "booking_not_found"
+        | "not_found"
         | "invalid_status";
       readonly message_ar: string;
     };
@@ -209,10 +238,6 @@ export interface Database {
           brand_color_hex: string;
           default_buffer_minutes: number;
           tenant_type: TenantType;
-          teacher_share_pct: number;
-          platform_fee_pct: number;
-          school_share_pct: number;
-          vat_rate_pct: number;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -228,10 +253,6 @@ export interface Database {
           brand_color_hex?: string;
           default_buffer_minutes?: number;
           tenant_type?: TenantType;
-          teacher_share_pct?: number;
-          platform_fee_pct?: number;
-          school_share_pct?: number;
-          vat_rate_pct?: number;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -247,10 +268,6 @@ export interface Database {
           brand_color_hex?: string;
           default_buffer_minutes?: number;
           tenant_type?: TenantType;
-          teacher_share_pct?: number;
-          platform_fee_pct?: number;
-          school_share_pct?: number;
-          vat_rate_pct?: number;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -264,6 +281,7 @@ export interface Database {
           role: UserRole;
           full_name: string;
           phone: string | null;
+          email: string | null;
           student_national_code: string | null;
           avatar_url: string | null;
           is_active: boolean;
@@ -276,6 +294,7 @@ export interface Database {
           role?: UserRole;
           full_name: string;
           phone?: string | null;
+          email?: string | null;
           student_national_code?: string | null;
           avatar_url?: string | null;
           is_active?: boolean;
@@ -288,6 +307,7 @@ export interface Database {
           role?: UserRole;
           full_name?: string;
           phone?: string | null;
+          email?: string | null;
           student_national_code?: string | null;
           avatar_url?: string | null;
           is_active?: boolean;
@@ -356,8 +376,8 @@ export interface Database {
           code: string;
           name_ar: string;
           name_en: string | null;
-          color_hex: string;
           icon_key: string;
+          color_hex: string;
           sort_order: number;
           is_active: boolean;
           created_at: string;
@@ -370,8 +390,8 @@ export interface Database {
           code: string;
           name_ar: string;
           name_en?: string | null;
-          color_hex?: string;
           icon_key?: string;
+          color_hex?: string;
           sort_order?: number;
           is_active?: boolean;
           created_at?: string;
@@ -384,8 +404,8 @@ export interface Database {
           code?: string;
           name_ar?: string;
           name_en?: string | null;
-          color_hex?: string;
           icon_key?: string;
+          color_hex?: string;
           sort_order?: number;
           is_active?: boolean;
           created_at?: string;
@@ -598,17 +618,15 @@ export interface Database {
       teacher_profiles: {
         Row: {
           id: string;
-          school_id: string;
+          school_id: string | null;
           teacher_code: string;
           specialty_ar: string;
           bio_ar: string | null;
           qualifications_ar: string | null;
           experience_years: number;
+          is_approved: boolean;
           approval_status: TeacherApprovalStatus;
           rejection_reason_ar: string | null;
-          compliance_score: number;
-          total_deductions_egp: number;
-          is_approved: boolean;
           approved_by: string | null;
           approved_at: string | null;
           created_at: string;
@@ -616,17 +634,15 @@ export interface Database {
         };
         Insert: {
           id: string;
-          school_id: string;
+          school_id?: string | null;
           teacher_code: string;
           specialty_ar: string;
           bio_ar?: string | null;
           qualifications_ar?: string | null;
           experience_years?: number;
+          is_approved?: boolean;
           approval_status?: TeacherApprovalStatus;
           rejection_reason_ar?: string | null;
-          compliance_score?: number;
-          total_deductions_egp?: number;
-          is_approved?: boolean;
           approved_by?: string | null;
           approved_at?: string | null;
           created_at?: string;
@@ -634,17 +650,15 @@ export interface Database {
         };
         Update: {
           id?: string;
-          school_id?: string;
+          school_id?: string | null;
           teacher_code?: string;
           specialty_ar?: string;
           bio_ar?: string | null;
           qualifications_ar?: string | null;
           experience_years?: number;
+          is_approved?: boolean;
           approval_status?: TeacherApprovalStatus;
           rejection_reason_ar?: string | null;
-          compliance_score?: number;
-          total_deductions_egp?: number;
-          is_approved?: boolean;
           approved_by?: string | null;
           approved_at?: string | null;
           created_at?: string;
@@ -667,6 +681,67 @@ export interface Database {
           },
           {
             foreignKeyName: "teacher_profiles_approved_by_fkey";
+            columns: ["approved_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      teacher_school_memberships: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          school_id: string;
+          status: TeacherApprovalStatus;
+          application_note_ar: string | null;
+          rejection_reason_ar: string | null;
+          approved_by: string | null;
+          approved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          school_id: string;
+          status?: TeacherApprovalStatus;
+          application_note_ar?: string | null;
+          rejection_reason_ar?: string | null;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string;
+          school_id?: string;
+          status?: TeacherApprovalStatus;
+          application_note_ar?: string | null;
+          rejection_reason_ar?: string | null;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "teacher_school_memberships_teacher_id_fkey";
+            columns: ["teacher_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "teacher_school_memberships_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "teacher_school_memberships_approved_by_fkey";
             columns: ["approved_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -778,15 +853,14 @@ export interface Database {
           subject_id: string;
           hall_id: string | null;
           title_ar: string;
+          delivery_mode: DeliveryMode;
+          meeting_url: string | null;
           day_of_week: number;
           start_time: string;
           duration_minutes: number;
           recurrence_weeks: number;
           starts_on: string;
           ends_on: string;
-          delivery_mode: DeliveryMode;
-          meeting_url: string | null;
-          price_egp: number;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -798,15 +872,14 @@ export interface Database {
           subject_id: string;
           hall_id?: string | null;
           title_ar: string;
+          delivery_mode?: DeliveryMode;
+          meeting_url?: string | null;
           day_of_week: number;
           start_time: string;
           duration_minutes: number;
           recurrence_weeks?: number;
           starts_on: string;
           ends_on: string;
-          delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
-          price_egp?: number;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -818,15 +891,14 @@ export interface Database {
           subject_id?: string;
           hall_id?: string | null;
           title_ar?: string;
+          delivery_mode?: DeliveryMode;
+          meeting_url?: string | null;
           day_of_week?: number;
           start_time?: string;
           duration_minutes?: number;
           recurrence_weeks?: number;
           starts_on?: string;
           ends_on?: string;
-          delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
-          price_egp?: number;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -871,18 +943,15 @@ export interface Database {
           teacher_id: string;
           subject_id: string;
           title_ar: string;
+          delivery_mode: DeliveryMode;
+          meeting_url: string | null;
           starts_at: string;
           ends_at: string;
           buffer_minutes: number;
-          occupied_range: string;
-          max_capacity: number;
+          occupied_range: string | null;
+          max_capacity: number | null;
           booked_seats_count: number;
           status: SessionStatus;
-          delivery_mode: DeliveryMode;
-          meeting_url: string | null;
-          price_egp: number;
-          teacher_compliance_status: "scheduled" | "on_time" | "late" | "no_show";
-          teacher_deduction_egp: number;
           cancellation_reason: string | null;
           created_by: string | null;
           created_at: string;
@@ -896,17 +965,14 @@ export interface Database {
           teacher_id: string;
           subject_id: string;
           title_ar: string;
+          delivery_mode?: DeliveryMode;
+          meeting_url?: string | null;
           starts_at: string;
           ends_at: string;
           buffer_minutes?: number;
-          max_capacity: number;
+          max_capacity: number | null;
           booked_seats_count?: number;
           status?: SessionStatus;
-          delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
-          price_egp?: number;
-          teacher_compliance_status?: "scheduled" | "on_time" | "late" | "no_show";
-          teacher_deduction_egp?: number;
           cancellation_reason?: string | null;
           created_by?: string | null;
           created_at?: string;
@@ -920,17 +986,14 @@ export interface Database {
           teacher_id?: string;
           subject_id?: string;
           title_ar?: string;
+          delivery_mode?: DeliveryMode;
+          meeting_url?: string | null;
           starts_at?: string;
           ends_at?: string;
           buffer_minutes?: number;
-          max_capacity?: number;
+          max_capacity?: number | null;
           booked_seats_count?: number;
           status?: SessionStatus;
-          delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
-          price_egp?: number;
-          teacher_compliance_status?: "scheduled" | "on_time" | "late" | "no_show";
-          teacher_deduction_egp?: number;
           cancellation_reason?: string | null;
           created_by?: string | null;
           created_at?: string;
@@ -990,8 +1053,6 @@ export interface Database {
           status: BookingStatus;
           attendance_flag: BookingAttendanceFlag;
           late_minutes: number;
-          deduction_egp: number;
-          payment_amount_egp: number;
           waitlist_position: number | null;
           seat_number: string | null;
           qr_token_hash: string | null;
@@ -1012,8 +1073,6 @@ export interface Database {
           status?: BookingStatus;
           attendance_flag?: BookingAttendanceFlag;
           late_minutes?: number;
-          deduction_egp?: number;
-          payment_amount_egp?: number;
           waitlist_position?: number | null;
           seat_number?: string | null;
           qr_token_hash?: string | null;
@@ -1034,8 +1093,6 @@ export interface Database {
           status?: BookingStatus;
           attendance_flag?: BookingAttendanceFlag;
           late_minutes?: number;
-          deduction_egp?: number;
-          payment_amount_egp?: number;
           waitlist_position?: number | null;
           seat_number?: string | null;
           qr_token_hash?: string | null;
@@ -1116,22 +1173,7 @@ export interface Database {
           read_at?: string | null;
           created_at?: string;
         };
-        Relationships: [
-          {
-            foreignKeyName: "notifications_school_id_fkey";
-            columns: ["school_id"];
-            isOneToOne: false;
-            referencedRelation: "schools";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "notifications_recipient_id_fkey";
-            columns: ["recipient_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       audit_logs: {
         Row: {
@@ -1164,22 +1206,7 @@ export interface Database {
           details?: Json;
           created_at?: string;
         };
-        Relationships: [
-          {
-            foreignKeyName: "audit_logs_school_id_fkey";
-            columns: ["school_id"];
-            isOneToOne: false;
-            referencedRelation: "schools";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "audit_logs_actor_id_fkey";
-            columns: ["actor_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       lectures: {
         Row: {
@@ -1191,7 +1218,6 @@ export interface Database {
           title_ar: string;
           description_ar: string | null;
           visibility: LectureVisibility;
-          price_egp: number;
           file_size_bytes: number | null;
           mime_type: string | null;
           duration_minutes: number | null;
@@ -1209,7 +1235,6 @@ export interface Database {
           title_ar: string;
           description_ar?: string | null;
           visibility?: LectureVisibility;
-          price_egp?: number;
           file_size_bytes?: number | null;
           mime_type?: string | null;
           duration_minutes?: number | null;
@@ -1227,7 +1252,6 @@ export interface Database {
           title_ar?: string;
           description_ar?: string | null;
           visibility?: LectureVisibility;
-          price_egp?: number;
           file_size_bytes?: number | null;
           mime_type?: string | null;
           duration_minutes?: number | null;
@@ -1278,7 +1302,7 @@ export interface Database {
         Insert: {
           lecture_id: string;
           storage_path?: string | null;
-          external_video_url?: string | null;
+          external_video_url: string;
           created_at?: string;
           updated_at?: string;
         };
@@ -1315,15 +1339,7 @@ export interface Database {
           password_hash?: string;
           updated_at?: string;
         };
-        Relationships: [
-          {
-            foreignKeyName: "lecture_secrets_lecture_id_fkey";
-            columns: ["lecture_id"];
-            isOneToOne: true;
-            referencedRelation: "lectures";
-            referencedColumns: ["id"];
-          },
-        ];
+        Relationships: [];
       };
       lecture_access_grants: {
         Row: {
@@ -1347,145 +1363,35 @@ export interface Database {
           expires_at?: string;
           created_at?: string;
         };
-        Relationships: [
-          {
-            foreignKeyName: "lecture_access_grants_lecture_id_fkey";
-            columns: ["lecture_id"];
-            isOneToOne: false;
-            referencedRelation: "lectures";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "lecture_access_grants_user_id_fkey";
-            columns: ["user_id"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      print_partners: {
-        Row: {
-          id: string;
-          school_id: string | null;
-          name_ar: string;
-          phone: string;
-          whatsapp_number: string | null;
-          address_ar: string | null;
-          commission_pct: number;
-          base_page_piasters: number;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          school_id?: string | null;
-          name_ar: string;
-          phone: string;
-          whatsapp_number?: string | null;
-          address_ar?: string | null;
-          commission_pct?: number;
-          base_page_piasters?: number;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          school_id?: string | null;
-          name_ar?: string;
-          phone?: string;
-          whatsapp_number?: string | null;
-          address_ar?: string | null;
-          commission_pct?: number;
-          base_page_piasters?: number;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      print_orders: {
-        Row: {
-          id: string;
-          school_id: string;
-          partner_id: string;
-          teacher_id: string;
-          session_id: string | null;
-          title_ar: string;
-          file_storage_path: string | null;
-          external_file_url: string | null;
-          copies_count: number;
-          pages_count: number;
-          print_specs: PrintSpec;
-          binding_type: PrintBindingType;
-          subtotal_egp: number;
-          vat_egp: number;
-          total_egp: number;
-          platform_commission_egp: number;
-          status: PrintOrderStatus;
-          notes_ar: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          school_id: string;
-          partner_id: string;
-          teacher_id: string;
-          session_id?: string | null;
-          title_ar: string;
-          file_storage_path?: string | null;
-          external_file_url?: string | null;
-          copies_count: number;
-          pages_count: number;
-          print_specs?: PrintSpec;
-          binding_type?: PrintBindingType;
-          subtotal_egp?: number;
-          vat_egp?: number;
-          total_egp?: number;
-          platform_commission_egp?: number;
-          status?: PrintOrderStatus;
-          notes_ar?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          school_id?: string;
-          partner_id?: string;
-          teacher_id?: string;
-          session_id?: string | null;
-          title_ar?: string;
-          file_storage_path?: string | null;
-          external_file_url?: string | null;
-          copies_count?: number;
-          pages_count?: number;
-          print_specs?: PrintSpec;
-          binding_type?: PrintBindingType;
-          subtotal_egp?: number;
-          vat_egp?: number;
-          total_egp?: number;
-          platform_commission_egp?: number;
-          status?: PrintOrderStatus;
-          notes_ar?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
         Relationships: [];
       };
     };
     Views: Record<string, never>;
     Functions: {
-      record_booking_compliance: {
+      apply_teacher_to_school: {
+        Args: {
+          p_school_id: string;
+          p_note_ar?: string | null;
+        };
+        Returns: ApplyTeacherToSchoolRpcResult;
+      };
+      review_teacher_membership: {
+        Args: {
+          p_school_id: string;
+          p_teacher_id: string;
+          p_decision: "approved" | "rejected";
+          p_subject_ids?: string[];
+          p_rejection_reason_ar?: string | null;
+        };
+        Returns: ReviewTeacherMembershipRpcResult;
+      };
+      set_student_attendance_status: {
         Args: {
           p_booking_id: string;
-          p_attendance_flag: BookingAttendanceFlag;
+          p_state: AttendanceControlState;
           p_late_minutes?: number;
-          p_deduction_egp?: number;
         };
-        Returns: RecordBookingComplianceRpcResult;
+        Returns: SetStudentAttendanceStatusRpcResult;
       };
       reserve_student_seat: {
         Args: {

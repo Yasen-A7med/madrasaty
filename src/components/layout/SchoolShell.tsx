@@ -42,29 +42,22 @@ export function buildDefaultSchoolNavItems(
         { href: base, label: "المدرسة", icon: "home" },
         { href: `${base}/student`, label: "حصصي", icon: "calendar" },
         { href: `${base}/lectures`, label: "المحاضرات", icon: "video" },
-        { href: "/onboarding", label: "المسار", icon: "book" },
+        { href: "/settings", label: "إعدادات الحساب", icon: "settings" },
       ];
     case "teacher":
     case "gate_scanner":
       return [
-        { href: base, label: "المدرسة", icon: "home" },
-        { href: `${base}/teacher`, label: "لوحة القيادة", icon: "check" },
-        { href: `${base}/teacher/book-hall`, label: "الجدول", icon: "plus" },
+        { href: "/teacher", label: "المدارس", icon: "building" },
+        { href: `${base}/teacher`, label: "لوحة الحصص", icon: "check" },
+        { href: `${base}/teacher/book-hall`, label: "حجز القاعة", icon: "plus" },
         { href: `${base}/teacher/lectures`, label: "المحاضرات", icon: "video" },
       ];
     case "school_admin":
       return [
         { href: base, label: "المدرسة", icon: "home" },
         { href: `${base}/admin`, label: "الإدارة", icon: "building" },
-        { href: `${base}/lectures`, label: "المحاضرات", icon: "video" },
-        { href: `${base}/teacher`, label: "الحصص", icon: "calendar" },
-      ];
-    case "super_admin":
-      return [
-        { href: base, label: "المدرسة", icon: "home" },
-        { href: "/super-admin", label: "المنصة", icon: "shield" },
-        { href: `${base}/lectures`, label: "المحاضرات", icon: "video" },
-        { href: `${base}/admin`, label: "الإدارة", icon: "building" },
+        { href: `${base}/admin/teachers`, label: "المعلمين", icon: "users" },
+        { href: `${base}/admin/halls`, label: "القاعات", icon: "calendar" },
       ];
     default:
       return [
