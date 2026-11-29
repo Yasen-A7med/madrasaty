@@ -193,6 +193,7 @@ END;
 $function$;
 
 REVOKE ALL ON FUNCTION public.super_admin_update_user_role(uuid, public.user_role_enum, uuid, boolean) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.super_admin_update_user_role(uuid, public.user_role_enum, uuid, boolean) FROM anon;
 GRANT EXECUTE ON FUNCTION public.super_admin_update_user_role(uuid, public.user_role_enum, uuid, boolean) TO authenticated;
 
 -- Empower super_admin visibility & write access across profiles, teacher tables, and lectures

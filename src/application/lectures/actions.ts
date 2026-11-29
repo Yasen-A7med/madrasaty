@@ -17,6 +17,7 @@ import {
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
+import { getTrackStyle } from "@/lib/design-tokens";
 import { resolveExternalVideoEmbed } from "@/lib/lecture-media";
 
 const publishLectureSchema = z.object({
@@ -1101,7 +1102,7 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
         .order("created_at", { ascending: true }),
       supabase
         .from("academic_tracks")
-        .select("id, school_id, code, name_ar, sort_order")
+        .select("id, school_id, code, icon_key, name_ar, sort_order")
         .eq("is_active", true)
         .order("sort_order", { ascending: true }),
       supabase.from("track_subjects").select("track_id, subject_id"),
@@ -1141,11 +1142,12 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
     (tracksRes.data ?? []).map((t) => [t.id, t])
   );
 
-  // Deduplicate tracks by code preserving sort order
+  // Canonicalize tracks across schools into the 4 unified Baccalaureate tracks
   const uniqueTracksMap = new Map<string, { code: string; nameAr: string }>();
   for (const t of tracksRes.data ?? []) {
-    if (!uniqueTracksMap.has(t.code)) {
-      uniqueTracksMap.set(t.code, { code: t.code, nameAr: t.name_ar });
+    const canonicalCode = getTrackStyle(t.code || t.icon_key).code;
+    if (!uniqueTracksMap.has(canonicalCode)) {
+      uniqueTracksMap.set(canonicalCode, { code: canonicalCode, nameAr: t.name_ar });
     }
   }
 
@@ -1153,14 +1155,34 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
   for (const row of tsRes.data ?? []) {
     const t = trackById.get(row.track_id);
     if (!t) continue;
+    const canonicalCode = getTrackStyle(t.code || t.icon_key).code;
     const set = trackCodesBySubjectId.get(row.subject_id) ?? new Set<string>();
-    set.add(t.code);
+    set.add(canonicalCode);
     trackCodesBySubjectId.set(row.subject_id, set);
   }
 
   const subjectById = new Map(
     (subjectsRes.data ?? []).map((s) => [s.id, s])
   );
+
+  // Pre-populate all active subjects across schools so track + subject filters always appear
+  const uniqueSubjectsMap = new Map<
+    string,
+    { key: string; nameAr: string; trackCodes: Set<string>; isCommonSubject: boolean }
+  >();
+  for (const s of subjectsRes.data ?? []) {
+    const key = s.name_ar.trim();
+    const isCommonSubject = s.subject_type === "common";
+    const mapped = trackCodesBySubjectId.get(s.id) ?? new Set<string>();
+    const existing = uniqueSubjectsMap.get(key) ?? {
+      key,
+      nameAr: s.name_ar,
+      trackCodes: new Set<string>(),
+      isCommonSubject,
+    };
+    for (const c of mapped) existing.trackCodes.add(c);
+    uniqueSubjectsMap.set(key, existing);
+  }
 
   const rawLectures = (lecturesRes.data ?? []) as Array<{
     id: string;
@@ -1208,10 +1230,6 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
   const isSuper = isVerifiedSuperAdmin(userProfile);
 
   const lectures: GlobalLectureCardItem[] = [];
-  const uniqueSubjectsMap = new Map<
-    string,
-    { key: string; nameAr: string; trackCodes: Set<string>; isCommonSubject: boolean }
-  >();
 
   for (const l of rawLectures) {
     const school = schoolMap.get(l.school_id);
