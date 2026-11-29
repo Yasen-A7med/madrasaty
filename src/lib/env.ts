@@ -22,6 +22,7 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalNonEmptyString,
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalNonEmptyString,
   NEXT_PUBLIC_GOOGLE_CLIENT_ID: optionalNonEmptyString,
+  NEXT_PUBLIC_GOOGLE_GIS_READY: optionalNonEmptyString,
   NEXT_PUBLIC_APP_URL: z.preprocess(
     emptyToUndefined,
     z.string().url().default("http://localhost:3000")
@@ -138,6 +139,7 @@ export function getPublicEnv(): PublicEnv {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     NEXT_PUBLIC_GOOGLE_CLIENT_ID: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
+    NEXT_PUBLIC_GOOGLE_GIS_READY: process.env.NEXT_PUBLIC_GOOGLE_GIS_READY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     NEXT_PUBLIC_DEFAULT_SCHOOL_SLUG: process.env.NEXT_PUBLIC_DEFAULT_SCHOOL_SLUG,
   });
