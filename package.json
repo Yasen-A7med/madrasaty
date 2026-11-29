@@ -23,6 +23,7 @@
     "@types/nodemailer": "^8.0.2",
     "@upstash/ratelimit": "latest",
     "@upstash/redis": "latest",
+    "ai": "^7.0.184",
     "clsx": "latest",
     "framer-motion": "latest",
     "lucide-react": "latest",

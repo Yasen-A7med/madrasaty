@@ -45,6 +45,7 @@ export const serverEnvSchema = z.object({
   GMAIL_SMTP_APP_PASSWORD: optionalNonEmptyString,
   GOOGLE_CLIENT_ID: optionalNonEmptyString,
   GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
+  AI_GATEWAY_API_KEY: optionalNonEmptyString,
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
