@@ -34,7 +34,7 @@ export function StudentAccessGuard({
               alt="بوابة الطالب"
               width={64}
               height={64}
-              className="h-full w-full rounded-xl object-cover"
+              className="h-full w-full object-contain p-0.5"
             />
           </div>
           <CardTitle className="text-xl">

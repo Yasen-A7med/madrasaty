@@ -112,7 +112,7 @@ export function TeacherMultiSchoolPortalClient({
                 alt={data.fullName}
                 width={64}
                 height={64}
-                className="h-full w-full rounded-xl object-cover"
+                className="h-full w-full object-contain p-0.5"
               />
             </div>
             <div>
@@ -160,7 +160,7 @@ export function TeacherMultiSchoolPortalClient({
                 alt="لا توجد مدارس معتمدة"
                 width={72}
                 height={72}
-                className="h-full w-full rounded-xl object-cover"
+                className="h-full w-full object-contain p-0.5"
               />
             </div>
             <h3 className="text-base font-extrabold text-[var(--text-primary)]">

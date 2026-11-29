@@ -194,7 +194,7 @@ export function TeacherAuthClient({
               alt="بوابة المعلم"
               width={64}
               height={64}
-              className="h-full w-full rounded-xl object-cover"
+              className="h-full w-full object-contain p-0.5"
               priority
             />
           </div>

@@ -195,7 +195,7 @@ export function RegisterClient({
               alt="إنشاء حساب طالب جديد"
               width={56}
               height={56}
-              className="h-full w-full rounded-xl object-cover"
+              className="h-full w-full object-contain p-0.5"
               priority
             />
           </div>

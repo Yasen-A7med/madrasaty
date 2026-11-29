@@ -155,7 +155,7 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
                     width={72}
                     height={72}
                     loading="eager"
-                    className="h-full w-full rounded-xl object-cover transition-transform duration-200 group-hover:scale-105"
+                    className="h-full w-full object-contain p-0.5 transition-transform duration-200 group-hover:scale-105"
                   />
                 </div>
                 <h2 className="mt-4 text-lg font-extrabold text-[var(--text-primary)]">
