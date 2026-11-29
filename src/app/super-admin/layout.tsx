@@ -6,6 +6,7 @@ import {
 } from "@/components/layout/PortalSidebarShell";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { getUserRoleLabel } from "@/lib/formatters";
+import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export interface SuperAdminLayoutProps {
   readonly children: React.ReactNode;
@@ -21,10 +22,7 @@ export default async function SuperAdminLayout({
       <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
         <TopNavbar
           brandHref="/"
-          links={[
-            { href: "/", label: "الرئيسية" },
-            { href: "/login", label: "تسجيل الدخول" },
-          ]}
+          links={buildTopNavbarLinks(null, "/super-admin")}
         />
         <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6">{children}</main>
       </div>
@@ -36,7 +34,6 @@ export default async function SuperAdminLayout({
     { href: "/super-admin/schools", label: "إدارة المدارس", icon: "plus" },
     { href: "/super-admin/users", label: "المستخدمون والصلاحيات", icon: "users" },
     { href: "/super-admin/security-logs", label: "سجلات النظام", icon: "shield" },
-    { href: "/s/ali-bin-abi-talib", label: "المدرسة الافتراضية", icon: "home" },
   ];
 
   return (

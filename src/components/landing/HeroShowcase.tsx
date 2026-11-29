@@ -8,17 +8,15 @@ import { SPRING_EASE } from "@/components/motion/MotionPrimitives";
 import { buttonVariants } from "@/components/ui/Button";
 
 export interface HeroShowcaseProps {
-  readonly schoolSlug: string;
   readonly primaryHref: string;
   readonly primaryLabel: string;
 }
 
 /**
  * Restored simpler Bassthalk-inspired Hero layout combining airier OKLCH mesh harmony
- * with the clean 13 transparent 3D assets and concise production copy.
+ * with the clean transparent 3D amphitheater render and global lectures CTA.
  */
 export function HeroShowcase({
-  schoolSlug,
   primaryHref,
   primaryLabel,
 }: HeroShowcaseProps) {
@@ -26,7 +24,7 @@ export function HeroShowcase({
     <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
       <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
         {/* Hero Copy */}
-        <div className="flex flex-col items-start lg:col-span-6">
+        <div className="flex flex-col items-start lg:col-span-7">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -78,7 +76,7 @@ export function HeroShowcase({
             </Link>
 
             <Link
-              href={`/s/${schoolSlug}/lectures`}
+              href="/lectures"
               className={buttonVariants({
                 variant: "emerald",
                 size: "lg",
@@ -123,14 +121,14 @@ export function HeroShowcase({
           </motion.div>
         </div>
 
-        {/* Clean 3D Amphitheater Render inside calm frosted ceramic pedestal */}
+        {/* Compact Clean 3D Amphitheater Render inside calm frosted ceramic pedestal */}
         <motion.div
           initial={{ opacity: 0, scale: 0.96, y: 14 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.52, delay: 0.1, ease: SPRING_EASE }}
-          className="relative lg:col-span-6"
+          className="relative lg:col-span-5"
         >
-          <div className="art-pedestal relative overflow-hidden rounded-3xl p-2 sm:p-3">
+          <div className="art-pedestal relative mx-auto max-w-[340px] overflow-hidden rounded-3xl p-2 sm:max-w-[390px] sm:p-2.5">
             <div className="relative overflow-hidden rounded-2xl">
               <Image
                 src="/images/hero-modarrag-3d.webp"
@@ -138,8 +136,8 @@ export function HeroShowcase({
                 width={545}
                 height={377}
                 priority
-                sizes="(max-width: 768px) 94vw, 560px"
-                className="h-auto w-full object-contain p-2 sm:p-4 transition-transform duration-700 ease-out hover:scale-[1.02]"
+                sizes="(max-width: 768px) 88vw, 390px"
+                className="h-auto w-full object-contain p-2 sm:p-3 transition-transform duration-700 ease-out hover:scale-[1.02]"
               />
             </div>
           </div>

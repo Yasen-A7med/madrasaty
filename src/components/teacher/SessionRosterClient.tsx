@@ -56,7 +56,11 @@ export function SessionRosterClient({
     initialData.students
   );
   const [searchQuery, setSearchQuery] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<
+    "all" | "unmarked" | "present" | "absent"
+  >("all");
   const [busyBookingId, setBusyBookingId] = React.useState<string | null>(null);
+  const [batchMarking, setBatchMarking] = React.useState(false);
 
   const [prevInitialStudents, setPrevInitialStudents] = React.useState(
     initialData.students
@@ -101,14 +105,86 @@ export function SessionRosterClient({
 
   const filteredAdmitted = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return admittedStudents;
-    return admittedStudents.filter(
-      (s) =>
+    return admittedStudents.filter((s) => {
+      if (statusFilter === "unmarked" && (s.status === "checked_in" || s.status === "no_show")) {
+        return false;
+      }
+      if (statusFilter === "present" && s.status !== "checked_in") {
+        return false;
+      }
+      if (statusFilter === "absent" && s.status !== "no_show") {
+        return false;
+      }
+      if (!q) return true;
+      return (
         s.fullName.toLowerCase().includes(q) ||
         (s.seatNumber && s.seatNumber.toLowerCase().includes(q)) ||
         (s.phone && s.phone.includes(q))
-    );
-  }, [admittedStudents, searchQuery]);
+      );
+    });
+  }, [admittedStudents, searchQuery, statusFilter]);
+
+  const unmarkedStudents = React.useMemo(
+    () =>
+      admittedStudents.filter(
+        (s) => s.status !== "checked_in" && s.status !== "no_show"
+      ),
+    [admittedStudents]
+  );
+
+  const handleMarkUnmarkedPresent = async () => {
+    if (unmarkedStudents.length === 0) return;
+    setBatchMarking(true);
+    let succeeded = 0;
+    try {
+      const results = await Promise.all(
+        unmarkedStudents.map((entry) =>
+          setStudentAttendanceStateAction({
+            schoolSlug,
+            sessionId: session.id,
+            bookingId: entry.bookingId,
+            state: "present",
+          })
+        )
+      );
+      const nowIso = new Date().toISOString();
+      const succeededIds = new Set<string>();
+      results.forEach((res, idx) => {
+        if (res.ok && unmarkedStudents[idx]) {
+          succeeded += 1;
+          succeededIds.add(unmarkedStudents[idx].bookingId);
+        }
+      });
+
+      if (succeededIds.size > 0) {
+        setStudents((curr) =>
+          curr.map((s) =>
+            succeededIds.has(s.bookingId)
+              ? {
+                  ...s,
+                  status: "checked_in",
+                  attendanceFlag: "on_time",
+                  lateMinutes: 0,
+                  checkedInAt: s.checkedInAt ?? nowIso,
+                }
+              : s
+          )
+        );
+        toast({
+          title: `تم تسجيل حضور ${formatArabicNumber(succeeded)} طالب دفعة واحدة ✓`,
+          variant: "success",
+        });
+        router.refresh();
+      } else {
+        toast({
+          title: "تعذر تنفيذ التحضير الجماعي",
+          variant: "error",
+        });
+      }
+    } finally {
+      setBatchMarking(false);
+    }
+  };
 
   const handleStateChange = async (
     entry: AttendanceStudentEntry,
@@ -262,14 +338,54 @@ export function SessionRosterClient({
         </Card>
       </div>
 
-      {/* Search Bar */}
-      <div className="max-w-md print:hidden">
-        <Input
-          placeholder="ابحث باسم الطالب أو رقم المقعد أو الهاتف..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          startIcon={<Search className="h-4 w-4" />}
-        />
+      {/* Search Bar + Filter Tabs + 1-Click Batch Present */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between print:hidden">
+        <div className="w-full max-w-md">
+          <Input
+            placeholder="ابحث باسم الطالب أو رقم المقعد أو الهاتف..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            startIcon={<Search className="h-4 w-4" />}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "all", label: `الكل (${formatArabicNumber(admittedStudents.length)})` },
+              { id: "unmarked", label: `غير مسجل (${formatArabicNumber(unmarkedStudents.length)})` },
+              { id: "present", label: `حاضر (${formatArabicNumber(presentOnTimeCount + lateCount)})` },
+              { id: "absent", label: `غائب (${formatArabicNumber(absentCount)})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={cn(
+                "min-h-[42px] cursor-pointer rounded-xl border px-3 text-xs font-bold transition-colors",
+                statusFilter === tab.id
+                  ? "border-[#2563EB] bg-[#2563EB] text-white"
+                  : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+
+          {unmarkedStudents.length > 0 && (
+            <Button
+              type="button"
+              variant="emerald"
+              size="md"
+              loading={batchMarking}
+              onClick={handleMarkUnmarkedPresent}
+              leftIcon={<CheckCircle2 className="h-4 w-4" />}
+            >
+              تحضير الكل كحاضر ({formatArabicNumber(unmarkedStudents.length)})
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Admitted Students Checklist */}

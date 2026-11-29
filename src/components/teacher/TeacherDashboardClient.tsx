@@ -236,6 +236,48 @@ export function TeacherDashboardClient({
         </div>
       </MotionReveal>
 
+      {/* Fast 1-Click Teacher Launchpad */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Link
+          href={`/s/${schoolSlug}/teacher/book-hall`}
+          className="hover-lift-card flex items-center gap-3.5 rounded-2xl border border-[#2563EB]/25 bg-[#EEF5FF]/70 p-4 text-[#0A1F44] transition-colors hover:border-[#2563EB] dark:border-blue-400/30 dark:bg-blue-500/12 dark:text-white"
+        >
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2563EB] text-white">
+            <CalendarPlus className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold">+ حجز قاعة / حصة</p>
+            <p className="text-xs text-[var(--text-secondary)]">موعد حضوري أو أونلاين</p>
+          </div>
+        </Link>
+
+        <Link
+          href={`/s/${schoolSlug}/teacher/lectures`}
+          className="hover-lift-card flex items-center gap-3.5 rounded-2xl border border-emerald-500/25 bg-emerald-50/70 p-4 text-[#0A1F44] transition-colors hover:border-emerald-500 dark:border-emerald-400/30 dark:bg-emerald-500/12 dark:text-white"
+        >
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <Video className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold">+ نشر محاضرة مسجلة</p>
+            <p className="text-xs text-[var(--text-secondary)]">إضافة رابط يوتيوب أو درايف</p>
+          </div>
+        </Link>
+
+        <Link
+          href="/teacher"
+          className="hover-lift-card flex items-center gap-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 text-[#0A1F44] transition-colors hover:border-[var(--border-strong)] dark:text-white"
+        >
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0A1F44] text-cyan-300 dark:bg-white/10">
+            <ArrowRightLeft className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold">المدارس المعتمدة</p>
+            <p className="text-xs text-[var(--text-secondary)]">تبديل أو التقديم لمدرسة</p>
+          </div>
+        </Link>
+      </div>
+
       {/* Summary KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-4">
@@ -348,10 +390,10 @@ export function TeacherDashboardClient({
                       )}
                       <Link
                         href={`/s/${schoolSlug}/teacher/sessions/${sess.id}`}
-                        className={buttonVariants({ variant: "primary", size: "sm" })}
+                        className={buttonVariants({ variant: "emerald", size: "sm" })}
                       >
                         <ClipboardCheck className="h-4 w-4" />
-                        <span>كشف الحضور</span>
+                        <span>تحضير الطلاب بالاسم</span>
                       </Link>
                     </div>
                   </div>

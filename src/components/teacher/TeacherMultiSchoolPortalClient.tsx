@@ -134,13 +134,24 @@ export function TeacherMultiSchoolPortalClient({
             </div>
           </div>
 
-          <Link
-            href="/settings"
-            className={buttonVariants({ variant: "outline", size: "md" })}
-          >
-            <Settings className="h-4 w-4" />
-            <span>إعدادات الحساب</span>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {data.approvedSchools[0] && (
+              <Link
+                href={`/s/${data.approvedSchools[0].slug}/teacher`}
+                className={buttonVariants({ variant: "primary", size: "md" })}
+              >
+                <span>دخول الحصص والتحضير</span>
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+            )}
+            <Link
+              href="/settings"
+              className={buttonVariants({ variant: "outline", size: "md" })}
+            >
+              <Settings className="h-4 w-4" />
+              <span>إعدادات الحساب</span>
+            </Link>
+          </div>
         </div>
       </MotionReveal>
 
@@ -218,31 +229,39 @@ export function TeacherMultiSchoolPortalClient({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <Link
                       href={`/s/${school.slug}/teacher`}
                       className={buttonVariants({
                         variant: "primary",
                         size: "md",
-                        className: "flex-1",
+                        className: "w-full",
                       })}
                     >
-                      <span>دخول لوحة المعلم</span>
+                      <span>الحصص والتحضير</span>
                       <ArrowLeft className="h-4 w-4" />
                     </Link>
                     <Link
                       href={`/s/${school.slug}/teacher/book-hall`}
-                      className={buttonVariants({ variant: "outline", size: "md" })}
-                      title="جدولة حصة أو حجز قاعة"
+                      className={buttonVariants({
+                        variant: "outline",
+                        size: "md",
+                        className: "w-full",
+                      })}
                     >
                       <CalendarPlus className="h-4 w-4" />
+                      <span>حجز قاعة</span>
                     </Link>
                     <Link
                       href={`/s/${school.slug}/teacher/lectures`}
-                      className={buttonVariants({ variant: "outline", size: "md" })}
-                      title="المحاضرات المسجلة"
+                      className={buttonVariants({
+                        variant: "emerald",
+                        size: "md",
+                        className: "w-full",
+                      })}
                     >
                       <Video className="h-4 w-4" />
+                      <span>المحاضرات</span>
                     </Link>
                   </div>
                 </Card>

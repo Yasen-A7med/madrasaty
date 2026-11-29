@@ -115,6 +115,28 @@ export interface SchoolLecturesCatalogData {
   readonly lectures: readonly StudentLectureCardItem[];
 }
 
+export interface GlobalLectureCardItem extends StudentLectureCardItem {
+  readonly schoolId: string;
+  readonly schoolSlug: string;
+  readonly schoolNameAr: string;
+  readonly subjectKey: string;
+  readonly trackCodes: readonly string[];
+  readonly trackNamesAr: readonly string[];
+  readonly isCommonSubject: boolean;
+}
+
+export interface GlobalLecturesCatalogData {
+  readonly isAuthenticated: boolean;
+  readonly tracks: readonly { readonly code: string; readonly nameAr: string }[];
+  readonly subjects: readonly {
+    readonly key: string;
+    readonly nameAr: string;
+    readonly trackCodes: readonly string[];
+    readonly isCommonSubject: boolean;
+  }[];
+  readonly lectures: readonly GlobalLectureCardItem[];
+}
+
 export interface PlaybackMediaPayload {
   readonly lectureId: string;
   readonly titleAr: string;
@@ -491,6 +513,7 @@ export async function publishLectureAction(
 
   revalidatePath(`/s/${school.slug}/teacher/lectures`);
   revalidatePath(`/s/${school.slug}/lectures`);
+  revalidatePath("/lectures");
 
   return ok({
     lectureId: inserted.id,
@@ -593,6 +616,7 @@ export async function updateLectureAccessAction(
 
   revalidatePath(`/s/${school.slug}/teacher/lectures`);
   revalidatePath(`/s/${school.slug}/lectures`);
+  revalidatePath("/lectures");
 
   return ok({ updated: true });
 }
@@ -647,6 +671,7 @@ export async function deleteLectureAction(
 
   revalidatePath(`/s/${school.slug}/teacher/lectures`);
   revalidatePath(`/s/${school.slug}/lectures`);
+  revalidatePath("/lectures");
 
   return ok({ deleted: true });
 }
@@ -1016,4 +1041,273 @@ export async function unlockSecretLectureAction(
   }
 
   return err("NOT_FOUND", "لا يوجد رابط فيديو مرتبط بهذه المحاضرة.");
+}
+
+/**
+ * Loads published lectures across ALL active schools for /lectures
+ * with unified Baccalaureate Track and Subject filters.
+ */
+export async function getAllSchoolsLecturesCatalog(): Promise<
+  ActionResult<GlobalLecturesCatalogData>
+> {
+  const supabase = await createSupabaseServerClient();
+  const user = await getAuthenticatedUser();
+
+  let userProfile: {
+    readonly role: string;
+    readonly school_id: string | null;
+    readonly email: string | null;
+    readonly is_active: boolean;
+  } | null = null;
+  let checkedInSessionIds = new Set<string>();
+  let approvedTeacherSchools = new Set<string>();
+
+  if (user) {
+    const [{ data: profile }, { data: checkedBookings }, { data: memberships }] =
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .select("role, school_id, email, is_active")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("bookings")
+          .select("session_id")
+          .eq("student_id", user.id)
+          .eq("status", "checked_in"),
+        supabase
+          .from("teacher_school_memberships")
+          .select("school_id")
+          .eq("teacher_id", user.id)
+          .eq("status", "approved"),
+      ]);
+    userProfile = profile
+      ? { ...profile, email: profile.email ?? user.email ?? null }
+      : null;
+    checkedInSessionIds = new Set(
+      (checkedBookings ?? []).map((b) => b.session_id)
+    );
+    approvedTeacherSchools = new Set(
+      (memberships ?? []).map((m) => m.school_id)
+    );
+  }
+
+  const [schoolsRes, tracksRes, tsRes, subjectsRes, lecturesRes] =
+    await Promise.all([
+      supabase
+        .from("schools")
+        .select("id, slug, name_ar")
+        .eq("is_active", true)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("academic_tracks")
+        .select("id, school_id, code, name_ar, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true }),
+      supabase.from("track_subjects").select("track_id, subject_id"),
+      supabase
+        .from("subjects")
+        .select("id, school_id, name_ar, subject_type")
+        .eq("is_active", true)
+        .order("name_ar"),
+      supabase
+        .from("lectures")
+        .select(
+          `
+          id,
+          school_id,
+          title_ar,
+          description_ar,
+          visibility,
+          subject_id,
+          session_id,
+          teacher_id,
+          duration_minutes,
+          created_at,
+          sessions!lectures_session_id_fkey(title_ar, starts_at),
+          lecture_media(external_video_url)
+        `
+        )
+        .eq("is_published", true)
+        .in("visibility", ["public", "attendees_only"])
+        .order("created_at", { ascending: false })
+        .limit(120),
+    ]);
+
+  const schoolMap = new Map(
+    (schoolsRes.data ?? []).map((s) => [s.id, s])
+  );
+  const trackById = new Map(
+    (tracksRes.data ?? []).map((t) => [t.id, t])
+  );
+
+  // Deduplicate tracks by code preserving sort order
+  const uniqueTracksMap = new Map<string, { code: string; nameAr: string }>();
+  for (const t of tracksRes.data ?? []) {
+    if (!uniqueTracksMap.has(t.code)) {
+      uniqueTracksMap.set(t.code, { code: t.code, nameAr: t.name_ar });
+    }
+  }
+
+  const trackCodesBySubjectId = new Map<string, Set<string>>();
+  for (const row of tsRes.data ?? []) {
+    const t = trackById.get(row.track_id);
+    if (!t) continue;
+    const set = trackCodesBySubjectId.get(row.subject_id) ?? new Set<string>();
+    set.add(t.code);
+    trackCodesBySubjectId.set(row.subject_id, set);
+  }
+
+  const subjectById = new Map(
+    (subjectsRes.data ?? []).map((s) => [s.id, s])
+  );
+
+  const rawLectures = (lecturesRes.data ?? []) as Array<{
+    id: string;
+    school_id: string;
+    title_ar: string;
+    description_ar: string | null;
+    visibility: LectureVisibility;
+    subject_id: string;
+    session_id: string | null;
+    teacher_id: string;
+    duration_minutes: number | null;
+    created_at: string;
+    sessions: { title_ar: string; starts_at: string } | null;
+    lecture_media:
+      | { external_video_url: string | null }
+      | Array<{ external_video_url: string | null }>
+      | null;
+  }>;
+
+  const teacherIds = [...new Set(rawLectures.map((l) => l.teacher_id))];
+  const teacherCodeMap = new Map<string, string>();
+  if (teacherIds.length > 0) {
+    const [{ data: tpRows }, { data: profRows }] = await Promise.all([
+      supabase
+        .from("teacher_profiles")
+        .select("id, teacher_code, specialty_ar")
+        .in("id", teacherIds),
+      supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", teacherIds),
+    ]);
+    const nameMap = new Map((profRows ?? []).map((p) => [p.id, p.full_name]));
+    for (const row of tpRows ?? []) {
+      const fullName = nameMap.get(row.id);
+      teacherCodeMap.set(
+        row.id,
+        fullName
+          ? `${fullName} · ${row.specialty_ar}`
+          : `${row.teacher_code} · ${row.specialty_ar}`
+      );
+    }
+  }
+
+  const isSuper = isVerifiedSuperAdmin(userProfile);
+
+  const lectures: GlobalLectureCardItem[] = [];
+  const uniqueSubjectsMap = new Map<
+    string,
+    { key: string; nameAr: string; trackCodes: Set<string>; isCommonSubject: boolean }
+  >();
+
+  for (const l of rawLectures) {
+    const school = schoolMap.get(l.school_id);
+    if (!school) continue;
+
+    const subj = subjectById.get(l.subject_id);
+    const subjectNameAr = subj?.name_ar ?? "مادة دراسية";
+    const subjectKey = subjectNameAr.trim();
+    const isCommonSubject = subj?.subject_type === "common";
+    const mappedTrackCodes = [...(trackCodesBySubjectId.get(l.subject_id) ?? [])];
+    const trackNamesAr = mappedTrackCodes
+      .map((code) => uniqueTracksMap.get(code)?.nameAr)
+      .filter((v): v is string => Boolean(v));
+
+    const existingSubj = uniqueSubjectsMap.get(subjectKey) ?? {
+      key: subjectKey,
+      nameAr: subjectNameAr,
+      trackCodes: new Set<string>(),
+      isCommonSubject,
+    };
+    for (const c of mappedTrackCodes) existingSubj.trackCodes.add(c);
+    uniqueSubjectsMap.set(subjectKey, existingSubj);
+
+    const isOwner = Boolean(user && l.teacher_id === user.id);
+    const isSchoolPrivileged =
+      isSuper ||
+      canAdministerSchool(userProfile, school.id) ||
+      approvedTeacherSchools.has(school.id);
+    const hasAttended = Boolean(
+      l.session_id && checkedInSessionIds.has(l.session_id)
+    );
+    const media = Array.isArray(l.lecture_media)
+      ? l.lecture_media[0]
+      : l.lecture_media;
+    const resolved = media?.external_video_url
+      ? resolveExternalVideoEmbed(media.external_video_url)
+      : null;
+
+    let canWatch = false;
+    let accessReasonAr = "";
+    let requiresLoginToCheck = false;
+
+    if (l.visibility === "public") {
+      canWatch = true;
+      accessReasonAr = "متاحة للمشاهدة للجميع";
+    } else if (isOwner || isSchoolPrivileged) {
+      canWatch = true;
+      accessReasonAr = "صلاحية معلم / إدارة المدرسة";
+    } else if (!user) {
+      canWatch = false;
+      requiresLoginToCheck = true;
+      accessReasonAr = "سجّل دخولك أولاً للتحقق من حضورك في الحصة";
+    } else if (hasAttended) {
+      canWatch = true;
+      accessReasonAr = "مفتوحة لك لأن المعلم سجّل حضورك ✓";
+    } else {
+      canWatch = false;
+      accessReasonAr = "متاحة فقط للطلاب الذين سُجّل حضورهم في هذه الحصة";
+    }
+
+    lectures.push({
+      id: l.id,
+      schoolId: school.id,
+      schoolSlug: school.slug,
+      schoolNameAr: school.name_ar,
+      titleAr: l.title_ar,
+      descriptionAr: l.description_ar,
+      visibility: l.visibility,
+      subjectId: l.subject_id,
+      subjectKey,
+      subjectNameAr,
+      trackCodes: mappedTrackCodes,
+      trackNamesAr,
+      isCommonSubject,
+      teacherCode: teacherCodeMap.get(l.teacher_id) ?? "معلم المادة",
+      sessionId: l.session_id,
+      sessionTitleAr: l.sessions?.title_ar ?? null,
+      sessionStartsAt: l.sessions?.starts_at ?? null,
+      durationMinutes: l.duration_minutes,
+      providerLabelAr: resolved?.providerLabelAr ?? "رابط فيديو",
+      createdAt: l.created_at,
+      canWatch,
+      accessReasonAr,
+      requiresLoginToCheck,
+    });
+  }
+
+  return ok({
+    isAuthenticated: Boolean(user),
+    tracks: [...uniqueTracksMap.values()],
+    subjects: [...uniqueSubjectsMap.values()].map((s) => ({
+      key: s.key,
+      nameAr: s.nameAr,
+      trackCodes: [...s.trackCodes],
+      isCommonSubject: s.isCommonSubject,
+    })),
+    lectures,
+  });
 }

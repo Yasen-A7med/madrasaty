@@ -4,6 +4,7 @@ import { getAccountSettingsData } from "@/application/account/actions";
 import { AccountSettingsClient } from "@/components/account/AccountSettingsClient";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { getUserRoleLabel } from "@/lib/formatters";
+import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
   title: "إعدادات الحساب",
@@ -26,26 +27,20 @@ export default async function AccountSettingsPage({
   }
 
   const d = result.data;
-  const homePortal =
-    d.role === "super_admin"
-      ? "/super-admin"
-      : d.role === "teacher"
-        ? "/teacher"
-        : d.role === "school_admin" && d.schoolSlug
-          ? `/s/${d.schoolSlug}/admin`
-          : d.schoolSlug
-            ? `/s/${d.schoolSlug}/student`
-            : "/";
+  const navLinks = buildTopNavbarLinks(
+    {
+      role: d.role,
+      isSuperAdmin: d.role === "super_admin",
+      schoolSlug: d.schoolSlug,
+    },
+    "/settings"
+  );
 
   return (
     <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
       <TopNavbar
         brandHref="/"
-        links={[
-          { href: "/", label: "الرئيسية" },
-          { href: homePortal, label: "بوابتك" },
-          { href: "/settings", label: "إعدادات الحساب", active: true },
-        ]}
+        links={navLinks}
         user={{
           role: d.role,
           roleLabelAr: getUserRoleLabel(d.role, "ar"),

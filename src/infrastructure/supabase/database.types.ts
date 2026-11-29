@@ -1486,6 +1486,19 @@ export interface Database {
         };
         Returns: UnlockSecretLectureRpcResult;
       };
+      super_admin_update_user_role: {
+        Args: {
+          p_user_id: string;
+          p_role: UserRole;
+          p_school_id?: string | null;
+          p_is_active?: boolean;
+        };
+        Returns: {
+          readonly ok: boolean;
+          readonly code?: string;
+          readonly message_ar?: string;
+        };
+      };
     };
     Enums: {
       user_role_enum: UserRole;

@@ -33,6 +33,7 @@ export interface LoginClientProps {
   readonly googleClientId?: string;
   readonly directRedirectReady?: boolean;
   readonly initialErrorCode?: string | null;
+  readonly nextPath?: string | null;
 }
 
 /**
@@ -43,6 +44,7 @@ export function LoginClient({
   googleClientId,
   directRedirectReady = false,
   initialErrorCode = null,
+  nextPath = null,
 }: LoginClientProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -69,7 +71,7 @@ export function LoginClient({
         title: "تم تسجيل الدخول",
         variant: "success",
       });
-      router.push(result.data.redirectTo);
+      router.push(nextPath ?? result.data.redirectTo);
       router.refresh();
     } finally {
       setLoading(false);
@@ -117,6 +119,7 @@ export function LoginClient({
               initialGoogleEnabled={initialGoogleEnabled}
               googleClientId={googleClientId}
               directRedirectReady={directRedirectReady}
+              nextPath={nextPath ?? undefined}
             />
             <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--text-muted)]">
               <span className="h-px flex-1 bg-[var(--border-hairline)]" />

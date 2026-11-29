@@ -81,7 +81,15 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
         toast({ title: "تعذر التحديث", description: res.error.message, variant: "error" });
         return;
       }
-      toast({ title: "تم حفظ الصلاحيات ✓", variant: "success" });
+      setDrafts((curr) => {
+        const next = { ...curr };
+        delete next[u.id];
+        return next;
+      });
+      toast({
+        title: `تم تحديث دور ${u.fullName} إلى (${getUserRoleLabel(d.role, "ar")}) ✓`,
+        variant: "success",
+      });
       router.refresh();
     } finally {
       setBusyId(null);

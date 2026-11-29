@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getCurrentUserContext } from "@/application/auth/actions";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
 import { HeroShowcase } from "@/components/landing/HeroShowcase";
@@ -18,7 +17,7 @@ import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { getTrackStyle } from "@/lib/design-tokens";
 import { getPublicEnv } from "@/lib/env";
 import { getUserRoleLabel } from "@/lib/formatters";
-import { cn } from "@/lib/utils";
+import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +36,6 @@ export default async function HomePage() {
 
   const primarySchool =
     schools.find((s) => s.slug === defaultSlug) ?? schools[0] ?? null;
-  const schoolSlug = primarySchool?.slug ?? defaultSlug;
 
   let portalHref = primarySchool ? `/s/${primarySchool.slug}` : "/login";
   if (userCtx) {
@@ -52,7 +50,16 @@ export default async function HomePage() {
     }
   }
 
-  const schoolPortalHref = `/s/${schoolSlug}`;
+  const navLinks = buildTopNavbarLinks(
+    userCtx
+      ? {
+          role: userCtx.role,
+          isSuperAdmin: userCtx.isSuperAdmin,
+          schoolSlug: userCtx.schoolSlug,
+        }
+      : null,
+    "/"
+  );
 
   const bacGradeId =
     catalog?.grades.find((g) => g.code === "SEC_2_BACC")?.id ??
@@ -83,12 +90,7 @@ export default async function HomePage() {
       <div className="ambient-mesh pb-12 sm:pb-16">
         <TopNavbar
           brandHref="/"
-          links={[
-            { href: "/", label: "الرئيسية", active: true },
-            { href: schoolPortalHref, label: "المدرسة" },
-            { href: `/s/${schoolSlug}/lectures`, label: "المحاضرات" },
-            { href: "/teacher/login", label: "المعلم" },
-          ]}
+          links={navLinks}
           user={
             userCtx
               ? {
@@ -103,7 +105,6 @@ export default async function HomePage() {
         />
 
         <HeroShowcase
-          schoolSlug={schoolSlug}
           primaryHref={userCtx ? portalHref : "/register"}
           primaryLabel={userCtx ? "دخول البوابة" : "إنشاء حساب"}
         />
@@ -143,11 +144,8 @@ export default async function HomePage() {
             const meta = trackSubjectsMap.get(track.id);
             return (
               <MotionStaggerCard key={track.id}>
-                <Link
-                  href={schoolPortalHref}
-                  className={cn(
-                    "group hover-lift-card flex h-full flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 hairline-lift"
-                  )}
+                <div
+                  className="flex h-full select-none flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 hairline-lift"
                   style={{ borderTopWidth: "4px", borderTopColor: style.hex }}
                 >
                   <div>
@@ -177,7 +175,7 @@ export default async function HomePage() {
                       </div>
                     )}
                   </div>
-                </Link>
+                </div>
               </MotionStaggerCard>
             );
           })}

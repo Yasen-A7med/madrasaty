@@ -6,6 +6,7 @@ import { TopNavbar } from "@/components/layout/TopNavbar";
 import { TeacherMultiSchoolPortalClient } from "@/components/teacher/TeacherMultiSchoolPortalClient";
 import { buttonVariants } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
   title: "بوابة المعلم متعددة المدارس — مُدَرَّج",
@@ -21,11 +22,7 @@ export default async function TeacherHubPage() {
       <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
         <TopNavbar
           brandHref="/"
-          links={[
-            { href: "/", label: "الرئيسية" },
-            { href: "/teacher/login", label: "دخول المعلم" },
-            { href: "/teacher/register", label: "حساب معلم جديد" },
-          ]}
+          links={buildTopNavbarLinks(null, "/teacher")}
         />
         <main className="mx-auto flex max-w-xl items-center justify-center px-4 py-14">
           <Card className="flex flex-col items-center gap-4 p-8 text-center">
@@ -62,11 +59,10 @@ export default async function TeacherHubPage() {
     <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
       <TopNavbar
         brandHref="/"
-        links={[
-          { href: "/", label: "الرئيسية" },
-          { href: "/teacher", label: "بوابة المدارس", active: true },
-          { href: "/settings", label: "إعدادات الحساب" },
-        ]}
+        links={buildTopNavbarLinks(
+          { role: "teacher" },
+          "/teacher"
+        )}
         user={{
           role: "teacher",
           roleLabelAr: "معلم",

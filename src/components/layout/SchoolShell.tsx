@@ -39,38 +39,37 @@ export function buildDefaultSchoolNavItems(
   switch (role) {
     case "student":
       return [
-        { href: base, label: "المدرسة", icon: "home" },
         { href: `${base}/student`, label: "حصصي", icon: "calendar" },
-        { href: `${base}/lectures`, label: "المحاضرات", icon: "video" },
-        { href: "/settings", label: "إعدادات الحساب", icon: "settings" },
+        { href: `${base}/student/schedule`, label: "جدولي", icon: "home" },
+        { href: "/lectures", label: "المحاضرات", icon: "video" },
+        { href: "/settings", label: "الحساب", icon: "settings" },
       ];
     case "teacher":
     case "gate_scanner":
       return [
-        { href: "/teacher", label: "المدارس", icon: "building" },
-        { href: `${base}/teacher`, label: "لوحة الحصص", icon: "check" },
-        { href: `${base}/teacher/book-hall`, label: "حجز القاعة", icon: "plus" },
-        { href: `${base}/teacher/lectures`, label: "المحاضرات", icon: "video" },
+        { href: "/teacher", label: "مدارسي", icon: "building" },
+        { href: `${base}/teacher`, label: "الحصص", icon: "check" },
+        { href: `${base}/teacher/book-hall`, label: "حجز قاعة", icon: "plus" },
+        { href: `${base}/teacher/lectures`, label: "محاضراتي", icon: "video" },
       ];
     case "super_admin":
       return [
         { href: "/super-admin", label: "السوبر أدمن", icon: "shield" },
-        { href: base, label: "المدرسة", icon: "home" },
         { href: `${base}/admin`, label: "الإدارة", icon: "building" },
         { href: `${base}/teacher`, label: "المعلم", icon: "check" },
+        { href: `${base}/student`, label: "الطالب", icon: "calendar" },
       ];
     case "school_admin":
       return [
-        { href: base, label: "المدرسة", icon: "home" },
         { href: `${base}/admin`, label: "الإدارة", icon: "building" },
-        { href: `${base}/admin/teachers`, label: "المعلمين", icon: "users" },
+        { href: `${base}/admin/teachers`, label: "المعلمون", icon: "users" },
         { href: `${base}/admin/halls`, label: "القاعات", icon: "calendar" },
+        { href: "/lectures", label: "المحاضرات", icon: "video" },
       ];
     default:
       return [
-        { href: base, label: "المدرسة", icon: "home" },
-        { href: `${base}/student`, label: "الحصص", icon: "calendar" },
-        { href: `${base}/lectures`, label: "المحاضرات", icon: "video" },
+        { href: "/", label: "الرئيسية", icon: "home" },
+        { href: "/lectures", label: "المحاضرات", icon: "video" },
         { href: "/login", label: "دخول", icon: "shield" },
       ];
   }

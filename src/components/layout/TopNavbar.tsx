@@ -41,8 +41,9 @@ export interface TopNavbarProps {
 }
 
 /**
- * Floating frosted-glass navbar matching Modarrag design guidelines:
- * effortless contrast, zero clutter, >= 44px touch targets on desktop and mobile.
+ * Redesigned floating frosted-glass navbar:
+ * clean 3-zone layout with segmented pill links locked per account role,
+ * zero duplicate buttons or broken school-picker links, and >= 44px touch targets.
  */
 export function TopNavbar({
   brandHref = "/",
@@ -50,7 +51,7 @@ export function TopNavbar({
   links = [],
   user,
   ctaHref = "/register",
-  ctaLabel = "ابدأ الآن",
+  ctaLabel = "حساب جديد",
   onSignOut,
   className,
 }: TopNavbarProps) {
@@ -76,10 +77,10 @@ export function TopNavbar({
 
   return (
     <header className={cn("sticky top-0 z-40 px-3 pt-3 sm:px-6", className)}>
-      <div className="mx-auto max-w-6xl glass-bar rounded-2xl px-4 sm:px-5">
+      <div className="mx-auto max-w-6xl glass-bar rounded-2xl px-3.5 sm:px-5">
         <div className="flex h-16 items-center justify-between gap-3">
-          {/* Brand + School Name */}
-          <div className="flex min-w-0 items-center gap-3">
+          {/* Start: Brand + Optional Active School Pill */}
+          <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href={brandHref}
               className="group inline-flex shrink-0 items-center rounded-xl transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B63CE]/40"
@@ -90,31 +91,28 @@ export function TopNavbar({
             {school && (
               <>
                 <span
-                  className="hidden h-5 w-px bg-[var(--border-hairline)] sm:inline-block"
+                  className="hidden h-5 w-px bg-[var(--border-hairline)] lg:inline-block"
                   aria-hidden="true"
                 />
-                <Link
-                  href={`/s/${school.slug}`}
-                  className="hidden min-w-0 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/85 px-3 py-1.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] sm:inline-flex"
-                >
+                <span className="hidden min-w-0 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/85 px-2.5 py-1 text-xs font-bold text-[var(--text-primary)] lg:inline-flex">
                   {school.logoUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={school.logoUrl}
                       alt={school.nameAr}
-                      className="h-6 w-6 shrink-0 rounded-lg bg-white p-0.5 object-contain"
+                      className="h-5 w-5 shrink-0 rounded-md bg-white p-0.5 object-contain"
                     />
                   )}
-                  <span className="max-w-[220px] truncate">{school.nameAr}</span>
-                </Link>
+                  <span className="max-w-[180px] truncate">{school.nameAr}</span>
+                </span>
               </>
             )}
           </div>
 
-          {/* Center Navigation Links with Framer Motion layoutId active indicator */}
+          {/* Center: Clean Role-Aware Segmented Navigation */}
           {links.length > 0 && (
             <nav
-              className="hidden items-center gap-1 md:flex"
+              className="hidden items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/65 p-1 md:flex"
               aria-label="التنقل الرئيسي"
             >
               {links.slice(0, 4).map((item) => (
@@ -122,10 +120,10 @@ export function TopNavbar({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "relative inline-flex min-h-[44px] items-center rounded-xl px-4 text-sm font-semibold transition-colors whitespace-nowrap",
+                    "relative inline-flex min-h-[40px] items-center rounded-xl px-3.5 text-sm font-bold transition-colors whitespace-nowrap",
                     item.active
-                      ? "text-[#0B63CE] dark:text-blue-300"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-sunken)]/80 hover:text-[var(--text-primary)]"
+                      ? "text-[#0B63CE] dark:text-blue-200"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   )}
                 >
                   {item.active && (
@@ -133,7 +131,7 @@ export function TopNavbar({
                       layoutId="top-navbar-active-pill"
                       transition={TACTILE_SPRING}
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-xl bg-[#EEF5FF] dark:bg-blue-500/18"
+                      className="absolute inset-0 rounded-xl bg-[var(--bg-surface)] shadow-xs ring-1 ring-[var(--border-hairline)]"
                     />
                   )}
                   <span className="relative z-10">{item.label}</span>
@@ -142,28 +140,23 @@ export function TopNavbar({
             </nav>
           )}
 
-          {/* Theme Switcher & Auth CTA */}
+          {/* End: Theme Switcher + Role Account Controls */}
           <div className="flex items-center gap-2">
             <ThemeToggle />
 
             {user ? (
               <div className="hidden items-center gap-2 sm:flex">
-                {user.role === "super_admin" && (
-                  <Link
-                    href="/super-admin"
-                    className={buttonVariants({ variant: "navy", size: "sm" })}
-                  >
-                    السوبر أدمن
-                  </Link>
-                )}
                 <Link
                   href="/settings"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[#2563EB]/45 hover:bg-[#EEF5FF] dark:hover:bg-blue-500/15"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/85 px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[#2563EB]/45 hover:bg-[#EEF5FF] dark:hover:bg-blue-500/15"
                   title="إعدادات الحساب"
                 >
-                  <User className="h-4 w-4 shrink-0 text-[#0B63CE] dark:text-blue-400" />
-                  <span className="max-w-[140px] truncate">
+                  <User className="h-4 w-4 shrink-0 text-[#0B63CE] dark:text-cyan-300" />
+                  <span className="max-w-[120px] truncate">
                     {user.codeLabel || user.roleLabelAr}
+                  </span>
+                  <span className="rounded-md bg-[#0B63CE]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#0B63CE] dark:bg-cyan-400/15 dark:text-cyan-200">
+                    {user.roleLabelAr}
                   </span>
                   <Settings className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                 </Link>
@@ -206,7 +199,7 @@ export function TopNavbar({
           </div>
         </div>
 
-        {/* Animated Collapsible Mobile Drawer */}
+        {/* Animated Mobile Drawer */}
         <AnimatePresence initial={false}>
           {mobileOpen && (
             <motion.div
@@ -217,96 +210,87 @@ export function TopNavbar({
               className="overflow-hidden border-t border-[var(--border-hairline)] md:hidden"
             >
               <div className="py-3">
-            {school && (
-              <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)]">
-                {school.logoUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={school.logoUrl}
-                    alt={school.nameAr}
-                    className="h-6 w-6 shrink-0 rounded-md object-contain"
-                  />
-                )}
-                <span className="truncate">{school.nameAr}</span>
-              </div>
-            )}
-
-            {links.length > 0 && (
-              <nav className="flex flex-col gap-1.5" aria-label="قائمة الجوال">
-                {links.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={cn(
-                      "flex min-h-[48px] items-center rounded-xl px-4 text-base font-semibold",
-                      item.active
-                        ? "bg-[#EEF5FF] text-[#0B63CE] dark:bg-blue-500/15 dark:text-blue-300"
-                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-sunken)]"
+                {school && (
+                  <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)]">
+                    {school.logoUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={school.logoUrl}
+                        alt={school.nameAr}
+                        className="h-6 w-6 shrink-0 rounded-md object-contain"
+                      />
                     )}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
-            )}
-
-            <div className="mt-3 flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-3 sm:hidden">
-              {user ? (
-                <>
-                  <div className="flex items-center justify-between px-1 text-sm">
-                    <span className="text-[var(--text-muted)]">الحساب الحالي</span>
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {user.codeLabel || user.roleLabelAr}
-                    </span>
+                    <span className="truncate">{school.nameAr}</span>
                   </div>
-                  {user.role === "super_admin" && (
-                    <Link
-                      href="/super-admin"
-                      onClick={() => setMobileOpen(false)}
-                      className={buttonVariants({ variant: "navy", size: "md", fullWidth: true })}
-                    >
-                      السوبر أدمن
-                    </Link>
+                )}
+
+                {links.length > 0 && (
+                  <nav className="flex flex-col gap-1.5" aria-label="قائمة الجوال">
+                    {links.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex min-h-[48px] items-center rounded-xl px-4 text-base font-semibold",
+                          item.active
+                            ? "bg-[#EEF5FF] text-[#0B63CE] dark:bg-blue-500/15 dark:text-blue-200"
+                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-sunken)]"
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </nav>
+                )}
+
+                <div className="mt-3 flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-3 sm:hidden">
+                  {user ? (
+                    <>
+                      <div className="flex items-center justify-between px-1 text-sm">
+                        <span className="text-[var(--text-muted)]">الحساب الحالي</span>
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {user.codeLabel || user.roleLabelAr} · {user.roleLabelAr}
+                        </span>
+                      </div>
+                      <Link
+                        href="/settings"
+                        onClick={() => setMobileOpen(false)}
+                        className={buttonVariants({ variant: "outline", size: "md", fullWidth: true })}
+                      >
+                        <Settings className="h-4 w-4" />
+                        <span>إعدادات الحساب</span>
+                      </Link>
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        fullWidth
+                        loading={signingOut}
+                        onClick={handleSignOut}
+                        leftIcon={<LogOut className="h-5 w-5" />}
+                      >
+                        تسجيل الخروج
+                      </Button>
+                    </>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Link
+                        href="/login"
+                        onClick={() => setMobileOpen(false)}
+                        className={buttonVariants({ variant: "outline", size: "md", fullWidth: true })}
+                      >
+                        دخول
+                      </Link>
+                      <Link
+                        href={ctaHref}
+                        onClick={() => setMobileOpen(false)}
+                        className={buttonVariants({ variant: "primary", size: "md", fullWidth: true })}
+                      >
+                        {ctaLabel}
+                      </Link>
+                    </div>
                   )}
-                  <Link
-                    href="/settings"
-                    onClick={() => setMobileOpen(false)}
-                    className={buttonVariants({ variant: "outline", size: "md", fullWidth: true })}
-                  >
-                    <Settings className="h-4 w-4" />
-                    إعدادات الحساب
-                  </Link>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    fullWidth
-                    loading={signingOut}
-                    onClick={handleSignOut}
-                    leftIcon={<LogOut className="h-5 w-5" />}
-                  >
-                    تسجيل الخروج
-                  </Button>
-                </>
-              ) : (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className={buttonVariants({ variant: "outline", size: "md", fullWidth: true })}
-                  >
-                    دخول
-                  </Link>
-                  <Link
-                    href="/register"
-                    onClick={() => setMobileOpen(false)}
-                    className={buttonVariants({ variant: "emerald", size: "md", fullWidth: true })}
-                  >
-                    حساب جديد
-                  </Link>
                 </div>
-              )}
-            </div>
               </div>
             </motion.div>
           )}

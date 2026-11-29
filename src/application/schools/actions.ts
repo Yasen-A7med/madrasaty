@@ -440,7 +440,7 @@ export async function updateUserAccountBySuperAdminAction(
 
   const gate = await requireSuperAdmin();
   if (!gate.ok) return gate.error;
-  const { supabase, userId } = gate;
+  const { supabase } = gate;
 
   const { data: target } = await supabase
     .from("profiles")
@@ -459,65 +459,30 @@ export async function updateUserAccountBySuperAdminAction(
     return err("FORBIDDEN", "لا يمكن تعديل دور المشرف العام الرئيسي.");
   }
 
-  const { error: updateErr } = await supabase
-    .from("profiles")
-    .update({
-      role: parsed.data.role,
-      school_id: parsed.data.schoolId,
-      is_active: parsed.data.isActive,
-    })
-    .eq("id", target.id);
-
-  if (updateErr) {
-    return err("INTERNAL_ERROR", updateErr.message);
-  }
-
-  if (parsed.data.role === "teacher") {
-    const teacherCode = `T-${target.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
-    await supabase
-      .from("teacher_profiles")
-      .upsert(
-        {
-          id: target.id,
-          school_id: parsed.data.schoolId,
-          teacher_code: teacherCode,
-          specialty_ar: "معلم ثانوي عام — بكالوريا",
-          is_approved: true,
-          approval_status: "approved",
-          approved_by: userId,
-          approved_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
-
-    if (parsed.data.schoolId) {
-      await supabase
-        .from("teacher_school_memberships")
-        .upsert(
-          {
-            teacher_id: target.id,
-            school_id: parsed.data.schoolId,
-            status: "approved",
-            approved_by: userId,
-            approved_at: new Date().toISOString(),
-          },
-          { onConflict: "teacher_id,school_id" }
-        );
+  const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+    "super_admin_update_user_role",
+    {
+      p_user_id: target.id,
+      p_role: parsed.data.role,
+      p_school_id: parsed.data.schoolId,
+      p_is_active: parsed.data.isActive,
     }
+  );
+
+  if (rpcErr) {
+    return err("INTERNAL_ERROR", rpcErr.message);
   }
 
-  await supabase.from("audit_logs").insert({
-    school_id: parsed.data.schoolId,
-    actor_id: userId,
-    action: "super_admin_user_updated",
-    entity_type: "profile",
-    entity_id: target.id,
-    details: {
-      new_role: parsed.data.role,
-      school_id: parsed.data.schoolId,
-      is_active: parsed.data.isActive,
-    },
-  });
+  const rpcOutcome = rpcRes as
+    | { readonly ok?: boolean; readonly code?: string; readonly message_ar?: string }
+    | null;
+
+  if (!rpcOutcome?.ok) {
+    return err(
+      rpcOutcome?.code === "forbidden" ? "FORBIDDEN" : "INTERNAL_ERROR",
+      rpcOutcome?.message_ar ?? "تعذر تحديث بيانات الحساب."
+    );
+  }
 
   revalidatePath("/super-admin/users");
   revalidatePath("/super-admin");
