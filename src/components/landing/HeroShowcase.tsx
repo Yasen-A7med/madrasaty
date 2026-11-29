@@ -131,14 +131,15 @@ export function HeroShowcase({
           className="relative lg:col-span-6"
         >
           <div className="art-pedestal relative overflow-hidden rounded-3xl p-2 sm:p-3">
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl">
+            <div className="relative overflow-hidden rounded-2xl bg-[#F6F8FC] dark:brightness-[0.95] dark:contrast-[1.03]">
               <Image
                 src="/images/hero-modarrag-3d.webp"
                 alt="مجسم ثلاثي الأبعاد لمدرج مدرسي منظم بمقاعد آمنة ومنصة شرح"
-                fill
+                width={1100}
+                height={613}
                 priority
-                sizes="(max-width: 768px) 94vw, 520px"
-                className="object-contain p-3 sm:p-5 transition-transform duration-700 ease-out hover:scale-[1.02]"
+                sizes="(max-width: 768px) 94vw, 560px"
+                className="h-auto w-full object-cover transition-transform duration-700 ease-out hover:scale-[1.02]"
               />
             </div>
           </div>

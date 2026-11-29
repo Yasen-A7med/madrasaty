@@ -148,14 +148,14 @@ export default async function SchoolPortalPage({ params }: SchoolPortalPageProps
               )}
             >
               <div>
-                <div className="art-pedestal inline-flex h-18 w-18 overflow-hidden rounded-2xl p-1.5">
+                <div className="art-pedestal inline-flex h-18 w-18 overflow-hidden rounded-2xl p-1">
                   <Image
                     src={doorway.artwork}
                     alt={doorway.title}
                     width={72}
                     height={72}
                     loading="eager"
-                    className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                    className="h-full w-full rounded-xl object-cover transition-transform duration-200 group-hover:scale-105"
                   />
                 </div>
                 <h2 className="mt-4 text-lg font-extrabold text-[var(--text-primary)]">

@@ -106,13 +106,13 @@ export function TeacherMultiSchoolPortalClient({
       <MotionReveal className="rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-sm sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="art-pedestal flex h-18 w-18 shrink-0 items-center justify-center rounded-2xl p-2">
+            <div className="art-pedestal flex h-18 w-18 shrink-0 items-center justify-center overflow-hidden rounded-2xl p-1">
               <Image
                 src="/images/role-teacher-3d.webp"
                 alt={data.fullName}
                 width={64}
                 height={64}
-                className="h-full w-full object-contain"
+                className="h-full w-full rounded-xl object-cover"
               />
             </div>
             <div>
@@ -154,13 +154,13 @@ export function TeacherMultiSchoolPortalClient({
 
         {data.approvedSchools.length === 0 ? (
           <Card className="flex flex-col items-center justify-center gap-3 p-8 text-center">
-            <div className="art-pedestal h-20 w-20 rounded-2xl p-2">
+            <div className="art-pedestal h-20 w-20 overflow-hidden rounded-2xl p-1">
               <Image
                 src="/images/empty-calm-3d.webp"
                 alt="لا توجد مدارس معتمدة"
                 width={72}
                 height={72}
-                className="h-full w-full object-contain"
+                className="h-full w-full rounded-xl object-cover"
               />
             </div>
             <h3 className="text-base font-extrabold text-[var(--text-primary)]">

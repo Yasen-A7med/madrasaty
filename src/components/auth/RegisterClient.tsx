@@ -189,13 +189,13 @@ export function RegisterClient({
     <MotionReveal className="w-full max-w-[600px]">
       <div className="rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_24px_60px_-20px_rgba(10,31,68,0.14)] sm:p-8 dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
         <div className="flex flex-col items-center text-center">
-          <div className="art-pedestal flex h-16 w-16 items-center justify-center rounded-2xl p-1.5">
+          <div className="art-pedestal flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl p-1">
             <Image
               src={step === "otp" ? "/images/step-attend-3d.webp" : "/images/role-student-3d.webp"}
               alt="إنشاء حساب طالب جديد"
               width={56}
               height={56}
-              className="h-full w-full object-contain"
+              className="h-full w-full rounded-xl object-cover"
               priority
             />
           </div>
