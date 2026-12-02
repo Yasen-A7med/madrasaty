@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { getCurrentUserContext } from "@/application/auth/actions";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
 import { HeroShowcase } from "@/components/landing/HeroShowcase";
@@ -19,6 +21,12 @@ import { getTrackStyle } from "@/lib/design-tokens";
 import { getPublicEnv } from "@/lib/env";
 import { getUserRoleLabel } from "@/lib/formatters";
 import { buildTopNavbarLinks } from "@/lib/navbar";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export const dynamic = "force-dynamic";
 
@@ -191,6 +199,75 @@ export default async function HomePage() {
             );
           })}
         </MotionStaggerGrid>
+      </section>
+
+      {/* SEO & GEO Internal Linking Hub for Baccalaureate Resources */}
+      <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-bold text-[#0A66C2] dark:text-cyan-300">
+                دليل الطالب وولي الأمر • ٢٠٢٦ / ٢٠٢٧
+              </p>
+              <h2 className="mt-1 text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
+                افهم نظام البكالوريا المصرية قبل اختيار مسارك
+              </h2>
+            </div>
+            <Link
+              href="/baccalaureate"
+              className="text-sm font-bold text-[#0A66C2] hover:underline dark:text-cyan-300"
+            >
+              قراءة الدليل الكامل &larr;
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              href="/baccalaureate"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+            >
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                توزيع الـ ٤٠٠ درجة
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                ٣ مواد مشتركة + مادة تخصصية واحدة فقط ومقارنة البكالوريا بالثانوية العامة.
+              </p>
+            </Link>
+            <Link
+              href="/lectures"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+            >
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                مكتبة المحاضرات المسجلة
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                تصفح شروحات المواد التخصصية والمشتركة مصنفة حسب المسار الدراسي.
+              </p>
+            </Link>
+            <Link
+              href="/faq"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+            >
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                الأسئلة الشائعة
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                إجابات واضحة عن فرص التحسين في يوليو، الثقافة المالية، وحجز المدرج.
+              </p>
+            </Link>
+            <Link
+              href="/about"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+            >
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                عن منصة مُدَرَّج
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                رسالة المنصة، المعايير المعتمدة، وقنوات الدعم المباشر للطلاب والمعلمين.
+              </p>
+            </Link>
+          </div>
+        </div>
       </section>
 
       <SupportFooter />

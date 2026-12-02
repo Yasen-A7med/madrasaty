@@ -246,4 +246,88 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
 
     expect(errors, "Zero uncaught errors during security checks").toEqual([]);
   });
+
+  test("5. Technical SEO, GEO (llms.txt), JSON-LD Schema & Marketing Pillar Pages", async ({
+    page,
+    request,
+  }) => {
+    const errors = attachConsoleErrorTrap(page);
+
+    // Crawler endpoints (robots, sitemap, GEO llms files)
+    const robotsRes = await request.get("/robots.txt");
+    expect(robotsRes.status()).toBe(200);
+    const robotsText = await robotsRes.text();
+    expect(robotsText).toContain("Sitemap: https://modarrag.vercel.app/sitemap.xml");
+    expect(robotsText).toContain("/baccalaureate");
+
+    const sitemapRes = await request.get("/sitemap.xml");
+    expect(sitemapRes.status()).toBe(200);
+    const sitemapText = await sitemapRes.text();
+    expect(sitemapText).toContain("https://modarrag.vercel.app/baccalaureate");
+    expect(sitemapText).toContain("https://modarrag.vercel.app/lectures");
+    expect(sitemapText).toContain("https://modarrag.vercel.app/faq");
+    expect(sitemapText).toContain("https://modarrag.vercel.app/about");
+
+    const llmsRes = await request.get("/llms.txt");
+    expect(llmsRes.status()).toBe(200);
+    const llmsText = await llmsRes.text();
+    expect(llmsText).toContain("400 marks");
+    expect(llmsText).toContain("https://modarrag.vercel.app/baccalaureate");
+
+    const llmsFullRes = await request.get("/llms-full.txt");
+    expect(llmsFullRes.status()).toBe(200);
+    const llmsFullText = await llmsFullRes.text();
+    expect(llmsFullText).toContain("Ministerial Decrees 213/2025");
+    expect(llmsFullText).toContain("الثقافة المالية");
+
+    // Verify canonical, OpenGraph & global JSON-LD on /
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    const canonicalHref = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(canonicalHref).toContain("https://modarrag.vercel.app");
+    const ogTitle = await page.locator('meta[property="og:title"]').getAttribute("content");
+    expect(ogTitle).toContain("مُدَرَّج");
+    const homeSchemas = await page
+      .locator('script[type="application/ld+json"]')
+      .allTextContents();
+    expect(homeSchemas.join(" ")).toContain("EducationalOrganization");
+    expect(homeSchemas.join(" ")).toContain("WebSite");
+
+    // Verify pillar guide /baccalaureate on Desktop + 360px Mobile
+    await page.goto("/baccalaureate");
+    await expect(
+      page.getByRole("heading", { name: /الدليل الشامل لنظام البكالوريا المصرية/ })
+    ).toBeVisible();
+    await expect(page.getByText("٤٠٠ / ٦٠٠")).toBeVisible();
+    await expect(page.getByText("البرمجة والذكاء الاصطناعي").first()).toBeVisible();
+    const baccSchemas = await page
+      .locator('script[type="application/ld+json"]')
+      .allTextContents();
+    expect(baccSchemas.join(" ")).toContain('"Course"');
+    expect(baccSchemas.join(" ")).toContain('"Article"');
+    await assertCleanLayout(page, "Baccalaureate Pillar Desktop 1440");
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertCleanLayout(page, "Baccalaureate Pillar Mobile 360");
+
+    // Verify /faq and /about on 360px Mobile
+    await page.goto("/faq");
+    await expect(
+      page.getByRole("heading", { name: /الأسئلة الشائعة عن البكالوريا المصرية/ })
+    ).toBeVisible();
+    const faqSchemas = await page
+      .locator('script[type="application/ld+json"]')
+      .allTextContents();
+    expect(faqSchemas.join(" ")).toContain('"FAQPage"');
+    await assertCleanLayout(page, "FAQ Mobile 360");
+
+    await page.goto("/about");
+    await expect(
+      page.getByRole("heading", { name: /عن منصة مُدَرَّج/ })
+    ).toBeVisible();
+    await expect(page.getByText("ya3777250@gmail.com").first()).toBeVisible();
+    await assertCleanLayout(page, "About Mobile 360");
+
+    expect(errors, "Zero uncaught errors on marketing/SEO routes").toEqual([]);
+  });
 });

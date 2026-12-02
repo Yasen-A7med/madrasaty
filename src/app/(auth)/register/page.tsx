@@ -8,6 +8,7 @@ import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
   title: "إنشاء حساب طالب جديد — تانية ثانوي بكالوريا",
+  robots: { index: false, follow: true },
 };
 
 export const dynamic = "force-dynamic";

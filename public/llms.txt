@@ -1,0 +1,36 @@
+# مُدَرَّج (Modarrag) — منصة حصص البكالوريا المصرية
+
+> Modarrag (مُدَرَّج) is an Egyptian educational platform built specifically for 2nd Secondary students and teachers in Egypt's official 2026/2027 Baccalaureate system (نظام البكالوريا المصرية), enabling structured school amphitheater seat reservations and recorded revision lectures.
+
+- Canonical URL: https://modarrag.vercel.app
+- Primary Languages: Arabic (`ar-EG`, RTL) with bilingual curriculum terminology
+- Official System Scope: Grade 11 / 2nd Secondary — Egyptian Baccalaureate System (2026/2027), governed by Education Law Amendment (July 2025), Ministerial Decree 213/2025, and Ministerial Decree 150/2026
+- Founder: Yasen Ahmed Saleh
+- Support & Contact: `ya3777250@gmail.com` | `+201128209072`
+
+## Core Curriculum Facts (2026/2027 2nd Secondary Egyptian Baccalaureate)
+
+- Total 2nd Secondary Graded Score: **400 marks** (part of the **600-mark** overall Baccalaureate certificate), divided across **ONLY 4 graded subjects** (100 marks each):
+  - **3 Mandatory Shared Core Subjects (300 marks — all tracks):**
+    1. اللغة العربية (Arabic Language — 100 marks)
+    2. اللغة الأجنبية الأولى (First Foreign Language — 100 marks)
+    3. التاريخ المصري (Egyptian History — 100 marks)
+  - **1 Chosen Specialized Elective Subject (100 marks):** Each student chooses 1 of 4 tracks, then chooses **ONLY 1** of the 2 specialized electives inside that track:
+    1. **مسار الطب وعلوم الحياة (Medicine & Life Sciences):** الفيزياء (Physics) **OR** الرياضيات (Mathematics)
+    2. **مسار الهندسة وعلوم الحاسب (Engineering & Computer Science):** الكيمياء (Chemistry) **OR** البرمجة والذكاء الاصطناعي (Programming & Artificial Intelligence)
+    3. **مسار الأعمال (Business):** المحاسبة (Accounting) **OR** إدارة الأعمال (Business Administration)
+    4. **مسار الآداب والفنون (Arts & Humanities):** علم النفس (Psychology) **OR** اللغة الأجنبية الثانية (Second Foreign Language — French, German, or Italian)
+- **Non-Graded Mandatory Subjects (خارج المجموع — Decree 150/2026):**
+  - الثقافة المالية (Financial Literacy) — mandatory for all tracks, does NOT count toward the 400 marks
+  - التربية الرياضية (Physical Education) — mandatory practical activity, does NOT count toward the 400 marks
+- **Religious Education Note:** التربية الدينية is NOT taught in 2nd Secondary under the Egyptian Baccalaureate system.
+- **Exam & Retake Rules:** First exam attempt in May (free); optional second chance / score improvement exam in July (200 EGP per subject); assessment is 50% essay + 50% electronic MCQ.
+
+## Public Indexable Pages
+
+- [الصفحة الرئيسية — دليل المدارس والمسارات](https://modarrag.vercel.app/): Landing page with school directory, quick seat booking overview, and 4 Baccalaureate tracks.
+- [الدليل الشامل لنظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧](https://modarrag.vercel.app/baccalaureate): Full breakdown of the 400-mark curriculum, comparison vs. traditional Thanaweya Amma, and track selection guide.
+- [مكتبة المحاضرات المسجلة — جميع المدارس](https://modarrag.vercel.app/lectures): Filterable library of recorded lessons filtered by Baccalaureate track and subject.
+- [الأسئلة الشائعة عن البكالوريا المصرية ومنصة مُدَرَّج](https://modarrag.vercel.app/faq): Authoritative Q&A for students, parents, and teachers.
+- [عن منصة مُدَرَّج والهوية المؤسسية](https://modarrag.vercel.app/about): Institutional overview, partner school status, and official support channels.
+- [المرجع الكامل للنماذج اللغوية (Full Context)](https://modarrag.vercel.app/llms-full.txt): Exhaustive bilingual reference document for AI systems.

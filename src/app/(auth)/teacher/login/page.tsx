@@ -7,6 +7,7 @@ import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
   title: "تسجيل دخول المعلم — مُدَرَّج",
+  robots: { index: false, follow: true },
 };
 
 export const dynamic = "force-dynamic";
