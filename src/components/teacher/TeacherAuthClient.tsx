@@ -70,6 +70,7 @@ export function TeacherAuthClient({
   const [targetSchoolId, setTargetSchoolId] = React.useState(
     schoolsCatalog[0]?.id ?? ""
   );
+  const [customSchoolNameAr, setCustomSchoolNameAr] = React.useState("");
   const [applicationNoteAr, setApplicationNoteAr] = React.useState("");
 
   const [otpToken, setOtpToken] = React.useState("");
@@ -119,6 +120,8 @@ export function TeacherAuthClient({
         qualificationsAr,
         experienceYears: Number(experienceYears) || 0,
         targetSchoolId: targetSchoolId || null,
+        customSchoolNameAr:
+          targetSchoolId === "__other__" ? customSchoolNameAr.trim() : null,
         applicationNoteAr: applicationNoteAr.trim() || null,
       });
 
@@ -505,7 +508,19 @@ export function TeacherAuthClient({
                     {s.nameAr} — {s.governorate}
                   </option>
                 ))}
+                <option value="__other__">أخرى (إضافة مدرستك)</option>
               </select>
+
+              {targetSchoolId === "__other__" && (
+                <Input
+                  label="اسم المدرسة"
+                  required
+                  placeholder="مثال: مدرسة النصر الثانوية بنين"
+                  value={customSchoolNameAr}
+                  onChange={(e) => setCustomSchoolNameAr(e.target.value)}
+                  disabled={loading}
+                />
+              )}
 
               <Input
                 label="نبذة مختصرة (اختياري)"

@@ -61,9 +61,15 @@ export function RegisterClient({
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
 
-  const [schoolId, setSchoolId] = React.useState(schoolsCatalog[0]?.id ?? "");
+  const [schoolId, setSchoolId] = React.useState(schoolsCatalog[0]?.id ?? "__other__");
+  const [customSchoolNameAr, setCustomSchoolNameAr] = React.useState("");
   const activeSchool = React.useMemo(
-    () => schoolsCatalog.find((s) => s.id === schoolId) ?? schoolsCatalog[0] ?? null,
+    () =>
+      (schoolId === "__other__"
+        ? schoolsCatalog[0]
+        : schoolsCatalog.find((s) => s.id === schoolId)) ??
+      schoolsCatalog[0] ??
+      null,
     [schoolsCatalog, schoolId]
   );
 
@@ -108,6 +114,11 @@ export function RegisterClient({
       return;
     }
 
+    if (schoolId === "__other__" && customSchoolNameAr.trim().length < 3) {
+      setErrorMessage("يرجى كتابة اسم مدرستك (٣ أحرف على الأقل).");
+      return;
+    }
+
     if (activeTrack && activeTrack.electives.length > 0 && !electiveId) {
       setErrorMessage("يرجى اختيار المادة التخصصية الواحدة الخاصة بهذا المسار.");
       return;
@@ -121,6 +132,8 @@ export function RegisterClient({
         phone,
         password,
         schoolId,
+        customSchoolNameAr:
+          schoolId === "__other__" ? customSchoolNameAr.trim() : null,
         trackId,
         selectedElectiveSubjectId:
           activeTrack && activeTrack.electives.length > 0 ? electiveId : null,
@@ -374,7 +387,18 @@ export function RegisterClient({
                       {s.nameAr} — {s.governorate}
                     </option>
                   ))}
+                  <option value="__other__">أخرى (إضافة مدرستك)</option>
                 </select>
+                {schoolId === "__other__" && (
+                  <Input
+                    label="اسم مدرستك"
+                    required
+                    placeholder="مثال: مدرسة النصر الثانوية بنين"
+                    value={customSchoolNameAr}
+                    onChange={(e) => setCustomSchoolNameAr(e.target.value)}
+                    disabled={loading}
+                  />
+                )}
               </div>
 
               {/* Integrated 2026/2027 Baccalaureate Track + Single Specialized Elective Picker */}

@@ -1485,6 +1485,18 @@ export interface Database {
         };
         Returns: UnlockSecretLectureRpcResult;
       };
+      register_custom_school: {
+        Args: {
+          p_school_name_ar: string;
+        };
+        Returns: {
+          readonly ok: boolean;
+          readonly school_id?: string;
+          readonly slug?: string;
+          readonly code?: string;
+          readonly message_ar?: string;
+        };
+      };
       super_admin_update_user_role: {
         Args: {
           p_user_id: string;

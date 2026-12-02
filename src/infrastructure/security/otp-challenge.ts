@@ -14,8 +14,11 @@ export interface PendingStudentOtpPayload {
   readonly phone: string;
   readonly password: string;
   readonly schoolId: string;
+  readonly customSchoolNameAr?: string | null;
   readonly trackId: string;
+  readonly trackCode?: string | null;
   readonly selectedElectiveSubjectId: string | null;
+  readonly selectedElectiveNameAr?: string | null;
 }
 
 export interface PendingTeacherOtpPayload {
@@ -28,6 +31,7 @@ export interface PendingTeacherOtpPayload {
   readonly qualificationsAr: string;
   readonly experienceYears: number;
   readonly targetSchoolId: string | null;
+  readonly customSchoolNameAr?: string | null;
   readonly applicationNoteAr: string | null;
 }
 

@@ -97,7 +97,8 @@ const teacherSignupSchema = z.object({
   specialtyAr: z.string().trim().min(2, "اذكر التخصص الدراسي بوضوح").max(120),
   qualificationsAr: z.string().trim().min(3, "اذكر المؤهل العلمي").max(240),
   experienceYears: z.coerce.number().int().min(0).max(50).default(0),
-  targetSchoolId: z.string().uuid().optional().nullable(),
+  targetSchoolId: z.string().trim().optional().nullable(),
+  customSchoolNameAr: z.string().trim().max(120).optional().nullable(),
   applicationNoteAr: z.string().trim().max(400).optional().nullable(),
   turnstileToken: z.string().trim().min(1).optional(),
 });
@@ -172,7 +173,12 @@ export async function signUpTeacherWithOtpAction(
 
   const supabase = await createSupabaseServerClient();
 
-  if (input.targetSchoolId) {
+  if (input.targetSchoolId === "__other__") {
+    const cleanCustom = input.customSchoolNameAr?.trim() ?? "";
+    if (cleanCustom.length < 3) {
+      return err("VALIDATION_ERROR", "يرجى كتابة اسم المدرسة (٣ أحرف على الأقل).");
+    }
+  } else if (input.targetSchoolId) {
     const { data: school } = await supabase
       .from("schools")
       .select("id")
@@ -194,7 +200,14 @@ export async function signUpTeacherWithOtpAction(
     specialtyAr: input.specialtyAr,
     qualificationsAr: input.qualificationsAr,
     experienceYears: input.experienceYears,
-    targetSchoolId: input.targetSchoolId ?? null,
+    targetSchoolId:
+      input.targetSchoolId === "__other__"
+        ? "__other__"
+        : (input.targetSchoolId ?? null),
+    customSchoolNameAr:
+      input.targetSchoolId === "__other__"
+        ? (input.customSchoolNameAr?.trim() ?? null)
+        : null,
     applicationNoteAr: input.applicationNoteAr ?? null,
   });
 

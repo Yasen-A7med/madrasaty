@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { cache } from "react";
 import { z } from "zod";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
@@ -36,7 +36,8 @@ const signUpStudentOtpSchema = z.object({
     .trim()
     .regex(/^01[0125][0-9]{8}$/, "رقم الهاتف المصري يجب أن يكون ١١ رقماً ويبدأ بـ 01."),
   password: z.string().min(8, "كلمة المرور يجب أن لا تقل عن ٨ أحرف.").max(128),
-  schoolId: z.string().uuid("يرجى اختيار المدرسة."),
+  schoolId: z.string().min(1, "يرجى اختيار المدرسة."),
+  customSchoolNameAr: z.string().trim().max(120).optional().nullable(),
   trackId: z.string().uuid("يرجى اختيار مسار البكالوريا."),
   selectedElectiveSubjectId: z.string().uuid().nullable().optional(),
   turnstileToken: z.string().optional(),
@@ -227,21 +228,42 @@ export async function signUpStudentWithOtpAction(
 
   const supabase = await createSupabaseServerClient();
 
-  const { data: school } = await supabase
-    .from("schools")
-    .select("id")
-    .eq("id", parsed.data.schoolId)
-    .eq("is_active", true)
-    .maybeSingle();
+  const isCustomSchool = parsed.data.schoolId === "__other__";
+  const cleanCustomSchool = parsed.data.customSchoolNameAr?.trim() ?? "";
 
-  if (!school) {
-    return err("VALIDATION_ERROR", "المدرسة المختارة غير متاحة.");
+  if (isCustomSchool && cleanCustomSchool.length < 3) {
+    return err("VALIDATION_ERROR", "يرجى كتابة اسم مدرستك (٣ أحرف على الأقل).");
+  }
+
+  let templateSchoolId = parsed.data.schoolId;
+  if (isCustomSchool) {
+    const { data: fallbackSchool } = await supabase
+      .from("schools")
+      .select("id")
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (!fallbackSchool) {
+      return err("INTERNAL_ERROR", "تعذر تحميل مسارات البكالوريا.");
+    }
+    templateSchoolId = fallbackSchool.id;
+  } else {
+    const { data: schoolCheck } = await supabase
+      .from("schools")
+      .select("id")
+      .eq("id", parsed.data.schoolId)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (!schoolCheck) {
+      return err("VALIDATION_ERROR", "المدرسة المختارة غير متاحة.");
+    }
   }
 
   const { data: gradeRow } = await supabase
     .from("academic_grades")
     .select("id")
-    .eq("school_id", school.id)
+    .eq("school_id", templateSchoolId)
     .eq("code", GRADE_CODES.SEC_2_BACC)
     .eq("is_active", true)
     .maybeSingle();
@@ -252,9 +274,9 @@ export async function signUpStudentWithOtpAction(
 
   const { data: trackRow } = await supabase
     .from("academic_tracks")
-    .select("id")
+    .select("id, code")
     .eq("id", parsed.data.trackId)
-    .eq("school_id", school.id)
+    .eq("school_id", templateSchoolId)
     .eq("grade_id", gradeRow.id)
     .eq("is_active", true)
     .maybeSingle();
@@ -265,22 +287,20 @@ export async function signUpStudentWithOtpAction(
 
   const { data: trackSubjects } = await supabase
     .from("track_subjects")
-    .select("subject_id, subjects!track_subjects_subject_id_fkey ( id, subject_type, is_active )")
+    .select("subject_id, subjects!track_subjects_subject_id_fkey ( id, name_ar, subject_type, is_active )")
     .eq("track_id", trackRow.id);
 
-  const electiveIds = new Set(
-    (trackSubjects ?? [])
-      .map((ts) => ts.subjects as unknown as { id: string; subject_type: string; is_active: boolean } | null)
-      .filter((s): s is { id: string; subject_type: string; is_active: boolean } =>
-        Boolean(s && s.is_active && s.subject_type === "track_elective")
-      )
-      .map((s) => s.id)
-  );
+  const activeElectives = (trackSubjects ?? [])
+    .map((ts) => ts.subjects as unknown as { id: string; name_ar: string; subject_type: string; is_active: boolean } | null)
+    .filter((s): s is { id: string; name_ar: string; subject_type: string; is_active: boolean } =>
+      Boolean(s && s.is_active && s.subject_type === "track_elective")
+    );
+  const electiveMap = new Map(activeElectives.map((s) => [s.id, s.name_ar]));
 
-  if (electiveIds.size > 0) {
+  if (electiveMap.size > 0) {
     if (
       !parsed.data.selectedElectiveSubjectId ||
-      !electiveIds.has(parsed.data.selectedElectiveSubjectId)
+      !electiveMap.has(parsed.data.selectedElectiveSubjectId)
     ) {
       return err(
         "VALIDATION_ERROR",
@@ -295,10 +315,16 @@ export async function signUpStudentWithOtpAction(
     email: normalizedEmail,
     phone: parsed.data.phone,
     password: parsed.data.password,
-    schoolId: school.id,
+    schoolId: isCustomSchool ? "__other__" : templateSchoolId,
+    customSchoolNameAr: isCustomSchool ? cleanCustomSchool : null,
     trackId: trackRow.id,
+    trackCode: trackRow.code,
     selectedElectiveSubjectId:
-      electiveIds.size > 0 ? parsed.data.selectedElectiveSubjectId ?? null : null,
+      electiveMap.size > 0 ? parsed.data.selectedElectiveSubjectId ?? null : null,
+    selectedElectiveNameAr:
+      parsed.data.selectedElectiveSubjectId
+        ? electiveMap.get(parsed.data.selectedElectiveSubjectId) ?? null
+        : null,
   });
 
   const emailRes = await sendOtpVerificationEmail({
@@ -443,7 +469,58 @@ export async function verifySignupOtpAction(
   }
 
   if (payload.accountType === "teacher") {
+    if (payload.targetSchoolId === "__other__" && payload.customSchoolNameAr) {
+      const { data: customSchoolRes } = await supabase.rpc("register_custom_school", {
+        p_school_name_ar: payload.customSchoolNameAr,
+      });
+      if (customSchoolRes?.ok && customSchoolRes.school_id) {
+        await supabase.rpc("apply_teacher_to_school", {
+          p_school_id: customSchoolRes.school_id,
+          p_note_ar: payload.applicationNoteAr ?? null,
+        });
+        revalidateTag("catalog", "max");
+      }
+    }
     return ok({ redirectTo: "/teacher" });
+  }
+
+  let finalSchoolId = payload.schoolId;
+  let finalTrackId = payload.trackId;
+  let finalElectiveId = payload.selectedElectiveSubjectId;
+
+  if (payload.schoolId === "__other__" && payload.customSchoolNameAr) {
+    const { data: customSchoolRes } = await supabase.rpc("register_custom_school", {
+      p_school_name_ar: payload.customSchoolNameAr,
+    });
+    if (customSchoolRes?.ok && customSchoolRes.school_id) {
+      finalSchoolId = customSchoolRes.school_id;
+      revalidateTag("catalog", "max");
+
+      if (payload.trackCode) {
+        const { data: newTrack } = await supabase
+          .from("academic_tracks")
+          .select("id")
+          .eq("school_id", finalSchoolId)
+          .eq("code", payload.trackCode)
+          .maybeSingle();
+        if (newTrack) {
+          finalTrackId = newTrack.id;
+        }
+      }
+
+      if (payload.selectedElectiveNameAr) {
+        const { data: newSubj } = await supabase
+          .from("subjects")
+          .select("id")
+          .eq("school_id", finalSchoolId)
+          .eq("name_ar", payload.selectedElectiveNameAr)
+          .eq("is_active", true)
+          .maybeSingle();
+        if (newSubj) {
+          finalElectiveId = newSubj.id;
+        }
+      }
+    }
   }
 
   if (userId) {
@@ -459,19 +536,19 @@ export async function verifySignupOtpAction(
       const { data: gradeRow } = await supabase
         .from("academic_grades")
         .select("id")
-        .eq("school_id", payload.schoolId)
+        .eq("school_id", finalSchoolId)
         .eq("code", GRADE_CODES.SEC_2_BACC)
         .eq("is_active", true)
         .maybeSingle();
 
       if (gradeRow) {
         await supabase.rpc("complete_student_onboarding", {
-          p_school_id: payload.schoolId,
+          p_school_id: finalSchoolId,
           p_full_name: payload.fullName,
           p_phone: payload.phone,
           p_grade_id: gradeRow.id,
-          p_track_id: payload.trackId,
-          p_selected_elective_subject_id: payload.selectedElectiveSubjectId,
+          p_track_id: finalTrackId,
+          p_selected_elective_subject_id: finalElectiveId,
         });
       }
     }
@@ -480,7 +557,7 @@ export async function verifySignupOtpAction(
   const { data: school } = await supabase
     .from("schools")
     .select("slug")
-    .eq("id", payload.schoolId)
+    .eq("id", finalSchoolId)
     .maybeSingle();
 
   if (school?.slug) {
