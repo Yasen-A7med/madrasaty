@@ -218,6 +218,21 @@ html.dark .art-pedestal,
   box-shadow: 0 10px 26px -8px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
+@keyframes cssReveal {
+  from {
+    transform: translateY(6px);
+    opacity: 0.92;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.css-reveal {
+  animation: cssReveal 0.24s var(--ease-spring) both;
+}
+
 @keyframes floatSlow {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-6px); }

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Building2, MapPin, Search } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -73,10 +74,13 @@ export function SchoolDirectorySearch({ schools }: SchoolDirectorySearchProps) {
             >
               <div className="flex items-start gap-3">
                 {school.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <Image
                     src={school.logoUrl}
                     alt={school.nameAr}
+                    width={48}
+                    height={48}
+                    sizes="48px"
+                    loading="lazy"
                     className="h-12 w-12 shrink-0 rounded-xl border border-[var(--border-hairline)] bg-white p-1 object-contain"
                   />
                 ) : (

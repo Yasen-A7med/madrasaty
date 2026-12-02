@@ -22,6 +22,7 @@ import {
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
+import { getActiveSchools } from "@/infrastructure/supabase/catalog";
 
 const signInSchema = z.object({
   email: z.string().trim().email("يرجى إدخال بريد إلكتروني صحيح."),
@@ -145,12 +146,18 @@ export async function signInWithPasswordAction(input: {
 
   let schoolSlug: string | null = null;
   if (profile.school_id) {
-    const { data: school } = await supabase
-      .from("schools")
-      .select("slug")
-      .eq("id", profile.school_id)
-      .maybeSingle();
-    schoolSlug = school?.slug ?? null;
+    const activeSchools = await getActiveSchools().catch(() => []);
+    const cachedSchool = activeSchools.find((s) => s.id === profile.school_id);
+    if (cachedSchool) {
+      schoolSlug = cachedSchool.slug;
+    } else {
+      const { data: school } = await supabase
+        .from("schools")
+        .select("slug")
+        .eq("id", profile.school_id)
+        .maybeSingle();
+      schoolSlug = school?.slug ?? null;
+    }
   }
 
   let hasEnrollment = false;
@@ -646,12 +653,18 @@ export const getCurrentUserContext = cache(async (): Promise<UserContext | null>
 
   let schoolSlug: string | null = null;
   if (profile.school_id) {
-    const { data: school } = await supabase
-      .from("schools")
-      .select("slug")
-      .eq("id", profile.school_id)
-      .maybeSingle();
-    schoolSlug = school?.slug ?? null;
+    const activeSchools = await getActiveSchools().catch(() => []);
+    const cachedSchool = activeSchools.find((s) => s.id === profile.school_id);
+    if (cachedSchool) {
+      schoolSlug = cachedSchool.slug;
+    } else {
+      const { data: school } = await supabase
+        .from("schools")
+        .select("slug")
+        .eq("id", profile.school_id)
+        .maybeSingle();
+      schoolSlug = school?.slug ?? null;
+    }
   }
 
   const resolvedEmail = profile.email ?? user.email ?? null;

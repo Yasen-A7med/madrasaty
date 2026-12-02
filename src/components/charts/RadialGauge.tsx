@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { formatArabicNumber } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 
@@ -77,7 +76,7 @@ export function RadialGauge({
           strokeWidth={strokeWidth}
           className="text-slate-200/90 dark:text-slate-800"
         />
-        <motion.circle
+        <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -86,9 +85,10 @@ export function RadialGauge({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset }}
-          transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+          strokeDashoffset={strokeDashoffset}
+          style={{
+            transition: "stroke-dashoffset 0.65s cubic-bezier(0.16, 1, 0.3, 1)",
+          }}
         />
       </svg>
 

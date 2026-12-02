@@ -40,6 +40,15 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient<Datab
  * Memoized per request via React `cache()` to eliminate duplicate auth round-trips.
  */
 export const getAuthenticatedUser = cache(async (): Promise<User | null> => {
+  const cookieStore = await cookies();
+  const hasAuthCookie = cookieStore
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+
+  if (!hasAuthCookie) {
+    return null;
+  }
+
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },

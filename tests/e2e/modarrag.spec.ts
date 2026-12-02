@@ -330,4 +330,70 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
 
     expect(errors, "Zero uncaught errors on marketing/SEO routes").toEqual([]);
   });
+
+  test("6. Performance Budget Guardrails: Zero CLS, Compact First-Party JS & Lazy Below-Fold Images", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.addInitScript(() => {
+      (window as unknown as { __clsTotal: number }).__clsTotal = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const ls = entry as PerformanceEntry & { hadRecentInput?: boolean; value?: number };
+          if (!ls.hadRecentInput && typeof ls.value === "number") {
+            (window as unknown as { __clsTotal: number }).__clsTotal += ls.value;
+          }
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+
+    await page.goto("/", { waitUntil: "load" });
+
+    const initialJsCheck = await page.evaluate(() => {
+      const ssrScriptUrls = new Set(
+        Array.from(document.querySelectorAll('script[src*="/_next/static/"]')).map(
+          (s) => (s as HTMLScriptElement).src
+        )
+      );
+      const firstPartyScripts = (
+        performance
+          .getEntriesByType("resource")
+          .filter((e) => {
+            const rt = e as PerformanceResourceTiming;
+            return rt.initiatorType === "script" && ssrScriptUrls.has(rt.name);
+          }) as PerformanceResourceTiming[]
+      );
+      const encBytes = firstPartyScripts.reduce((s, e) => s + (e.encodedBodySize || 0), 0);
+      const decBytes = firstPartyScripts.reduce((s, e) => s + (e.decodedBodySize || 0), 0);
+      return {
+        encKB: Number((encBytes / 1024).toFixed(1)),
+        decKB: Number((decBytes / 1024).toFixed(1)),
+      };
+    });
+
+    await page.waitForTimeout(300);
+
+    const perfCheck = await page.evaluate(() => {
+      const cls = (window as unknown as { __clsTotal: number }).__clsTotal ?? 0;
+      const heroImg = document.querySelector('img[alt*="مجسم ثلاثي الأبعاد لمدرج مدرسي"]');
+      const trackImgs = Array.from(
+        document.querySelectorAll('img[alt*="لمسار "]')
+      ).map((img) => img.getAttribute("loading"));
+
+      return {
+        cls,
+        heroFetchPriority: heroImg?.getAttribute("fetchpriority"),
+        trackImgsLoading: trackImgs,
+      };
+    });
+
+    expect(perfCheck.cls, "CLS must stay <= 0.1").toBeLessThanOrEqual(0.1);
+    expect(perfCheck.heroFetchPriority).toBe("high");
+    expect(perfCheck.trackImgsLoading.every((v) => v === "lazy")).toBe(true);
+    const maxCompressedKb = process.env.PLAYWRIGHT_BASE_URL ? 200 : 280;
+    expect(
+      initialJsCheck.encKB,
+      `Initial Home JS budget <= ${maxCompressedKb}KB (${initialJsCheck.decKB}KB raw)`
+    ).toBeLessThanOrEqual(maxCompressedKb);
+  });
 });

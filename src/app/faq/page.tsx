@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, HelpCircle } from "lucide-react";
-import { getCurrentUserContext } from "@/application/auth/actions";
 import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
-import { getUserRoleLabel } from "@/lib/formatters";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 import {
   BACCALAUREATE_FAQ_ITEMS,
@@ -29,20 +27,10 @@ export const metadata: Metadata = {
   },
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
-export default async function FaqPage() {
-  const userCtx = await getCurrentUserContext().catch(() => null);
-  const navLinks = buildTopNavbarLinks(
-    userCtx
-      ? {
-          role: userCtx.role,
-          isSuperAdmin: userCtx.isSuperAdmin,
-          schoolSlug: userCtx.schoolSlug,
-        }
-      : null,
-    "/faq"
-  );
+export default function FaqPage() {
+  const navLinks = buildTopNavbarLinks(null, "/faq");
 
   const faqJsonLd = buildFaqPageJsonLd(BACCALAUREATE_FAQ_ITEMS);
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
@@ -59,19 +47,7 @@ export default async function FaqPage() {
         }}
       />
 
-      <TopNavbar
-        brandHref="/"
-        links={navLinks}
-        user={
-          userCtx
-            ? {
-                role: userCtx.role,
-                roleLabelAr: getUserRoleLabel(userCtx.role, "ar"),
-                codeLabel: userCtx.fullName,
-              }
-            : null
-        }
-      />
+      <TopNavbar brandHref="/" links={navLinks} />
 
       <main className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6">
         <nav aria-label="مسار التنقل" className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">

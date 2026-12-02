@@ -12,11 +12,10 @@ import {
 } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
 import {
-  fetchActiveSchools,
+  getActiveSchools,
   getSchoolCatalogBySlug,
   type SchoolCatalogBundle,
 } from "@/infrastructure/supabase/catalog";
-import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import { getTrackStyle } from "@/lib/design-tokens";
 import { getPublicEnv } from "@/lib/env";
 import { getUserRoleLabel } from "@/lib/formatters";
@@ -34,9 +33,8 @@ export default async function HomePage() {
   const env = getPublicEnv();
   const defaultSlug = env.NEXT_PUBLIC_DEFAULT_SCHOOL_SLUG;
 
-  const supabase = await createSupabaseServerClient();
   const [schools, catalog, userCtx] = await Promise.all([
-    fetchActiveSchools(supabase).catch(() => []),
+    getActiveSchools().catch(() => []),
     getSchoolCatalogBySlug(defaultSlug).catch(
       (): SchoolCatalogBundle | null => null
     ),

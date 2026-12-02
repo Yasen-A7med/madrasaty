@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
-import { TACTILE_SPRING } from "@/components/motion/MotionPrimitives";
 import { cn } from "@/lib/utils";
 import { renderSchoolNavIcon, type SchoolShellNavItem } from "./school-nav-icons";
 
@@ -48,9 +46,7 @@ export function MobileBottomDock({ items, className }: MobileBottomDockProps) {
               )}
             >
               {isActive && (
-                <motion.span
-                  layoutId="mobile-dock-active-pill"
-                  transition={TACTILE_SPRING}
+                <span
                   aria-hidden="true"
                   className="absolute inset-0 rounded-xl bg-[#EEF5FF] dark:bg-blue-500/18"
                 />

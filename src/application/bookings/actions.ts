@@ -12,6 +12,7 @@ import {
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
+import { getSchoolCatalogBySlug } from "@/infrastructure/supabase/catalog";
 import type {
   BookingAttendanceFlag,
   BookingStatus,
@@ -124,22 +125,19 @@ export async function getStudentPortalData(
 
   const supabase = await createSupabaseServerClient();
 
-  const { data: school } = await supabase
-    .from("schools")
-    .select("id, slug")
-    .eq("slug", parsedSlug.data)
-    .eq("is_active", true)
-    .single();
+  const [catalog, { data: profile }] = await Promise.all([
+    getSchoolCatalogBySlug(parsedSlug.data).catch(() => null),
+    supabase
+      .from("profiles")
+      .select("id, role, school_id, full_name, email, is_active")
+      .eq("id", user.id)
+      .single(),
+  ]);
 
+  const school = catalog?.school ?? null;
   if (!school) {
     return err("NOT_FOUND", "المدرسة غير موجودة أو غير مفعلة.");
   }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, school_id, full_name, email, is_active")
-    .eq("id", user.id)
-    .single();
 
   if (!profile) {
     return err("FORBIDDEN", "يرجى استكمال ملفك الشخصي أولاً.");
@@ -184,21 +182,20 @@ export async function getStudentPortalData(
     return err("FORBIDDEN", "حسابك مسجل في مدرسة أخرى. يمكنك تعديل المدرسة من إعدادات الحساب.");
   }
 
-  const { data: baccGrade } = await supabase
-    .from("academic_grades")
-    .select("id")
-    .eq("school_id", school.id)
-    .eq("code", GRADE_CODES.SEC_2_BACC)
-    .eq("is_active", true)
-    .maybeSingle();
+  const baccGrade =
+    catalog?.grades.find((g) => g.code === GRADE_CODES.SEC_2_BACC) ?? null;
+  const subjectRows = catalog
+    ? catalog.subjects.filter((s) => !baccGrade || s.grade_id === baccGrade.id)
+    : [];
+  const trackSubjectRows = catalog?.trackSubjects ?? [];
+  const trackRows = catalog
+    ? catalog.tracks.filter((t) => !baccGrade || t.grade_id === baccGrade.id)
+    : [];
 
   const cutoffIso = new Date(Date.now() - 2 * 3_600_000).toISOString();
 
   const [
     { data: enrollmentRow },
-    { data: subjectRows },
-    { data: trackSubjectRows },
-    { data: trackRows },
     { data: sessionRows, error: sessionsError },
     { data: bookingRows },
     { data: notificationRows },
@@ -219,26 +216,6 @@ export async function getStudentPortalData(
           .limit(1)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    baccGrade
-      ? supabase
-          .from("subjects")
-          .select("id, school_id, grade_id, code, name_ar, name_en, subject_type, elective_group_code, is_active")
-          .eq("school_id", school.id)
-          .eq("grade_id", baccGrade.id)
-          .eq("is_active", true)
-      : Promise.resolve({ data: [] }),
-    supabase
-      .from("track_subjects")
-      .select("school_id, track_id, subject_id, is_mandatory, elective_group_code")
-      .eq("school_id", school.id),
-    baccGrade
-      ? supabase
-          .from("academic_tracks")
-          .select("id, school_id, grade_id, code, name_ar, name_en, is_active")
-          .eq("school_id", school.id)
-          .eq("grade_id", baccGrade.id)
-          .eq("is_active", true)
-      : Promise.resolve({ data: [] }),
     supabase
       .from("sessions")
       .select(`

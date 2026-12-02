@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo, IBM_Plex_Mono } from "next/font/google";
-import { MotionConfig } from "framer-motion";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 import { ToastProvider } from "@/components/ui/Toast";
 import {
@@ -107,6 +106,9 @@ export const viewport: Viewport = {
 
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const THEME_PREFLIGHT_SCRIPT = `(function(){try{var k='modarrag-theme';var s=localStorage.getItem(k);var d=s==='dark'||(!s&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d){r.classList.add('dark');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.style.colorScheme='light';}}catch(e){}})();`;
+const DEFERRED_GA_AND_RUM_SCRIPT = GA_MEASUREMENT_ID
+  ? `(function(){var id=${JSON.stringify(GA_MEASUREMENT_ID)},loaded=false;window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config',id);function load(){if(loaded)return;loaded=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);document.head.appendChild(s);}if(typeof window!=='undefined'){var sched=function(){if('requestIdleCallback' in window){window.requestIdleCallback(load,{timeout:3500});}else{window.setTimeout(load,1800);}};if(document.readyState==='complete'){sched();}else{window.addEventListener('load',sched,{once:true});}window.addEventListener('pointerdown',load,{once:true,passive:true});window.addEventListener('keydown',load,{once:true,passive:true});}})();`
+  : null;
 
 export default function RootLayout({
   children,
@@ -133,27 +135,17 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: webSiteJsonLd }}
         />
-        {GA_MEASUREMENT_ID && (
-          <>
-            <script
-              async
-              src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`}
-            />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(GA_MEASUREMENT_ID)});`,
-              }}
-            />
-          </>
+        {DEFERRED_GA_AND_RUM_SCRIPT && (
+          <script
+            dangerouslySetInnerHTML={{ __html: DEFERRED_GA_AND_RUM_SCRIPT }}
+          />
         )}
       </head>
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
-        <MotionConfig reducedMotion="user">
-          <ToastProvider>
-            {children}
-            <PwaInstallPrompt />
-          </ToastProvider>
-        </MotionConfig>
+        <ToastProvider>
+          {children}
+          <PwaInstallPrompt />
+        </ToastProvider>
       </body>
     </html>
   );

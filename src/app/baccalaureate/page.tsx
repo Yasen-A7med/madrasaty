@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, CheckCircle2, GraduationCap, Layers, ShieldCheck } from "lucide-react";
-import { getCurrentUserContext } from "@/application/auth/actions";
 import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
-import { getUserRoleLabel } from "@/lib/formatters";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 import {
   buildBaccalaureateGuideJsonLd,
@@ -39,7 +37,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
 
 const TRACK_DETAILS = [
   {
@@ -80,18 +78,8 @@ const TRACK_DETAILS = [
   },
 ] as const;
 
-export default async function BaccalaureateGuidePage() {
-  const userCtx = await getCurrentUserContext().catch(() => null);
-  const navLinks = buildTopNavbarLinks(
-    userCtx
-      ? {
-          role: userCtx.role,
-          isSuperAdmin: userCtx.isSuperAdmin,
-          schoolSlug: userCtx.schoolSlug,
-        }
-      : null,
-    "/baccalaureate"
-  );
+export default function BaccalaureateGuidePage() {
+  const navLinks = buildTopNavbarLinks(null, "/baccalaureate");
 
   const guideSchemas = buildBaccalaureateGuideJsonLd();
   const breadcrumbSchema = buildBreadcrumbJsonLd([
@@ -108,19 +96,7 @@ export default async function BaccalaureateGuidePage() {
         }}
       />
 
-      <TopNavbar
-        brandHref="/"
-        links={navLinks}
-        user={
-          userCtx
-            ? {
-                role: userCtx.role,
-                roleLabelAr: getUserRoleLabel(userCtx.role, "ar"),
-                codeLabel: userCtx.fullName,
-              }
-            : null
-        }
-      />
+      <TopNavbar brandHref="/" links={navLinks} />
 
       <main className="mx-auto max-w-5xl space-y-10 px-4 py-10 sm:px-6">
         {/* Breadcrumb */}

@@ -3,11 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
 import { LogOut, Menu, Settings, User, X } from "lucide-react";
 import { signOutAction } from "@/application/auth/actions";
 import { ModarragLogo } from "@/components/brand/ModarragLogo";
-import { TACTILE_SPRING, SPRING_EASE } from "@/components/motion/MotionPrimitives";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
@@ -58,6 +56,35 @@ export function TopNavbar({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [syncedNav, setSyncedNav] = React.useState<{
+    readonly user: TopNavbarUser | null;
+    readonly links: readonly TopNavbarLink[] | null;
+  } | null>(null);
+
+  // For statically cached public SEO pages (`user === undefined`), sync navbar auth state ONLY when an auth cookie exists.
+  React.useEffect(() => {
+    if (user !== undefined) return;
+    if (typeof document === "undefined" || !document.cookie.includes("sb-")) return;
+    let active = true;
+    const path = typeof window !== "undefined" ? window.location.pathname : "/";
+    fetch(`/api/auth/nav?path=${encodeURIComponent(path)}`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { user?: TopNavbarUser | null; links?: readonly TopNavbarLink[] | null } | null) => {
+        if (!active || !data) return;
+        setSyncedNav({
+          user: data.user ?? null,
+          links: Array.isArray(data.links) ? data.links : null,
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const activeUser = user !== undefined ? user : (syncedNav?.user ?? null);
+  const activeLinks =
+    user === undefined && syncedNav?.links ? syncedNav.links : links;
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -110,12 +137,12 @@ export function TopNavbar({
           </div>
 
           {/* Center: Clean Role-Aware Segmented Navigation */}
-          {links.length > 0 && (
+          {activeLinks.length > 0 && (
             <nav
               className="hidden items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/65 p-1 md:flex"
               aria-label="التنقل الرئيسي"
             >
-              {links.slice(0, 4).map((item) => (
+              {activeLinks.slice(0, 4).map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -128,9 +155,7 @@ export function TopNavbar({
                   )}
                 >
                   {item.active && (
-                    <motion.span
-                      layoutId="top-navbar-active-pill"
-                      transition={TACTILE_SPRING}
+                    <span
                       aria-hidden="true"
                       className="absolute inset-0 rounded-xl bg-[var(--bg-surface)] shadow-xs ring-1 ring-[var(--border-hairline)]"
                     />
@@ -145,7 +170,7 @@ export function TopNavbar({
           <div className="flex items-center gap-2">
             <ThemeToggle />
 
-            {user ? (
+            {activeUser ? (
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/settings"
@@ -154,10 +179,10 @@ export function TopNavbar({
                 >
                   <User className="h-4 w-4 shrink-0 text-[#0B63CE] dark:text-cyan-300" />
                   <span className="max-w-[120px] truncate">
-                    {user.codeLabel || user.roleLabelAr}
+                    {activeUser.codeLabel || activeUser.roleLabelAr}
                   </span>
                   <span className="rounded-md bg-[#0B63CE]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#0B63CE] dark:bg-cyan-400/15 dark:text-cyan-200">
-                    {user.roleLabelAr}
+                    {activeUser.roleLabelAr}
                   </span>
                   <Settings className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                 </Link>
@@ -175,12 +200,14 @@ export function TopNavbar({
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/login"
+                  prefetch={false}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
                   دخول
                 </Link>
                 <Link
                   href={ctaHref}
+                  prefetch={false}
                   className={buttonVariants({ variant: "primary", size: "sm" })}
                 >
                   {ctaLabel}
@@ -200,16 +227,9 @@ export function TopNavbar({
           </div>
         </div>
 
-        {/* Animated Mobile Drawer */}
-        <AnimatePresence initial={false}>
-          {mobileOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.22, ease: SPRING_EASE }}
-              className="overflow-hidden border-t border-[var(--border-hairline)] md:hidden"
-            >
+        {/* Crisp Mobile Drawer */}
+        {mobileOpen && (
+          <div className="css-reveal overflow-hidden border-t border-[var(--border-hairline)] md:hidden">
               <div className="py-3">
                 {school && (
                   <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-3.5 py-2.5 text-sm font-semibold text-[var(--text-primary)]">
@@ -225,9 +245,9 @@ export function TopNavbar({
                   </div>
                 )}
 
-                {links.length > 0 && (
+                {activeLinks.length > 0 && (
                   <nav className="flex flex-col gap-1.5" aria-label="قائمة الجوال">
-                    {links.map((item) => (
+                    {activeLinks.map((item) => (
                       <Link
                         key={item.href}
                         href={item.href}
@@ -246,12 +266,12 @@ export function TopNavbar({
                 )}
 
                 <div className="mt-3 flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-3 sm:hidden">
-                  {user ? (
+                  {activeUser ? (
                     <>
                       <div className="flex items-center justify-between px-1 text-sm">
                         <span className="text-[var(--text-muted)]">الحساب الحالي</span>
                         <span className="font-semibold text-[var(--text-primary)]">
-                          {user.codeLabel || user.roleLabelAr} · {user.roleLabelAr}
+                          {activeUser.codeLabel || activeUser.roleLabelAr} · {activeUser.roleLabelAr}
                         </span>
                       </div>
                       <Link
@@ -293,9 +313,8 @@ export function TopNavbar({
                   )}
                 </div>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          </div>
+        )}
       </div>
     </header>
   );

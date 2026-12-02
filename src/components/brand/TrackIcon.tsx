@@ -68,7 +68,8 @@ export function TrackArtwork({
         alt={art.alt}
         width={dims.px}
         height={dims.px}
-        loading="eager"
+        sizes={`${dims.px}px`}
+        loading="lazy"
         className="h-full w-full object-contain p-0.5 transition-transform duration-300 ease-out group-hover:scale-105"
       />
     </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { motion, type HTMLMotionProps } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 export const SPRING_EASE = [0.22, 1, 0.36, 1] as const;
@@ -13,78 +12,52 @@ export const TACTILE_SPRING = {
   mass: 0.8,
 } as const;
 
-export interface MotionRevealProps extends HTMLMotionProps<"div"> {
+export interface MotionRevealProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly delay?: number;
   readonly distance?: number;
   readonly once?: boolean;
 }
 
 /**
- * Immediate compositor entrance (smooth translateY + scale settle)
- * ensuring zero washed-out sections below the fold.
+ * Lightweight CSS-composited entrance keeping above-the-fold paint immediate (opacity 1 default).
  */
 export function MotionReveal({
   children,
   className,
+  style,
   delay = 0,
-  distance = 14,
+  distance,
+  once,
   ...props
 }: MotionRevealProps) {
+  void distance;
+  void once;
   return (
-    <motion.div
-      initial={{ opacity: 0.92, y: distance, scale: 0.985 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.38, delay, ease: SPRING_EASE }}
-      className={className}
+    <div
+      className={cn("css-reveal", className)}
+      style={delay ? { ...style, animationDelay: `${delay}s` } : style}
       {...props}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
-const STAGGER_CONTAINER = {
-  hidden: { opacity: 1 },
-  visible: (stagger = 0.04) => ({
-    opacity: 1,
-    transition: {
-      staggerChildren: stagger,
-      delayChildren: 0.02,
-    },
-  }),
-};
-
-const STAGGER_ITEM = {
-  hidden: { opacity: 0.92, y: 12, scale: 0.985 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.36, ease: SPRING_EASE },
-  },
-};
-
-export interface MotionStaggerGridProps extends HTMLMotionProps<"div"> {
+export interface MotionStaggerGridProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly stagger?: number;
 }
 
 export function MotionStaggerGrid({
   children,
   className,
-  stagger = 0.04,
+  stagger,
   ...props
 }: MotionStaggerGridProps) {
+  void stagger;
   return (
-    <motion.div
-      variants={STAGGER_CONTAINER}
-      custom={stagger}
-      initial="hidden"
-      animate="visible"
-      className={className}
-      {...props}
-    >
+    <div className={className} {...props}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -92,16 +65,14 @@ export function MotionStaggerCard({
   children,
   className,
   ...props
-}: HTMLMotionProps<"div">) {
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <motion.div
-      variants={STAGGER_ITEM}
-      whileHover={{ y: -4, transition: { duration: 0.22, ease: SPRING_EASE } }}
-      className={cn("min-w-0", className)}
+    <div
+      className={cn("min-w-0 hover-lift-card", className)}
       {...props}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -128,11 +99,12 @@ export function MotionMetricBar({
         trackClassName
       )}
     >
-      <motion.div
-        initial={{ scaleX: 0 }}
-        animate={{ scaleX: clamped }}
-        transition={{ duration: 0.55, ease: SPRING_EASE }}
-        style={{ transformOrigin: "right center" }}
+      <div
+        style={{
+          transform: `scaleX(${clamped})`,
+          transformOrigin: "right center",
+          transition: "transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
         className={cn("h-full w-full rounded-full", barClassName)}
       />
     </div>
@@ -156,13 +128,12 @@ export interface AnimatedFilterTabsProps<T extends string = string> {
 }
 
 /**
- * Interruptible Framer Motion shared-layout segmented pill tabs.
+ * Zero-overhead segmented pill tabs using native CSS transitions.
  */
 export function AnimatedFilterTabs<T extends string = string>({
   options,
   value,
   onChange,
-  layoutId,
   ariaLabel,
   activePillClassName,
   className,
@@ -184,16 +155,14 @@ export function AnimatedFilterTabs<T extends string = string>({
             type="button"
             onClick={() => onChange(opt.id)}
             className={cn(
-              "relative inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer select-none",
+              "relative inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer select-none",
               isActive
                 ? "text-white"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             )}
           >
             {isActive && (
-              <motion.span
-                layoutId={layoutId}
-                transition={TACTILE_SPRING}
+              <span
                 aria-hidden="true"
                 className={cn(
                   "absolute inset-0 rounded-xl bg-[#254EDB] shadow-sm dark:bg-blue-600",

@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
   BookOpen,
@@ -33,7 +32,6 @@ import {
   MotionReveal,
   MotionStaggerCard,
   MotionStaggerGrid,
-  TACTILE_SPRING,
 } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonVariants } from "@/components/ui/Button";
@@ -400,49 +398,38 @@ export function StudentPortalClient({
         </div>
 
         {/* Collapsible Notifications Drawer */}
-        <AnimatePresence initial={false}>
-          {showNotifs && portalData.notifications.length > 0 && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              className="mt-4 overflow-hidden border-t border-[var(--border-hairline)] pt-3"
-            >
-              <div className="flex flex-col gap-2">
-                {portalData.notifications.slice(0, 4).map((notif) => (
-                  <button
-                    key={notif.id}
-                    type="button"
-                    onClick={() => handleMarkNotifRead(notif.id)}
-                    className={cn(
-                      "flex items-start justify-between gap-2 rounded-xl border px-3 py-2 text-start text-xs transition-colors cursor-pointer",
-                      notif.isRead
-                        ? "border-[var(--border-hairline)] bg-[var(--bg-sunken)] text-[var(--text-muted)]"
-                        : "border-[#2563EB]/30 bg-blue-50/70 text-[var(--text-primary)] dark:bg-blue-500/15"
-                    )}
-                  >
-                    <div>
-                      <p className="font-bold">{notif.titleAr}</p>
-                      <p className="mt-0.5 text-[var(--text-secondary)]">{notif.bodyAr}</p>
-                    </div>
-                    {!notif.isRead && (
-                      <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {showNotifs && portalData.notifications.length > 0 && (
+          <div className="css-reveal mt-4 overflow-hidden border-t border-[var(--border-hairline)] pt-3">
+            <div className="flex flex-col gap-2">
+              {portalData.notifications.slice(0, 4).map((notif) => (
+                <button
+                  key={notif.id}
+                  type="button"
+                  onClick={() => handleMarkNotifRead(notif.id)}
+                  className={cn(
+                    "flex items-start justify-between gap-2 rounded-xl border px-3 py-2 text-start text-xs transition-colors cursor-pointer",
+                    notif.isRead
+                      ? "border-[var(--border-hairline)] bg-[var(--bg-sunken)] text-[var(--text-muted)]"
+                      : "border-[#2563EB]/30 bg-blue-50/70 text-[var(--text-primary)] dark:bg-blue-500/15"
+                  )}
+                >
+                  <div>
+                    <p className="font-bold">{notif.titleAr}</p>
+                    <p className="mt-0.5 text-[var(--text-secondary)]">{notif.bodyAr}</p>
+                  </div>
+                  {!notif.isRead && (
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#2563EB]" />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </MotionReveal>
 
       {/* Slide 8 Instant Green Confirmation Banner */}
       {latestConfirmed && (
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/90 px-4 py-3.5 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-100"
-        >
+        <div className="css-reveal flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50/90 px-4 py-3.5 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-100">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#16A34A] text-white shadow-xs">
               <CheckCircle2 className="h-5 w-5" />
@@ -482,7 +469,7 @@ export function StudentPortalClient({
               حجوزاتي ({formatArabicNumber(activeBookings.length)})
             </Button>
           </div>
-        </motion.div>
+        </div>
       )}
 
       {/* Primary Section Tabs */}
@@ -499,11 +486,7 @@ export function StudentPortalClient({
             )}
           >
             {activeTab === "book" && (
-              <motion.span
-                layoutId="student-main-tab-pill"
-                transition={TACTILE_SPRING}
-                className="absolute inset-0 rounded-xl bg-[#0A1F44] dark:bg-blue-600"
-              />
+              <span className="absolute inset-0 rounded-xl bg-[#0A1F44] dark:bg-blue-600" />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
               <Sparkles className="h-4 w-4" />
@@ -522,11 +505,7 @@ export function StudentPortalClient({
             )}
           >
             {activeTab === "my-bookings" && (
-              <motion.span
-                layoutId="student-main-tab-pill"
-                transition={TACTILE_SPRING}
-                className="absolute inset-0 rounded-xl bg-[#0A1F44] dark:bg-blue-600"
-              />
+              <span className="absolute inset-0 rounded-xl bg-[#0A1F44] dark:bg-blue-600" />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">
               <CalendarCheck className="h-4 w-4" />

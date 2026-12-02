@@ -1,7 +1,8 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
 import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
@@ -9,6 +10,7 @@ import { GRADE_CODES } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import type {
+  Database,
   LectureVisibility,
   SecretLecturePreviewRpcResult,
   UnlockSecretLectureRpcResult,
@@ -18,6 +20,7 @@ import {
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
 import { getTrackStyle } from "@/lib/design-tokens";
+import { getPublicEnv } from "@/lib/env";
 import { resolveExternalVideoEmbed } from "@/lib/lecture-media";
 
 const publishLectureSchema = z.object({
@@ -515,6 +518,7 @@ export async function publishLectureAction(
   revalidatePath(`/s/${school.slug}/teacher/lectures`);
   revalidatePath(`/s/${school.slug}/lectures`);
   revalidatePath("/lectures");
+  revalidateTag("lectures", "max");
 
   return ok({
     lectureId: inserted.id,
@@ -618,6 +622,7 @@ export async function updateLectureAccessAction(
   revalidatePath(`/s/${school.slug}/teacher/lectures`);
   revalidatePath(`/s/${school.slug}/lectures`);
   revalidatePath("/lectures");
+  revalidateTag("lectures", "max");
 
   return ok({ updated: true });
 }
@@ -673,6 +678,7 @@ export async function deleteLectureAction(
   revalidatePath(`/s/${school.slug}/teacher/lectures`);
   revalidatePath(`/s/${school.slug}/lectures`);
   revalidatePath("/lectures");
+  revalidateTag("lectures", "max");
 
   return ok({ deleted: true });
 }
@@ -1044,14 +1050,132 @@ export async function unlockSecretLectureAction(
   return err("NOT_FOUND", "لا يوجد رابط فيديو مرتبط بهذه المحاضرة.");
 }
 
+const getPublicGlobalLecturesSnapshotCached = unstable_cache(
+  async () => {
+    const env = getPublicEnv();
+    const anonSupabase = createClient<Database>(
+      env.NEXT_PUBLIC_SUPABASE_URL,
+      env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      { auth: { autoRefreshToken: false, persistSession: false } }
+    );
+
+    const { data: sec2Grades } = await anonSupabase
+      .from("academic_grades")
+      .select("id")
+      .eq("code", GRADE_CODES.SEC_2_BACC)
+      .eq("is_active", true);
+    const sec2GradeIds = (sec2Grades ?? []).map((g) => g.id);
+
+    const tracksQuery = anonSupabase
+      .from("academic_tracks")
+      .select("id, school_id, code, icon_key, name_ar, sort_order")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
+    if (sec2GradeIds.length > 0) {
+      tracksQuery.in("grade_id", sec2GradeIds);
+    }
+
+    const [schoolsRes, tracksRes, tsRes, subjectsRes, lecturesRes] =
+      await Promise.all([
+        anonSupabase
+          .from("schools")
+          .select("id, slug, name_ar")
+          .eq("is_active", true)
+          .order("created_at", { ascending: true }),
+        tracksQuery,
+        anonSupabase.from("track_subjects").select("track_id, subject_id"),
+        anonSupabase
+          .from("subjects")
+          .select("id, school_id, name_ar, subject_type")
+          .eq("is_active", true)
+          .order("name_ar"),
+        anonSupabase
+          .from("lectures")
+          .select(
+            `
+            id,
+            school_id,
+            title_ar,
+            description_ar,
+            visibility,
+            subject_id,
+            session_id,
+            teacher_id,
+            duration_minutes,
+            created_at,
+            sessions!lectures_session_id_fkey(title_ar, starts_at),
+            lecture_media(external_video_url)
+          `
+          )
+          .eq("is_published", true)
+          .in("visibility", ["public", "attendees_only"])
+          .order("created_at", { ascending: false })
+          .limit(120),
+      ]);
+
+    const rawLectures = (lecturesRes.data ?? []) as Array<{
+      id: string;
+      school_id: string;
+      title_ar: string;
+      description_ar: string | null;
+      visibility: LectureVisibility;
+      subject_id: string;
+      session_id: string | null;
+      teacher_id: string;
+      duration_minutes: number | null;
+      created_at: string;
+      sessions: { title_ar: string; starts_at: string } | null;
+      lecture_media:
+        | { external_video_url: string | null }
+        | Array<{ external_video_url: string | null }>
+        | null;
+    }>;
+
+    const teacherIds = [...new Set(rawLectures.map((l) => l.teacher_id))];
+    const teacherEntries: Array<[string, string]> = [];
+    if (teacherIds.length > 0) {
+      const [{ data: tpRows }, { data: profRows }] = await Promise.all([
+        anonSupabase
+          .from("teacher_profiles")
+          .select("id, teacher_code, specialty_ar")
+          .in("id", teacherIds),
+        anonSupabase
+          .from("profiles")
+          .select("id, full_name")
+          .in("id", teacherIds),
+      ]);
+      const nameMap = new Map((profRows ?? []).map((p) => [p.id, p.full_name]));
+      for (const row of tpRows ?? []) {
+        const fullName = nameMap.get(row.id);
+        teacherEntries.push([
+          row.id,
+          fullName
+            ? `${fullName} · ${row.specialty_ar}`
+            : `${row.teacher_code} · ${row.specialty_ar}`,
+        ]);
+      }
+    }
+
+    return {
+      schools: schoolsRes.data ?? [],
+      tracks: tracksRes.data ?? [],
+      trackSubjects: tsRes.data ?? [],
+      subjects: subjectsRes.data ?? [],
+      rawLectures,
+      teacherEntries,
+    };
+  },
+  ["lectures:v1:global-snapshot"],
+  { revalidate: 60, tags: ["lectures", "catalog"] }
+);
+
 /**
  * Loads published lectures across ALL active schools for /lectures
- * with unified Baccalaureate Track and Subject filters.
+ * using cached public catalog metadata and live per-user authorization checks.
  */
 export async function getAllSchoolsLecturesCatalog(): Promise<
   ActionResult<GlobalLecturesCatalogData>
 > {
-  const supabase = await createSupabaseServerClient();
   const user = await getAuthenticatedUser();
 
   let userProfile: {
@@ -1063,7 +1187,10 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
   let checkedInSessionIds = new Set<string>();
   let approvedTeacherSchools = new Set<string>();
 
+  const snapshotPromise = getPublicGlobalLecturesSnapshotCached();
+
   if (user) {
+    const supabase = await createSupabaseServerClient();
     const [{ data: profile }, { data: checkedBookings }, { data: memberships }] =
       await Promise.all([
         supabase
@@ -1093,70 +1220,14 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
     );
   }
 
-  const { data: sec2Grades } = await supabase
-    .from("academic_grades")
-    .select("id")
-    .eq("code", "SEC_2_BACC")
-    .eq("is_active", true);
-  const sec2GradeIds = (sec2Grades ?? []).map((g) => g.id);
+  const snapshot = await snapshotPromise;
 
-  const tracksQuery = supabase
-    .from("academic_tracks")
-    .select("id, school_id, code, icon_key, name_ar, sort_order")
-    .eq("is_active", true)
-    .order("sort_order", { ascending: true });
-  if (sec2GradeIds.length > 0) {
-    tracksQuery.in("grade_id", sec2GradeIds);
-  }
-
-  const [schoolsRes, tracksRes, tsRes, subjectsRes, lecturesRes] =
-    await Promise.all([
-      supabase
-        .from("schools")
-        .select("id, slug, name_ar")
-        .eq("is_active", true)
-        .order("created_at", { ascending: true }),
-      tracksQuery,
-      supabase.from("track_subjects").select("track_id, subject_id"),
-      supabase
-        .from("subjects")
-        .select("id, school_id, name_ar, subject_type")
-        .eq("is_active", true)
-        .order("name_ar"),
-      supabase
-        .from("lectures")
-        .select(
-          `
-          id,
-          school_id,
-          title_ar,
-          description_ar,
-          visibility,
-          subject_id,
-          session_id,
-          teacher_id,
-          duration_minutes,
-          created_at,
-          sessions!lectures_session_id_fkey(title_ar, starts_at),
-          lecture_media(external_video_url)
-        `
-        )
-        .eq("is_published", true)
-        .in("visibility", ["public", "attendees_only"])
-        .order("created_at", { ascending: false })
-        .limit(120),
-    ]);
-
-  const schoolMap = new Map(
-    (schoolsRes.data ?? []).map((s) => [s.id, s])
-  );
-  const trackById = new Map(
-    (tracksRes.data ?? []).map((t) => [t.id, t])
-  );
+  const schoolMap = new Map(snapshot.schools.map((s) => [s.id, s]));
+  const trackById = new Map(snapshot.tracks.map((t) => [t.id, t]));
 
   // Canonicalize tracks across schools into the 4 unified Baccalaureate tracks
   const uniqueTracksMap = new Map<string, { code: string; nameAr: string }>();
-  for (const t of tracksRes.data ?? []) {
+  for (const t of snapshot.tracks) {
     const canonicalCode = getTrackStyle(t.code || t.icon_key).code;
     if (!uniqueTracksMap.has(canonicalCode)) {
       uniqueTracksMap.set(canonicalCode, { code: canonicalCode, nameAr: t.name_ar });
@@ -1164,7 +1235,7 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
   }
 
   const trackCodesBySubjectId = new Map<string, Set<string>>();
-  for (const row of tsRes.data ?? []) {
+  for (const row of snapshot.trackSubjects) {
     const t = trackById.get(row.track_id);
     if (!t) continue;
     const canonicalCode = getTrackStyle(t.code || t.icon_key).code;
@@ -1173,16 +1244,14 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
     trackCodesBySubjectId.set(row.subject_id, set);
   }
 
-  const subjectById = new Map(
-    (subjectsRes.data ?? []).map((s) => [s.id, s])
-  );
+  const subjectById = new Map(snapshot.subjects.map((s) => [s.id, s]));
 
   // Pre-populate all active subjects across schools so track + subject filters always appear
   const uniqueSubjectsMap = new Map<
     string,
     { key: string; nameAr: string; trackCodes: Set<string>; isCommonSubject: boolean }
   >();
-  for (const s of subjectsRes.data ?? []) {
+  for (const s of snapshot.subjects) {
     const key = s.name_ar.trim();
     const isCommonSubject = s.subject_type === "common";
     const mapped = trackCodesBySubjectId.get(s.id) ?? new Set<string>();
@@ -1196,48 +1265,8 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
     uniqueSubjectsMap.set(key, existing);
   }
 
-  const rawLectures = (lecturesRes.data ?? []) as Array<{
-    id: string;
-    school_id: string;
-    title_ar: string;
-    description_ar: string | null;
-    visibility: LectureVisibility;
-    subject_id: string;
-    session_id: string | null;
-    teacher_id: string;
-    duration_minutes: number | null;
-    created_at: string;
-    sessions: { title_ar: string; starts_at: string } | null;
-    lecture_media:
-      | { external_video_url: string | null }
-      | Array<{ external_video_url: string | null }>
-      | null;
-  }>;
-
-  const teacherIds = [...new Set(rawLectures.map((l) => l.teacher_id))];
-  const teacherCodeMap = new Map<string, string>();
-  if (teacherIds.length > 0) {
-    const [{ data: tpRows }, { data: profRows }] = await Promise.all([
-      supabase
-        .from("teacher_profiles")
-        .select("id, teacher_code, specialty_ar")
-        .in("id", teacherIds),
-      supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", teacherIds),
-    ]);
-    const nameMap = new Map((profRows ?? []).map((p) => [p.id, p.full_name]));
-    for (const row of tpRows ?? []) {
-      const fullName = nameMap.get(row.id);
-      teacherCodeMap.set(
-        row.id,
-        fullName
-          ? `${fullName} · ${row.specialty_ar}`
-          : `${row.teacher_code} · ${row.specialty_ar}`
-      );
-    }
-  }
+  const rawLectures = snapshot.rawLectures;
+  const teacherCodeMap = new Map<string, string>(snapshot.teacherEntries);
 
   const isSuper = isVerifiedSuperAdmin(userProfile);
 
