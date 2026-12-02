@@ -78,8 +78,8 @@ BEGIN
   INSERT INTO public.academic_tracks (
     id, school_id, grade_id, code, name_ar, name_en, color_hex, icon_key, sort_order, is_active
   ) VALUES
-    (v_track_eng, v_school_id, v_grade_id, 'ENG_TRACK', 'مسار الهندسة', 'Engineering Track', '#2563EB', 'cpu', 1, true),
-    (v_track_med, v_school_id, v_grade_id, 'MED_TRACK', 'مسار طب وعلوم الحياة', 'Medicine & Life Sciences Track', '#059669', 'microscope', 2, true),
+    (v_track_eng, v_school_id, v_grade_id, 'ENG_TRACK', 'مسار الهندسة وعلوم الحاسب', 'Engineering & Computer Science Track', '#2563EB', 'cpu', 1, true),
+    (v_track_med, v_school_id, v_grade_id, 'MED_TRACK', 'مسار الطب وعلوم الحياة', 'Medicine & Life Sciences Track', '#059669', 'microscope', 2, true),
     (v_track_bus, v_school_id, v_grade_id, 'BUS_TRACK', 'مسار الأعمال', 'Business Track', '#D97706', 'briefcase', 3, true),
     (v_track_art, v_school_id, v_grade_id, 'ART_TRACK', 'مسار الآداب والفنون', 'Arts & Humanities Track', '#7C3AED', 'book-open', 4, true)
   ON CONFLICT (school_id, grade_id, code) DO UPDATE SET
@@ -91,41 +91,45 @@ BEGIN
   SELECT id INTO v_track_bus FROM public.academic_tracks WHERE school_id = v_school_id AND grade_id = v_grade_id AND code = 'BUS_TRACK';
   SELECT id INTO v_track_art FROM public.academic_tracks WHERE school_id = v_school_id AND grade_id = v_grade_id AND code = 'ART_TRACK';
 
-  -- 4. Baccalaureate Subjects
+  -- 4. Official 2026/2027 2nd Secondary Baccalaureate Subjects (400 graded marks: 3 shared + 1 chosen specialization)
   INSERT INTO public.subjects (
     id, school_id, grade_id, code, name_ar, name_en, subject_type, elective_group_code, color_hex, is_active
   ) VALUES
-    (v_subj_arabic,  v_school_id, v_grade_id, 'ARABIC_LANG',        'اللغة العربية',     'Arabic Language',      'common',         NULL,          '#1E3A8A', true),
-    (v_subj_english, v_school_id, v_grade_id, 'ENGLISH_LANG',       'اللغة الإنجليزية',  'English Language',     'common',         NULL,          '#0284C7', true),
-    (v_subj_history, v_school_id, v_grade_id, 'HISTORY',            'التاريخ',           'History',              'common',         NULL,          '#B45309', true),
-    (v_subj_finance, v_school_id, v_grade_id, 'FINANCIAL_LITERACY', 'الثقافة المالية',   'Financial Literacy',   'common',         NULL,          '#047857', true),
-    (v_subj_prog,    v_school_id, v_grade_id, 'PROGRAMMING_CS',     'برمجة',             'Programming & CS',     'track_core',     NULL,          '#2563EB', true),
-    (v_subj_chem,    v_school_id, v_grade_id, 'CHEMISTRY',          'كيمياء',            'Chemistry',            'track_core',     NULL,          '#059669', true),
-    (v_subj_math,    v_school_id, v_grade_id, 'MATHEMATICS',        'رياضيات',           'Mathematics',          'track_core',     NULL,          '#1D4ED8', true),
-    (v_subj_phys,    v_school_id, v_grade_id, 'PHYSICS',            'فيزياء',            'Physics',              'track_core',     NULL,          '#0F766E', true),
-    (v_subj_biz,     v_school_id, v_grade_id, 'BUSINESS_ADMIN',     'إدارة أعمال',       'Business Admin',       'track_core',     NULL,          '#D97706', true),
-    (v_subj_acct,    v_school_id, v_grade_id, 'ACCOUNTING',         'محاسبة',            'Accounting',           'track_core',     NULL,          '#B45309', true),
-    (v_subj_psych,   v_school_id, v_grade_id, 'PSYCHOLOGY',         'علم نفس',           'Psychology',           'track_core',     NULL,          '#7C3AED', true),
-    (v_subj_ital,    v_school_id, v_grade_id, 'SECOND_LANG_IT',     'اللغة الإيطالية',   'Italian (2nd Lang)',   'track_elective', 'SECOND_LANG', '#6D28D9', true),
-    (v_subj_fren,    v_school_id, v_grade_id, 'SECOND_LANG_FR',     'اللغة الفرنسية',    'French (2nd Lang)',    'track_elective', 'SECOND_LANG', '#4338CA', true),
-    (v_subj_germ,    v_school_id, v_grade_id, 'SECOND_LANG_DE',     'اللغة الألمانية',   'German (2nd Lang)',    'track_elective', 'SECOND_LANG', '#3730A3', true)
+    (v_subj_arabic,  v_school_id, v_grade_id, 'ARABIC_LANG',        'اللغة العربية',               'Arabic Language',           'common',         NULL,          '#1E3A8A', true),
+    (v_subj_english, v_school_id, v_grade_id, 'ENGLISH_LANG',       'اللغة الأجنبية الأولى',        'First Foreign Language',    'common',         NULL,          '#0284C7', true),
+    (v_subj_history, v_school_id, v_grade_id, 'HISTORY',            'التاريخ المصري',              'Egyptian History',          'common',         NULL,          '#B45309', true),
+    (v_subj_finance, v_school_id, v_grade_id, 'FINANCIAL_LITERACY', 'الثقافة المالية',             'Financial Literacy',        'common',         'NON_GRADED',  '#047857', true),
+    (gen_random_uuid(), v_school_id, v_grade_id, 'PHYSICAL_EDUCATION', 'التربية الرياضية',         'Physical Education',        'common',         'NON_GRADED',  '#0D9488', true),
+    (v_subj_prog,    v_school_id, v_grade_id, 'PROGRAMMING_CS',     'البرمجة والذكاء الاصطناعي',  'Programming & AI',          'track_elective', 'TRACK_SPEC',  '#2563EB', true),
+    (v_subj_chem,    v_school_id, v_grade_id, 'CHEMISTRY',          'الكيمياء',                    'Chemistry',                 'track_elective', 'TRACK_SPEC',  '#059669', true),
+    (v_subj_math,    v_school_id, v_grade_id, 'MATHEMATICS',        'الرياضيات',                   'Mathematics',               'track_elective', 'TRACK_SPEC',  '#1D4ED8', true),
+    (v_subj_phys,    v_school_id, v_grade_id, 'PHYSICS',            'الفيزياء',                    'Physics',                   'track_elective', 'TRACK_SPEC',  '#0F766E', true),
+    (v_subj_biz,     v_school_id, v_grade_id, 'BUSINESS_ADMIN',     'إدارة الأعمال',               'Business Administration',   'track_elective', 'TRACK_SPEC',  '#D97706', true),
+    (v_subj_acct,    v_school_id, v_grade_id, 'ACCOUNTING',         'المحاسبة',                    'Accounting',                'track_elective', 'TRACK_SPEC',  '#B45309', true),
+    (v_subj_psych,   v_school_id, v_grade_id, 'PSYCHOLOGY',         'علم النفس',                   'Psychology',                'track_elective', 'TRACK_SPEC',  '#7C3AED', true),
+    (v_subj_ital,    v_school_id, v_grade_id, 'SECOND_LANG_IT',     'اللغة الإيطالية',             'Italian (2nd Lang)',        'track_elective', 'SECOND_LANG', '#6D28D9', true),
+    (v_subj_fren,    v_school_id, v_grade_id, 'SECOND_LANG_FR',     'اللغة الفرنسية',              'French (2nd Lang)',         'track_elective', 'SECOND_LANG', '#4338CA', true),
+    (v_subj_germ,    v_school_id, v_grade_id, 'SECOND_LANG_DE',     'اللغة الألمانية',             'German (2nd Lang)',         'track_elective', 'SECOND_LANG', '#3730A3', true)
   ON CONFLICT (school_id, code) DO UPDATE SET
     name_ar = EXCLUDED.name_ar,
-    subject_type = EXCLUDED.subject_type;
+    subject_type = EXCLUDED.subject_type,
+    elective_group_code = EXCLUDED.elective_group_code;
 
   -- 5. Track Subject Map
-  INSERT INTO public.track_subjects (school_id, track_id, subject_id) VALUES
-    (v_school_id, v_track_eng, v_subj_prog),
-    (v_school_id, v_track_eng, v_subj_chem),
-    (v_school_id, v_track_med, v_subj_math),
-    (v_school_id, v_track_med, v_subj_phys),
-    (v_school_id, v_track_bus, v_subj_biz),
-    (v_school_id, v_track_bus, v_subj_acct),
-    (v_school_id, v_track_art, v_subj_psych),
-    (v_school_id, v_track_art, v_subj_ital),
-    (v_school_id, v_track_art, v_subj_fren),
-    (v_school_id, v_track_art, v_subj_germ)
-  ON CONFLICT (track_id, subject_id) DO NOTHING;
+  INSERT INTO public.track_subjects (school_id, track_id, subject_id, is_mandatory, elective_group_code) VALUES
+    (v_school_id, v_track_eng, v_subj_prog, false, 'TRACK_SPEC'),
+    (v_school_id, v_track_eng, v_subj_chem, false, 'TRACK_SPEC'),
+    (v_school_id, v_track_med, v_subj_math, false, 'TRACK_SPEC'),
+    (v_school_id, v_track_med, v_subj_phys, false, 'TRACK_SPEC'),
+    (v_school_id, v_track_bus, v_subj_biz, false, 'TRACK_SPEC'),
+    (v_school_id, v_track_bus, v_subj_acct, false, 'TRACK_SPEC'),
+    (v_school_id, v_track_art, v_subj_psych, false, 'TRACK_SPEC'),
+    (v_school_id, v_track_art, v_subj_ital, false, 'SECOND_LANG'),
+    (v_school_id, v_track_art, v_subj_fren, false, 'SECOND_LANG'),
+    (v_school_id, v_track_art, v_subj_germ, false, 'SECOND_LANG')
+  ON CONFLICT (track_id, subject_id) DO UPDATE SET
+    is_mandatory = EXCLUDED.is_mandatory,
+    elective_group_code = EXCLUDED.elective_group_code;
 
   -- 6. Physical Lecture Halls
   INSERT INTO public.halls (

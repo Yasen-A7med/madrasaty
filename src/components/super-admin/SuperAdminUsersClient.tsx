@@ -36,6 +36,7 @@ interface UserDraft {
   readonly schoolId: string;
   readonly specialtyAr: string;
   readonly trackId: string;
+  readonly selectedElectiveSubjectId: string;
   readonly isActive: boolean;
 }
 
@@ -60,6 +61,7 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
       schoolId: u.schoolId ?? "",
       specialtyAr: u.specialtyAr ?? "",
       trackId: u.trackId ?? "",
+      selectedElectiveSubjectId: u.selectedElectiveSubjectId ?? "",
       isActive: u.isActive,
     };
   };
@@ -73,16 +75,22 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
     const nextSchoolId = patch.schoolId !== undefined ? patch.schoolId : prev.schoolId;
     const schoolObj = data.schools.find((s) => s.id === nextSchoolId);
     const rawTrackId = patch.trackId !== undefined ? patch.trackId : prev.trackId;
-    const validTrackId =
-      schoolObj && schoolObj.tracks.some((t) => t.id === rawTrackId)
-        ? rawTrackId
-        : "";
+    const validTrack = schoolObj?.tracks.find((t) => t.id === rawTrackId) ?? null;
+    const rawElective =
+      patch.selectedElectiveSubjectId !== undefined
+        ? patch.selectedElectiveSubjectId
+        : prev.selectedElectiveSubjectId;
+    const validElective =
+      validTrack && validTrack.electives.some((el) => el.id === rawElective)
+        ? rawElective
+        : (validTrack?.electives[0]?.id ?? "");
 
     const nextDraft: UserDraft = {
       role: patch.role ?? prev.role,
       schoolId: nextSchoolId,
       specialtyAr: patch.specialtyAr !== undefined ? patch.specialtyAr : prev.specialtyAr,
-      trackId: validTrackId,
+      trackId: validTrack?.id ?? "",
+      selectedElectiveSubjectId: validElective,
       isActive: patch.isActive !== undefined ? patch.isActive : prev.isActive,
     };
     setDrafts((curr) => ({
@@ -103,6 +111,8 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
         isActive: d.isActive,
         specialtyAr: d.role === "teacher" ? (d.specialtyAr.trim() || null) : null,
         trackId: d.role === "student" ? (d.trackId || null) : null,
+        selectedElectiveSubjectId:
+          d.role === "student" ? (d.selectedElectiveSubjectId || null) : null,
       });
       if (!res.ok) {
         toast({ title: "تعذر التحديث", description: res.error.message, variant: "error" });
@@ -269,32 +279,58 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
                         onChange={(e) =>
                           updateDraft(u.id, u, { specialtyAr: e.target.value })
                         }
-                        placeholder="التخصص (مثال: برمجة)"
+                        placeholder="التخصص (مثال: الفيزياء)"
                         aria-label={`تخصص ${u.fullName}`}
-                        className="min-h-[44px] w-[170px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                        className="min-h-[44px] w-[170px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                       />
                     )}
 
                     {d.role === "student" && (
-                      <select
-                        value={d.trackId}
-                        onChange={(e) =>
-                          updateDraft(u.id, u, { trackId: e.target.value })
-                        }
-                        disabled={!d.schoolId}
-                        aria-label={`مسار ${u.fullName}`}
-                        className="min-h-[44px] max-w-[190px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium disabled:opacity-50"
-                      >
-                        <option value="">اختر المسار</option>
-                        {(
-                          data.schools.find((s) => s.id === d.schoolId)?.tracks ??
-                          []
-                        ).map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.nameAr}
-                          </option>
-                        ))}
-                      </select>
+                      <>
+                        <select
+                          value={d.trackId}
+                          onChange={(e) =>
+                            updateDraft(u.id, u, { trackId: e.target.value })
+                          }
+                          disabled={!d.schoolId}
+                          aria-label={`مسار ${u.fullName}`}
+                          className="min-h-[44px] max-w-[190px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base font-medium disabled:opacity-50"
+                        >
+                          <option value="">اختر المسار</option>
+                          {(
+                            data.schools.find((s) => s.id === d.schoolId)?.tracks ??
+                            []
+                          ).map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.nameAr}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          value={d.selectedElectiveSubjectId}
+                          onChange={(e) =>
+                            updateDraft(u.id, u, {
+                              selectedElectiveSubjectId: e.target.value,
+                            })
+                          }
+                          disabled={!d.trackId}
+                          aria-label={`مادة تخصص ${u.fullName}`}
+                          className="min-h-[44px] max-w-[190px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base font-medium disabled:opacity-50"
+                        >
+                          <option value="">المادة التخصصية</option>
+                          {(
+                            data.schools
+                              .find((s) => s.id === d.schoolId)
+                              ?.tracks.find((t) => t.id === d.trackId)?.electives ??
+                            []
+                          ).map((el) => (
+                            <option key={el.id} value={el.id}>
+                              {el.nameAr}
+                            </option>
+                          ))}
+                        </select>
+                      </>
                     )}
 
                     <button

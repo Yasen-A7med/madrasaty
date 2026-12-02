@@ -190,47 +190,47 @@ export async function fetchSchoolCatalogBySlug(
 
 const getActiveSchoolsCached = unstable_cache(
   async () => fetchActiveSchools(createStatelessCatalogClient()),
-  ["catalog:schools:active"],
+  ["catalog:v2:schools:active"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "schools"] }
 );
 
 const getSchoolBySlugCached = unstable_cache(
   async (slug: string) => fetchSchoolBySlug(createStatelessCatalogClient(), slug),
-  ["catalog:school:by-slug"],
+  ["catalog:v2:school:by-slug"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "schools"] }
 );
 
 const getAcademicGradesCached = unstable_cache(
   async (schoolId: string) =>
     fetchAcademicGradesBySchool(createStatelessCatalogClient(), schoolId),
-  ["catalog:academic-grades:by-school"],
+  ["catalog:v2:academic-grades:by-school"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "academic_grades"] }
 );
 
 const getAcademicTracksCached = unstable_cache(
   async (schoolId: string, gradeId?: string) =>
     fetchAcademicTracks(createStatelessCatalogClient(), schoolId, gradeId),
-  ["catalog:academic-tracks:by-school"],
+  ["catalog:v2:academic-tracks:by-school"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "academic_tracks"] }
 );
 
 const getSubjectsCached = unstable_cache(
   async (schoolId: string, gradeId?: string) =>
     fetchSubjects(createStatelessCatalogClient(), schoolId, gradeId),
-  ["catalog:subjects:by-school"],
+  ["catalog:v2:subjects:by-school"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "subjects"] }
 );
 
 const getTrackSubjectsCached = unstable_cache(
   async (schoolId: string) =>
     fetchTrackSubjectsBySchool(createStatelessCatalogClient(), schoolId),
-  ["catalog:track-subjects:by-school"],
+  ["catalog:v2:track-subjects:by-school"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "track_subjects"] }
 );
 
 const getSchoolCatalogBySlugCached = unstable_cache(
   async (slug: string) => fetchSchoolCatalogBySlug(createStatelessCatalogClient(), slug),
-  ["catalog:bundle:by-slug"],
+  ["catalog:v2:bundle:by-slug"],
   {
     revalidate: CATALOG_REVALIDATE_SECONDS,
     tags: [

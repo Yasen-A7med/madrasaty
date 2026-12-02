@@ -45,6 +45,7 @@ export interface StudentPortalEnrollment {
   readonly trackNameAr: string;
   readonly gradeNameAr: string;
   readonly selectedElectiveSubjectId: string | null;
+  readonly selectedSpecializationNameAr: string | null;
   readonly isActive: boolean;
 }
 
@@ -52,6 +53,7 @@ export interface StudentPortalSession {
   readonly id: string;
   readonly subjectId: string;
   readonly isEligible: boolean;
+  readonly isNonGraded: boolean;
   readonly titleAr: string;
   readonly startsAt: string;
   readonly endsAt: string;
@@ -81,6 +83,7 @@ export interface StudentPortalBooking {
   readonly meetingUrl: string | null;
   readonly hallNameAr: string;
   readonly subjectNameAr: string;
+  readonly isNonGraded: boolean;
   readonly teacherSpecialtyAr: string;
 }
 
@@ -219,7 +222,7 @@ export async function getStudentPortalData(
     baccGrade
       ? supabase
           .from("subjects")
-          .select("id, school_id, grade_id, code, name_ar, name_en, subject_type, is_active")
+          .select("id, school_id, grade_id, code, name_ar, name_en, subject_type, elective_group_code, is_active")
           .eq("school_id", school.id)
           .eq("grade_id", baccGrade.id)
           .eq("is_active", true)
@@ -242,7 +245,7 @@ export async function getStudentPortalData(
         id, subject_id, title_ar, starts_at, ends_at, max_capacity, booked_seats_count, status,
         delivery_mode, meeting_url,
         halls!sessions_hall_id_fkey ( name_ar ),
-        subjects!sessions_subject_id_fkey ( name_ar, grade_id ),
+        subjects!sessions_subject_id_fkey ( name_ar, grade_id, elective_group_code ),
         teacher_profiles!sessions_teacher_id_fkey ( specialty_ar )
       `)
       .eq("school_id", school.id)
@@ -258,7 +261,7 @@ export async function getStudentPortalData(
             sessions!bookings_session_id_fkey (
               title_ar, starts_at, ends_at, delivery_mode, meeting_url,
               halls!sessions_hall_id_fkey ( name_ar ),
-              subjects!sessions_subject_id_fkey ( name_ar ),
+              subjects!sessions_subject_id_fkey ( name_ar, elective_group_code ),
               teacher_profiles!sessions_teacher_id_fkey ( specialty_ar )
             )
           `)
@@ -288,6 +291,9 @@ export async function getStudentPortalData(
   if (enrollmentRow) {
     const gradeMeta = enrollmentRow.academic_grades as unknown as { name_ar: string } | null;
     const trackMeta = enrollmentRow.academic_tracks as unknown as { name_ar: string } | null;
+    const chosenSpec = (subjectRows ?? []).find(
+      (s) => s.id === enrollmentRow.selected_elective_subject_id
+    );
 
     enrollment = {
       id: enrollmentRow.id,
@@ -296,6 +302,7 @@ export async function getStudentPortalData(
       trackNameAr: trackMeta?.name_ar ?? "",
       gradeNameAr: gradeMeta?.name_ar ?? "",
       selectedElectiveSubjectId: enrollmentRow.selected_elective_subject_id,
+      selectedSpecializationNameAr: chosenSpec?.name_ar ?? null,
       isActive: enrollmentRow.is_active,
     };
 
@@ -308,11 +315,14 @@ export async function getStudentPortalData(
         trackId: ts.track_id,
         subjectId: ts.subject_id,
         isElective: !ts.is_mandatory,
-        electiveGroup: ts.elective_group_code,
+        electiveGroup: ts.elective_group_code ?? "TRACK_SPEC",
       }));
 
     const selectedElectives: Record<string, string> = enrollmentRow.selected_elective_subject_id
-      ? { SECOND_LANG: enrollmentRow.selected_elective_subject_id }
+      ? {
+          TRACK_SPEC: enrollmentRow.selected_elective_subject_id,
+          SECOND_LANG: enrollmentRow.selected_elective_subject_id,
+        }
       : {};
 
     const domainEnrollment = {
@@ -374,7 +384,10 @@ export async function getStudentPortalData(
     .filter((row) => baccSubjectIds.size === 0 || baccSubjectIds.has(row.subject_id))
     .map((row) => {
       const hall = row.halls as unknown as { name_ar: string } | null;
-      const subject = row.subjects as unknown as { name_ar: string } | null;
+      const subject = row.subjects as unknown as {
+        name_ar: string;
+        elective_group_code: string | null;
+      } | null;
       const teacher = row.teacher_profiles as unknown as { specialty_ar: string } | null;
       const deliveryMode = row.delivery_mode ?? "in_person";
       const canSeeMeetingUrl = isPrivilegedViewer || confirmedSessionIds.has(row.id);
@@ -383,6 +396,7 @@ export async function getStudentPortalData(
         id: row.id,
         subjectId: row.subject_id,
         isEligible: eligibleSet.has(row.subject_id),
+        isNonGraded: subject?.elective_group_code === "NON_GRADED",
         titleAr: row.title_ar,
         startsAt: row.starts_at,
         endsAt: row.ends_at,
@@ -406,7 +420,7 @@ export async function getStudentPortalData(
       delivery_mode: "in_person" | "online";
       meeting_url: string | null;
       halls: { name_ar: string } | null;
-      subjects: { name_ar: string } | null;
+      subjects: { name_ar: string; elective_group_code: string | null } | null;
       teacher_profiles: { specialty_ar: string } | null;
     } | null;
     const deliveryMode = sess?.delivery_mode ?? "in_person";
@@ -431,6 +445,7 @@ export async function getStudentPortalData(
           ? "بث مباشر أونلاين"
           : (sess?.halls?.name_ar ?? ""),
       subjectNameAr: sess?.subjects?.name_ar ?? "",
+      isNonGraded: sess?.subjects?.elective_group_code === "NON_GRADED",
       teacherSpecialtyAr: sess?.teacher_profiles?.specialty_ar ?? "معلم المادة",
     };
   });

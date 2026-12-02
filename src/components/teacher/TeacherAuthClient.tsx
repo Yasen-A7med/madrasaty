@@ -439,12 +439,30 @@ export function TeacherAuthClient({
                 <Input
                   label="التخصص"
                   required
-                  placeholder="الفيزياء"
+                  list="bacc-official-subjects"
+                  placeholder="مثال: البرمجة والذكاء الاصطناعي"
                   value={specialtyAr}
                   onChange={(e) => setSpecialtyAr(e.target.value)}
                   startAdornment={<BookOpen className="h-5 w-5" />}
                   disabled={loading}
                 />
+                <datalist id="bacc-official-subjects">
+                  <option value="اللغة العربية" />
+                  <option value="اللغة الأجنبية الأولى" />
+                  <option value="التاريخ المصري" />
+                  <option value="الفيزياء" />
+                  <option value="الرياضيات" />
+                  <option value="الكيمياء" />
+                  <option value="البرمجة والذكاء الاصطناعي" />
+                  <option value="المحاسبة" />
+                  <option value="إدارة الأعمال" />
+                  <option value="علم النفس" />
+                  <option value="اللغة الفرنسية" />
+                  <option value="اللغة الألمانية" />
+                  <option value="اللغة الإيطالية" />
+                  <option value="الثقافة المالية" />
+                  <option value="التربية الرياضية" />
+                </datalist>
               </div>
 
               <Input

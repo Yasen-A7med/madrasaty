@@ -1493,6 +1493,7 @@ export interface Database {
           p_is_active?: boolean;
           p_specialty_ar?: string | null;
           p_track_id?: string | null;
+          p_selected_elective_subject_id?: string | null;
         };
         Returns: {
           readonly ok: boolean;

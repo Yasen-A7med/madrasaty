@@ -24,7 +24,7 @@ import {
   updateAccountSettingsAction,
   type AccountSettingsData,
 } from "@/application/account/actions";
-import { TrackArtwork } from "@/components/brand/TrackIcon";
+import { TrackSpecializationPicker } from "@/components/academic/TrackSpecializationPicker";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonVariants } from "@/components/ui/Button";
@@ -32,7 +32,6 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { getUserRoleLabel } from "@/lib/formatters";
-import { cn } from "@/lib/utils";
 
 export interface AccountSettingsClientProps {
   readonly data: AccountSettingsData;
@@ -291,53 +290,17 @@ export function AccountSettingsClient({
               </div>
 
               {activeSchool && (
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-bold text-[var(--text-primary)]">
-                    مسار الصف الثاني الثانوي — البكالوريا المصرية
-                  </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {activeSchool.tracks.map((t) => {
-                      const selected = t.id === trackId;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => setTrackId(t.id)}
-                          className={cn(
-                            "flex cursor-pointer items-center gap-3 rounded-2xl border p-3 text-right transition-all",
-                            selected
-                              ? "border-[#2563EB] bg-[#EEF5FF] ring-2 ring-[#2563EB]/25 dark:border-blue-400 dark:bg-blue-500/18"
-                              : "border-[var(--border-hairline)] bg-[var(--bg-sunken)] hover:border-[#2563EB]/45"
-                          )}
-                        >
-                          <TrackArtwork trackCode={t.code} size="sm" />
-                          <span className="text-sm font-bold text-[var(--text-primary)]">
-                            {t.nameAr}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {activeTrack && activeTrack.electives.length > 0 && (
-                <div className="flex flex-col gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-500/35 dark:bg-indigo-500/10">
-                  <label className="text-sm font-bold text-indigo-950 dark:text-indigo-200">
-                    اللغة الأجنبية الثانية
-                  </label>
-                  <select
-                    value={electiveId}
-                    onChange={(e) => setElectiveId(e.target.value)}
-                    className="min-h-[46px] w-full rounded-xl border border-indigo-300 bg-[var(--bg-surface)] px-3.5 text-sm font-semibold text-[var(--text-primary)]"
-                  >
-                    {activeTrack.electives.map((el) => (
-                      <option key={el.id} value={el.id}>
-                        {el.nameAr}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <TrackSpecializationPicker
+                  tracks={activeSchool.tracks}
+                  trackId={trackId}
+                  electiveId={electiveId}
+                  onTrackChange={(nextId) => {
+                    setTrackId(nextId);
+                    const nextTrack = activeSchool.tracks.find((t) => t.id === nextId);
+                    setElectiveId(nextTrack?.electives[0]?.id ?? "");
+                  }}
+                  onElectiveChange={setElectiveId}
+                />
               )}
             </>
           )}

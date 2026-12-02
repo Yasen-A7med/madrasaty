@@ -1,11 +1,20 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, unstable_cache } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
+import type { Database, UserRole } from "@/infrastructure/supabase/database.types";
 import { getAuthenticatedUser } from "@/infrastructure/supabase/server";
-import type { UserRole } from "@/infrastructure/supabase/database.types";
+import { getPublicEnv } from "@/lib/env";
+
+export interface AccountTrackElectiveItem {
+  readonly id: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly electiveGroupCode: string | null;
+}
 
 export interface AccountSchoolCatalogItem {
   readonly id: string;
@@ -17,7 +26,7 @@ export interface AccountSchoolCatalogItem {
     readonly id: string;
     readonly code: string;
     readonly nameAr: string;
-    readonly electives: readonly { readonly id: string; readonly nameAr: string }[];
+    readonly electives: readonly AccountTrackElectiveItem[];
   }[];
 }
 
@@ -67,87 +76,109 @@ const updatePasswordSchema = z
     path: ["confirmPassword"],
   });
 
+const fetchBaccalaureateRegistrationCatalogCached = unstable_cache(
+  async (): Promise<readonly AccountSchoolCatalogItem[]> => {
+    const env = getPublicEnv();
+    const supabase = createClient<Database>(
+      env.NEXT_PUBLIC_SUPABASE_URL,
+      env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      { auth: { autoRefreshToken: false, persistSession: false } }
+    );
+
+    const [schoolsRes, gradesRes, tracksRes, tsRes] = await Promise.all([
+      supabase
+        .from("schools")
+        .select("id, slug, name_ar, governorate")
+        .eq("is_active", true)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("academic_grades")
+        .select("id, school_id, code")
+        .eq("code", GRADE_CODES.SEC_2_BACC)
+        .eq("is_active", true),
+      supabase
+        .from("academic_tracks")
+        .select("id, school_id, grade_id, code, name_ar, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true }),
+      supabase
+        .from("track_subjects")
+        .select(
+          "track_id, subject_id, elective_group_code, subjects!track_subjects_subject_id_fkey ( id, code, name_ar, subject_type, elective_group_code, is_active )"
+        ),
+    ]);
+
+    const gradeBySchool = new Map<string, string>();
+    for (const g of gradesRes.data ?? []) {
+      gradeBySchool.set(g.school_id, g.id);
+    }
+
+    const electivesByTrack = new Map<string, AccountTrackElectiveItem[]>();
+    for (const row of tsRes.data ?? []) {
+      const subj = row.subjects as unknown as {
+        id: string;
+        code: string;
+        name_ar: string;
+        subject_type: string;
+        elective_group_code: string | null;
+        is_active: boolean;
+      } | null;
+      if (!subj || !subj.is_active || subj.subject_type !== "track_elective") {
+        continue;
+      }
+      const list = electivesByTrack.get(row.track_id) ?? [];
+      list.push({
+        id: subj.id,
+        code: subj.code,
+        nameAr: subj.name_ar,
+        electiveGroupCode: subj.elective_group_code ?? row.elective_group_code ?? null,
+      });
+      electivesByTrack.set(row.track_id, list);
+    }
+
+    const results: AccountSchoolCatalogItem[] = [];
+    for (const school of schoolsRes.data ?? []) {
+      const baccGradeId = gradeBySchool.get(school.id);
+      if (!baccGradeId) continue;
+
+      const schoolTracks = (tracksRes.data ?? [])
+        .filter((t) => t.school_id === school.id && t.grade_id === baccGradeId)
+        .map((t) => ({
+          id: t.id,
+          code: t.code,
+          nameAr: t.name_ar,
+          electives: electivesByTrack.get(t.id) ?? [],
+        }));
+
+      if (schoolTracks.length === 0) continue;
+
+      results.push({
+        id: school.id,
+        slug: school.slug,
+        nameAr: school.name_ar,
+        governorate: school.governorate,
+        baccGradeId,
+        tracks: schoolTracks,
+      });
+    }
+
+    return results;
+  },
+  ["bacc-registration-catalog"],
+  {
+    revalidate: 120,
+    tags: ["catalog", "schools", "academic_tracks", "subjects", "track_subjects"],
+  }
+);
+
 /**
- * Loads all active SEC_2_BACC schools, tracks, and 2nd-language electives
- * for both student registration and Account Settings without exposing non-Baccalaureate grades.
+ * Loads all active SEC_2_BACC schools, tracks, and single specialized elective options
+ * for student registration and Account Settings without exposing non-Baccalaureate grades.
  */
 export async function listBaccalaureateRegistrationCatalog(): Promise<
   readonly AccountSchoolCatalogItem[]
 > {
-  const { createSupabaseServerClient } = await import("@/infrastructure/supabase/server");
-  const supabase = await createSupabaseServerClient();
-
-  const [schoolsRes, gradesRes, tracksRes, tsRes] = await Promise.all([
-    supabase
-      .from("schools")
-      .select("id, slug, name_ar, governorate")
-      .eq("is_active", true)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("academic_grades")
-      .select("id, school_id, code")
-      .eq("code", GRADE_CODES.SEC_2_BACC)
-      .eq("is_active", true),
-    supabase
-      .from("academic_tracks")
-      .select("id, school_id, grade_id, code, name_ar, sort_order")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("track_subjects")
-      .select(
-        "track_id, subject_id, subjects!track_subjects_subject_id_fkey ( id, name_ar, subject_type, is_active )"
-      ),
-  ]);
-
-  const gradeBySchool = new Map<string, string>();
-  for (const g of gradesRes.data ?? []) {
-    gradeBySchool.set(g.school_id, g.id);
-  }
-
-  const electivesByTrack = new Map<string, { id: string; nameAr: string }[]>();
-  for (const row of tsRes.data ?? []) {
-    const subj = row.subjects as unknown as {
-      id: string;
-      name_ar: string;
-      subject_type: string;
-      is_active: boolean;
-    } | null;
-    if (!subj || !subj.is_active || subj.subject_type !== "track_elective") {
-      continue;
-    }
-    const list = electivesByTrack.get(row.track_id) ?? [];
-    list.push({ id: subj.id, nameAr: subj.name_ar });
-    electivesByTrack.set(row.track_id, list);
-  }
-
-  const results: AccountSchoolCatalogItem[] = [];
-  for (const school of schoolsRes.data ?? []) {
-    const baccGradeId = gradeBySchool.get(school.id);
-    if (!baccGradeId) continue;
-
-    const schoolTracks = (tracksRes.data ?? [])
-      .filter((t) => t.school_id === school.id && t.grade_id === baccGradeId)
-      .map((t) => ({
-        id: t.id,
-        code: t.code,
-        nameAr: t.name_ar,
-        electives: electivesByTrack.get(t.id) ?? [],
-      }));
-
-    if (schoolTracks.length === 0) continue;
-
-    results.push({
-      id: school.id,
-      slug: school.slug,
-      nameAr: school.name_ar,
-      governorate: school.governorate,
-      baccGradeId,
-      tracks: schoolTracks,
-    });
-  }
-
-  return results;
+  return fetchBaccalaureateRegistrationCatalogCached();
 }
 
 /**

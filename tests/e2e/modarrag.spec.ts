@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
 const SCHOOL_SLUG = "ali-bin-abi-talib";
-const PARTNER_SCHOOL_SLUG = "cairo-bacc";
 
 async function assertCleanLayout(page: Page, label: string) {
   await page.evaluate(async () => {
@@ -79,9 +78,14 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
     await expect(page.getByRole("heading", { name: "المدارس" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "مسارات البكالوريا" })).toBeVisible();
 
-    // Ensure tutorial fluff is completely gone
+    // Ensure tutorial fluff & outdated curriculum myths are completely gone
     await expect(page.getByText("خطوة 1")).toHaveCount(0);
     await expect(page.getByText("دخول تجريبي")).toHaveCount(0);
+    await expect(page.getByText("التربية الدينية")).toHaveCount(0);
+    await expect(page.getByText("+ لغة ثانية")).toHaveCount(0);
+    await expect(page.getByText(/المجموع ٤٠٠ درجة/)).toBeVisible();
+    await expect(page.getByText("البرمجة والذكاء الاصطناعي")).toBeVisible();
+    await expect(page.getByText("أو").first()).toBeVisible();
 
     const searchInput = page.getByPlaceholder("ابحث باسم المدرسة أو المحافظة...");
     await expect(searchInput).toBeVisible();
@@ -99,7 +103,9 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
       await page.getByRole("button", { name: /التبديل للوضع الفاتح/ }).first().click();
     }
 
-    // Mobile Landing
+    // Mobile 360px & 390px Landing QA
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertCleanLayout(page, "Landing Mobile 360");
     await page.setViewportSize({ width: 390, height: 844 });
     await assertCleanLayout(page, "Landing Mobile 390");
 
@@ -131,15 +137,29 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
     await expect(page.getByRole("link", { name: "حساب طالب" })).toBeVisible();
     await assertCleanLayout(page, "Login Clean");
 
-    // Register: strictly 2nd Secondary Baccalaureate w/ Track
+    // Register: strictly 2nd Secondary Baccalaureate w/ Track + 1 Specialized Subject
     await page.goto("/register");
     await expect(page.getByRole("heading", { name: "حساب طالب جديد" })).toBeVisible();
     await expect(
       page.getByText(/اختر مسارك في الصف الثاني الثانوي \(البكالوريا\)/)
     ).toBeVisible();
+    await expect(page.getByText("المادة التخصصية للمسار")).toBeVisible();
+    await expect(page.getByText("اختر مادة واحدة فقط")).toBeVisible();
     await expect(page.getByText("الأول الثانوي")).toHaveCount(0);
     await expect(page.getByText("الثالث الثانوي")).toHaveCount(0);
-    await assertCleanLayout(page, "Register Clean");
+    await expect(page.getByText("التربية الدينية")).toHaveCount(0);
+
+    // Arts track conditional 2nd language selector
+    await page.getByRole("button", { name: /مسار الآداب والفنون/ }).click();
+    await expect(page.getByRole("button", { name: "علم النفس" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "اللغة الأجنبية الثانية" })).toBeVisible();
+    await expect(page.getByLabel("تحديد اللغة الأجنبية الثانية")).toHaveCount(0);
+    await page.getByRole("button", { name: "اللغة الأجنبية الثانية" }).click();
+    await expect(page.getByLabel("تحديد اللغة الأجنبية الثانية")).toBeVisible();
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await assertCleanLayout(page, "Register Clean 360 Mobile");
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     // Teacher Login & Register: strictly zero demo T-101 shortcut
     await page.goto("/teacher/login");
@@ -180,11 +200,29 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
     const exportRes = await request.get(`/api/reports/export?schoolSlug=${SCHOOL_SLUG}`);
     expect(exportRes.status(), "CSV export enforces 401 unauthorized").toBe(401);
 
-    // Health endpoint check
+    // Health & PWA endpoints check
     const healthRes = await request.get("/api/health");
     expect(healthRes.status()).toBe(200);
     const healthJson = (await healthRes.json()) as { status?: string };
     expect(healthJson.status).toBe("ok");
+
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = (await manifestRes.json()) as {
+      short_name?: string;
+      dir?: string;
+      display?: string;
+    };
+    expect(manifestJson.short_name).toBe("مُدَرَّج");
+    expect(manifestJson.dir).toBe("rtl");
+    expect(manifestJson.display).toBe("standalone");
+
+    const swRes = await request.get("/sw.js");
+    expect(swRes.status()).toBe(200);
+
+    await page.goto("/offline");
+    await expect(page.getByRole("heading", { name: "لا يوجد اتصال بالإنترنت" })).toBeVisible();
+    await assertCleanLayout(page, "Offline PWA Screen");
 
     // Unauthenticated access to protected portals (including Super Admin) must gate cleanly
     await page.setViewportSize({ width: 1440, height: 900 });

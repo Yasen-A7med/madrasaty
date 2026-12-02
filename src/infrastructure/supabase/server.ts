@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { getPublicEnv, getServerEnv } from "@/lib/env";
 import type { Database } from "./database.types";
 
@@ -36,9 +37,9 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient<Datab
 
 /**
  * Resolves the verified authenticated user via Supabase Auth server validation (`getUser()`).
- * Never uses `getSession()` on the server, as cookie payloads alone are untrusted.
+ * Memoized per request via React `cache()` to eliminate duplicate auth round-trips.
  */
-export async function getAuthenticatedUser(): Promise<User | null> {
+export const getAuthenticatedUser = cache(async (): Promise<User | null> => {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
@@ -50,7 +51,7 @@ export async function getAuthenticatedUser(): Promise<User | null> {
   }
 
   return user;
-}
+});
 
 /**
  * Creates a privileged typed service-role Supabase client when SUPABASE_SERVICE_ROLE_KEY is configured.

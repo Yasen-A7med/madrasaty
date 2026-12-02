@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -17,7 +18,14 @@ import {
   type SchoolLecturesCatalogData,
   type StudentLectureCardItem,
 } from "@/application/lectures/actions";
-import { LectureVideoPlayer } from "@/components/lectures/LectureVideoPlayer";
+
+const LectureVideoPlayer = dynamic(
+  () =>
+    import("@/components/lectures/LectureVideoPlayer").then(
+      (m) => m.LectureVideoPlayer
+    ),
+  { ssr: false }
+);
 import {
   AnimatedFilterTabs,
   MotionReveal,

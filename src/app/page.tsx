@@ -70,18 +70,24 @@ export default async function HomePage() {
     (t) => !bacGradeId || t.grade_id === bacGradeId
   );
 
-  const trackSubjectsMap = new Map<string, { subs: string[]; hasSecondLang: boolean }>();
+  const trackSubjectsMap = new Map<string, { choices: string[] }>();
   if (catalog) {
     for (const track of tracks) {
       const mapped = catalog.trackSubjects
         .filter((ts) => ts.track_id === track.id)
         .map((ts) => catalog.subjects.find((s) => s.id === ts.subject_id))
-        .filter((s): s is NonNullable<typeof s> => Boolean(s));
+        .filter((s): s is NonNullable<typeof s> => Boolean(s && s.is_active));
 
-      trackSubjectsMap.set(track.id, {
-        subs: mapped.filter((s) => s.subject_type === "track_core").map((s) => s.name_ar),
-        hasSecondLang: mapped.some((s) => s.subject_type === "track_elective"),
-      });
+      const choices: string[] = [];
+      for (const s of mapped) {
+        if (s.elective_group_code === "SECOND_LANG") continue;
+        if (!choices.includes(s.name_ar)) choices.push(s.name_ar);
+      }
+      if (mapped.some((s) => s.elective_group_code === "SECOND_LANG")) {
+        choices.push("اللغة الأجنبية الثانية");
+      }
+
+      trackSubjectsMap.set(track.id, { choices });
     }
   }
 
@@ -128,14 +134,19 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Baccalaureate Tracks (Restored Clean Border-Top-4 Style + New 3D Assets) */}
+      {/* Baccalaureate Tracks (Official 2026/2027 — Pick 1 Track + 1 Specialized Subject) */}
       <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-2xl font-bold text-[var(--text-primary)] sm:text-3xl">
-            مسارات البكالوريا
-          </h2>
-          <Badge variant="neutral" size="md">
-            الصف الثاني الثانوي
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-2xl font-bold text-[var(--text-primary)] sm:text-3xl">
+              مسارات البكالوريا
+            </h2>
+            <p className="mt-1 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
+              المجموع ٤٠٠ درجة (٤ مواد): اللغة العربية، اللغة الأجنبية الأولى، التاريخ المصري، ومادة تخصص واحدة فقط — مع الثقافة المالية والتربية الرياضية خارج المجموع.
+            </p>
+          </div>
+          <Badge variant="neutral" size="md" className="self-start sm:self-center">
+            الصف الثاني الثانوي · ٢٠٢٦ / ٢٠٢٧
           </Badge>
         </div>
 
@@ -158,21 +169,20 @@ export default async function HomePage() {
                     <h3 className="mt-4 text-lg font-bold text-[var(--text-primary)]">
                       {track.name_ar}
                     </h3>
-                    {meta && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {meta.subs.map((subj) => (
-                          <span
-                            key={subj}
-                            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)]"
-                          >
-                            {subj}
-                          </span>
+                    {meta && meta.choices.length > 0 && (
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        {meta.choices.map((subj, idx) => (
+                          <div key={subj} className="inline-flex items-center gap-1.5">
+                            {idx > 0 && (
+                              <span className="text-[11px] font-extrabold text-[var(--text-muted)]">
+                                أو
+                              </span>
+                            )}
+                            <span className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]">
+                              {subj}
+                            </span>
+                          </div>
                         ))}
-                        {meta.hasSecondLang && (
-                          <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
-                            + لغة ثانية
-                          </span>
-                        )}
                       </div>
                     )}
                   </div>

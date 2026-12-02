@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cache } from "react";
 import { z } from "zod";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
@@ -283,7 +284,7 @@ export async function signUpStudentWithOtpAction(
     ) {
       return err(
         "VALIDATION_ERROR",
-        "يرجى اختيار اللغة الثانية المطلوبة لمسار الآداب والفنون."
+        "يرجى اختيار المادة التخصصية الواحدة المطلوبة لهذا المسار."
       );
     }
   }
@@ -549,7 +550,7 @@ export interface UserContext {
   readonly fullName: string;
 }
 
-export async function getCurrentUserContext(): Promise<UserContext | null> {
+export const getCurrentUserContext = cache(async (): Promise<UserContext | null> => {
   const user = await getAuthenticatedUser();
   if (!user) {
     return null;
@@ -592,4 +593,4 @@ export async function getCurrentUserContext(): Promise<UserContext | null> {
     schoolSlug,
     fullName: profile.full_name,
   };
-}
+});

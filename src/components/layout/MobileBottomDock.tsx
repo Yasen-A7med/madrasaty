@@ -39,6 +39,7 @@ export function MobileBottomDock({ items, className }: MobileBottomDockProps) {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
               className={cn(
                 "relative flex min-h-[48px] min-w-[48px] flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold transition-colors",
                 isActive

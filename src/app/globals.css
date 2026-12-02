@@ -102,6 +102,22 @@ html.theme-switching *::after,
     overflow-x: clip;
   }
 
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+      transition: transform 0.12s ease-out;
+    }
+  }
+
   :lang(ar),
   [dir="rtl"],
   h1,
@@ -365,5 +381,11 @@ dialog:is([open]):where(:not([data-closing]))::backdrop {
   input:not([type="checkbox"]):not([type="radio"]),
   select {
     min-height: 48px;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
   }
 }

@@ -107,6 +107,7 @@ export function SchoolDirectorySearch({ schools }: SchoolDirectorySearchProps) {
               <div className="flex items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
                 <Link
                   href={`/s/${school.slug}`}
+                  prefetch={true}
                   className={buttonVariants({
                     variant: "primary",
                     size: "sm",

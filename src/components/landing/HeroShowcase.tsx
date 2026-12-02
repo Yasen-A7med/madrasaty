@@ -65,6 +65,7 @@ export function HeroShowcase({
           >
             <Link
               href={primaryHref}
+              prefetch={true}
               className={buttonVariants({
                 variant: "primary",
                 size: "lg",
@@ -77,6 +78,7 @@ export function HeroShowcase({
 
             <Link
               href="/lectures"
+              prefetch={true}
               className={buttonVariants({
                 variant: "emerald",
                 size: "lg",
@@ -89,6 +91,7 @@ export function HeroShowcase({
 
             <Link
               href="/teacher/login"
+              prefetch={true}
               className={buttonVariants({
                 variant: "outline",
                 size: "lg",

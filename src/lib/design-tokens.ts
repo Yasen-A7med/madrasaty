@@ -81,7 +81,7 @@ const ENG_STYLE: TrackStyleConfig = {
     "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300",
   activeBorderClass:
     "border-[#0B63CE] ring-2 ring-[#0B63CE]/15 dark:border-blue-400 dark:ring-blue-400/25",
-  shortLabelAr: "الهندسة",
+  shortLabelAr: "الهندسة وعلوم الحاسب",
 };
 
 const MED_STYLE: TrackStyleConfig = {

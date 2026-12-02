@@ -332,6 +332,50 @@ describe("evaluateStudentSubjectEligibility", () => {
     expect(noSelectionDecision.reasonCode).toBe("ELECTIVE_NOT_SELECTED");
   });
 
+  it("enforces 1-only specialized elective matching per track (2026/2027 Baccalaureate)", () => {
+    const engProgOnly = makeEnrollment({
+      trackId: TRACK_IDS.ENGINEERING,
+      selectedElectives: { [ELECTIVE_GROUPS.TRACK_SPEC]: SUBJECTS.programming.id },
+    });
+
+    const specRules: readonly TrackSubjectRule[] = [
+      {
+        schoolId: SCHOOL_ID,
+        gradeId: GRADE_ID,
+        trackId: TRACK_IDS.ENGINEERING,
+        subjectId: SUBJECTS.programming.id,
+        isElective: true,
+        electiveGroup: ELECTIVE_GROUPS.TRACK_SPEC,
+      },
+      {
+        schoolId: SCHOOL_ID,
+        gradeId: GRADE_ID,
+        trackId: TRACK_IDS.ENGINEERING,
+        subjectId: SUBJECTS.chemistry.id,
+        isElective: true,
+        electiveGroup: ELECTIVE_GROUPS.TRACK_SPEC,
+      },
+    ];
+
+    expect(
+      evaluateStudentSubjectEligibility({
+        enrollment: engProgOnly,
+        subject: { ...SUBJECTS.programming, category: "TRACK_ELECTIVE" },
+        trackSubjectRules: specRules,
+        track: TRACKS.ENGINEERING,
+      }).eligible
+    ).toBe(true);
+
+    expect(
+      evaluateStudentSubjectEligibility({
+        enrollment: engProgOnly,
+        subject: { ...SUBJECTS.chemistry, category: "TRACK_ELECTIVE" },
+        trackSubjectRules: specRules,
+        track: TRACKS.ENGINEERING,
+      }).reasonCode
+    ).toBe("ELECTIVE_MISMATCH");
+  });
+
   it("supports legacy secondLanguageSubjectId fallback on StudentEnrollment", () => {
     const artsStudent = makeEnrollment({
       trackId: TRACK_IDS.ARTS_HUMANITIES,

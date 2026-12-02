@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import {
   EXCLUSIVE_SUPER_ADMIN_EMAIL,
@@ -45,6 +45,7 @@ const updateUserRoleSchema = z.object({
   isActive: z.boolean(),
   specialtyAr: z.string().trim().max(120).nullable().optional(),
   trackId: z.string().uuid().nullable().optional(),
+  selectedElectiveSubjectId: z.string().uuid().nullable().optional(),
 });
 
 const deleteUserSchema = z.object({
@@ -260,8 +261,8 @@ export async function createSchoolTenantAction(
     const { data: tracks } = await supabase
       .from("academic_tracks")
       .insert([
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ENG_TRACK", name_ar: "مسار الهندسة", name_en: "Engineering Track", color_hex: "#2563EB", icon_key: "cpu", sort_order: 1, is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "MED_TRACK", name_ar: "مسار طب وعلوم الحياة", name_en: "Medicine & Life Sciences", color_hex: "#059669", icon_key: "microscope", sort_order: 2, is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ENG_TRACK", name_ar: "مسار الهندسة وعلوم الحاسب", name_en: "Engineering & Computer Science Track", color_hex: "#2563EB", icon_key: "cpu", sort_order: 1, is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "MED_TRACK", name_ar: "مسار الطب وعلوم الحياة", name_en: "Medicine & Life Sciences Track", color_hex: "#059669", icon_key: "microscope", sort_order: 2, is_active: true },
         { school_id: schoolRow.id, grade_id: gradeRow.id, code: "BUS_TRACK", name_ar: "مسار الأعمال", name_en: "Business Track", color_hex: "#D97706", icon_key: "briefcase", sort_order: 3, is_active: true },
         { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ART_TRACK", name_ar: "مسار الآداب والفنون", name_en: "Arts & Humanities Track", color_hex: "#7C3AED", icon_key: "book-open", sort_order: 4, is_active: true },
       ])
@@ -270,17 +271,18 @@ export async function createSchoolTenantAction(
     const { data: subjects } = await supabase
       .from("subjects")
       .insert([
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ARABIC_LANG", name_ar: "اللغة العربية", name_en: "Arabic", subject_type: "common", color_hex: "#1E3A8A", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ENGLISH_LANG", name_ar: "اللغة الإنجليزية", name_en: "English", subject_type: "common", color_hex: "#0284C7", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "HISTORY", name_ar: "التاريخ", name_en: "History", subject_type: "common", color_hex: "#B45309", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "FINANCIAL_LITERACY", name_ar: "الثقافة المالية", name_en: "Financial Literacy", subject_type: "common", color_hex: "#047857", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "PROGRAMMING_CS", name_ar: "برمجة", name_en: "Programming", subject_type: "track_core", color_hex: "#2563EB", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "CHEMISTRY", name_ar: "كيمياء", name_en: "Chemistry", subject_type: "track_core", color_hex: "#059669", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "MATHEMATICS", name_ar: "رياضيات", name_en: "Mathematics", subject_type: "track_core", color_hex: "#1D4ED8", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "PHYSICS", name_ar: "فيزياء", name_en: "Physics", subject_type: "track_core", color_hex: "#0F766E", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "BUSINESS_ADMIN", name_ar: "إدارة أعمال", name_en: "Business Admin", subject_type: "track_core", color_hex: "#D97706", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ACCOUNTING", name_ar: "محاسبة", name_en: "Accounting", subject_type: "track_core", color_hex: "#B45309", is_active: true },
-        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "PSYCHOLOGY", name_ar: "علم نفس", name_en: "Psychology", subject_type: "track_core", color_hex: "#7C3AED", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ARABIC_LANG", name_ar: "اللغة العربية", name_en: "Arabic Language", subject_type: "common", color_hex: "#1E3A8A", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ENGLISH_LANG", name_ar: "اللغة الأجنبية الأولى", name_en: "First Foreign Language", subject_type: "common", color_hex: "#0284C7", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "HISTORY", name_ar: "التاريخ المصري", name_en: "Egyptian History", subject_type: "common", color_hex: "#B45309", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "FINANCIAL_LITERACY", name_ar: "الثقافة المالية", name_en: "Financial Literacy", subject_type: "common", elective_group_code: "NON_GRADED", color_hex: "#047857", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "PHYSICAL_EDUCATION", name_ar: "التربية الرياضية", name_en: "Physical Education", subject_type: "common", elective_group_code: "NON_GRADED", color_hex: "#0D9488", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "PROGRAMMING_CS", name_ar: "البرمجة والذكاء الاصطناعي", name_en: "Programming & AI", subject_type: "track_elective", elective_group_code: "TRACK_SPEC", color_hex: "#2563EB", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "CHEMISTRY", name_ar: "الكيمياء", name_en: "Chemistry", subject_type: "track_elective", elective_group_code: "TRACK_SPEC", color_hex: "#059669", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "MATHEMATICS", name_ar: "الرياضيات", name_en: "Mathematics", subject_type: "track_elective", elective_group_code: "TRACK_SPEC", color_hex: "#1D4ED8", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "PHYSICS", name_ar: "الفيزياء", name_en: "Physics", subject_type: "track_elective", elective_group_code: "TRACK_SPEC", color_hex: "#0F766E", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "BUSINESS_ADMIN", name_ar: "إدارة الأعمال", name_en: "Business Administration", subject_type: "track_elective", elective_group_code: "TRACK_SPEC", color_hex: "#D97706", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "ACCOUNTING", name_ar: "المحاسبة", name_en: "Accounting", subject_type: "track_elective", elective_group_code: "TRACK_SPEC", color_hex: "#B45309", is_active: true },
+        { school_id: schoolRow.id, grade_id: gradeRow.id, code: "PSYCHOLOGY", name_ar: "علم النفس", name_en: "Psychology", subject_type: "track_elective", elective_group_code: "TRACK_SPEC", color_hex: "#7C3AED", is_active: true },
         { school_id: schoolRow.id, grade_id: gradeRow.id, code: "SECOND_LANG_IT", name_ar: "اللغة الإيطالية", name_en: "Italian", subject_type: "track_elective", elective_group_code: "SECOND_LANG", color_hex: "#6D28D9", is_active: true },
         { school_id: schoolRow.id, grade_id: gradeRow.id, code: "SECOND_LANG_FR", name_ar: "اللغة الفرنسية", name_en: "French", subject_type: "track_elective", elective_group_code: "SECOND_LANG", color_hex: "#4338CA", is_active: true },
         { school_id: schoolRow.id, grade_id: gradeRow.id, code: "SECOND_LANG_DE", name_ar: "اللغة الألمانية", name_en: "German", subject_type: "track_elective", elective_group_code: "SECOND_LANG", color_hex: "#3730A3", is_active: true },
@@ -290,30 +292,37 @@ export async function createSchoolTenantAction(
     if (tracks && subjects) {
       const trackByCode = new Map(tracks.map((t) => [t.code, t.id]));
       const subjByCode = new Map(subjects.map((s) => [s.code, s.id]));
-      const pairs: Array<[string, string]> = [
-        ["ENG_TRACK", "PROGRAMMING_CS"],
-        ["ENG_TRACK", "CHEMISTRY"],
-        ["MED_TRACK", "MATHEMATICS"],
-        ["MED_TRACK", "PHYSICS"],
-        ["BUS_TRACK", "BUSINESS_ADMIN"],
-        ["BUS_TRACK", "ACCOUNTING"],
-        ["ART_TRACK", "PSYCHOLOGY"],
-        ["ART_TRACK", "SECOND_LANG_IT"],
-        ["ART_TRACK", "SECOND_LANG_FR"],
-        ["ART_TRACK", "SECOND_LANG_DE"],
+      const pairs: Array<[string, string, string]> = [
+        ["ENG_TRACK", "PROGRAMMING_CS", "TRACK_SPEC"],
+        ["ENG_TRACK", "CHEMISTRY", "TRACK_SPEC"],
+        ["MED_TRACK", "MATHEMATICS", "TRACK_SPEC"],
+        ["MED_TRACK", "PHYSICS", "TRACK_SPEC"],
+        ["BUS_TRACK", "BUSINESS_ADMIN", "TRACK_SPEC"],
+        ["BUS_TRACK", "ACCOUNTING", "TRACK_SPEC"],
+        ["ART_TRACK", "PSYCHOLOGY", "TRACK_SPEC"],
+        ["ART_TRACK", "SECOND_LANG_IT", "SECOND_LANG"],
+        ["ART_TRACK", "SECOND_LANG_FR", "SECOND_LANG"],
+        ["ART_TRACK", "SECOND_LANG_DE", "SECOND_LANG"],
       ];
       const rows = pairs
-        .map(([tc, sc]) => {
+        .map(([tc, sc, group]) => {
           const trackId = trackByCode.get(tc);
           const subjectId = subjByCode.get(sc);
           if (!trackId || !subjectId) return null;
-          return { school_id: schoolRow.id, track_id: trackId, subject_id: subjectId };
+          return {
+            school_id: schoolRow.id,
+            track_id: trackId,
+            subject_id: subjectId,
+            is_mandatory: false,
+            elective_group_code: group,
+          };
         })
         .filter((r): r is NonNullable<typeof r> => Boolean(r));
       if (rows.length > 0) {
         await supabase.from("track_subjects").insert(rows);
       }
     }
+    revalidateTag("catalog", "max");
   }
 
   await supabase.from("halls").insert([
@@ -384,6 +393,7 @@ export interface SuperAdminUserEntry {
   readonly schoolNameAr: string | null;
   readonly specialtyAr: string | null;
   readonly trackId: string | null;
+  readonly selectedElectiveSubjectId: string | null;
   readonly isActive: boolean;
   readonly createdAt: string;
 }
@@ -391,6 +401,7 @@ export interface SuperAdminUserEntry {
 export interface SuperAdminSchoolTrackOption {
   readonly id: string;
   readonly nameAr: string;
+  readonly electives: readonly { readonly id: string; readonly nameAr: string }[];
 }
 
 export interface SuperAdminUsersBundle {
@@ -407,7 +418,7 @@ export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminU
   if (!gate.ok) return gate.error;
   const { supabase } = gate;
 
-  const [usersRes, schoolsRes, gradesRes, tracksRes, teacherProfilesRes, enrollmentsRes] =
+  const [usersRes, schoolsRes, gradesRes, tracksRes, tsRes, teacherProfilesRes, enrollmentsRes] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -429,11 +440,14 @@ export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminU
         .eq("is_active", true)
         .order("sort_order", { ascending: true }),
       supabase
+        .from("track_subjects")
+        .select("track_id, subjects!track_subjects_subject_id_fkey(id, name_ar, subject_type, is_active)"),
+      supabase
         .from("teacher_profiles")
         .select("id, specialty_ar"),
       supabase
         .from("student_enrollments")
-        .select("student_id, track_id")
+        .select("student_id, track_id, selected_elective_subject_id")
         .eq("is_active", true),
     ]);
 
@@ -441,24 +455,46 @@ export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminU
     return err("INTERNAL_ERROR", usersRes.error.message);
   }
 
+  const electivesByTrack = new Map<string, { id: string; nameAr: string }[]>();
+  for (const row of tsRes.data ?? []) {
+    const sub = row.subjects as unknown as {
+      id: string;
+      name_ar: string;
+      subject_type: string;
+      is_active: boolean;
+    } | null;
+    if (!sub || !sub.is_active || sub.subject_type !== "track_elective") continue;
+    const list = electivesByTrack.get(row.track_id) ?? [];
+    list.push({ id: sub.id, nameAr: sub.name_ar });
+    electivesByTrack.set(row.track_id, list);
+  }
+
   const sec2GradeIds = new Set((gradesRes.data ?? []).map((g) => g.id));
   const tracksBySchool = new Map<string, SuperAdminSchoolTrackOption[]>();
   for (const t of tracksRes.data ?? []) {
     if (sec2GradeIds.size > 0 && !sec2GradeIds.has(t.grade_id)) continue;
     const list = tracksBySchool.get(t.school_id) ?? [];
-    list.push({ id: t.id, nameAr: t.name_ar });
+    list.push({
+      id: t.id,
+      nameAr: t.name_ar,
+      electives: electivesByTrack.get(t.id) ?? [],
+    });
     tracksBySchool.set(t.school_id, list);
   }
 
   const specialtyByTeacher = new Map(
     (teacherProfilesRes.data ?? []).map((tp) => [tp.id, tp.specialty_ar])
   );
-  const trackByStudent = new Map(
-    (enrollmentsRes.data ?? []).map((en) => [en.student_id, en.track_id])
+  const enrollmentByStudent = new Map(
+    (enrollmentsRes.data ?? []).map((en) => [
+      en.student_id,
+      { trackId: en.track_id, electiveId: en.selected_elective_subject_id },
+    ])
   );
 
   const users: SuperAdminUserEntry[] = (usersRes.data ?? []).map((u) => {
     const schoolRel = u.schools as unknown as { name_ar: string } | null;
+    const stuEnr = enrollmentByStudent.get(u.id);
     return {
       id: u.id,
       fullName: u.full_name,
@@ -468,7 +504,8 @@ export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminU
       schoolId: u.school_id,
       schoolNameAr: schoolRel?.name_ar ?? null,
       specialtyAr: specialtyByTeacher.get(u.id) ?? null,
-      trackId: trackByStudent.get(u.id) ?? null,
+      trackId: stuEnr?.trackId ?? null,
+      selectedElectiveSubjectId: stuEnr?.electiveId ?? null,
       isActive: u.is_active,
       createdAt: u.created_at,
     };
@@ -525,6 +562,7 @@ export async function updateUserAccountBySuperAdminAction(
       p_is_active: parsed.data.isActive,
       p_specialty_ar: parsed.data.specialtyAr ?? null,
       p_track_id: parsed.data.trackId ?? null,
+      p_selected_elective_subject_id: parsed.data.selectedElectiveSubjectId ?? null,
     }
   );
 

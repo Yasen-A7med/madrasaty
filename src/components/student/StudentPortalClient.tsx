@@ -152,6 +152,50 @@ export function StudentPortalClient({
       return;
     }
 
+    const optimisticId = `optimistic-${session.id}`;
+    const prevSnapshot = portalData;
+    const isProjectedWaitlist =
+      session.status === "full" ||
+      (session.maxCapacity !== null && session.bookedSeatsCount >= session.maxCapacity);
+
+    // 0ms optimistic update for immediate click feedback
+    const optimisticBooking: StudentPortalBooking = {
+      id: optimisticId,
+      sessionId: session.id,
+      status: isProjectedWaitlist ? "waitlisted" : "confirmed",
+      attendanceFlag: "on_time",
+      lateMinutes: 0,
+      seatNumber: null,
+      waitlistPosition: null,
+      bookedAt: new Date().toISOString(),
+      sessionTitleAr: session.titleAr,
+      sessionStartsAt: session.startsAt,
+      sessionEndsAt: session.endsAt,
+      deliveryMode: session.deliveryMode,
+      meetingUrl: null,
+      hallNameAr: session.hallNameAr,
+      subjectNameAr: session.subjectNameAr,
+      isNonGraded: session.isNonGraded,
+      teacherSpecialtyAr: session.teacherSpecialtyAr,
+    };
+
+    setPortalData((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((s) =>
+        s.id !== session.id || isProjectedWaitlist
+          ? s
+          : {
+              ...s,
+              bookedSeatsCount: s.bookedSeatsCount + 1,
+              status:
+                s.maxCapacity !== null && s.bookedSeatsCount + 1 >= s.maxCapacity
+                  ? "full"
+                  : s.status,
+            }
+      ),
+      bookings: [optimisticBooking, ...prev.bookings],
+    }));
+
     setBusySessionId(session.id);
     try {
       const res = await bookStudentSeatAction({
@@ -160,6 +204,7 @@ export function StudentPortalClient({
       });
 
       if (!res.ok) {
+        setPortalData(prevSnapshot);
         toast({
           title: "تعذر إتمام الحجز",
           description: res.error.message,
@@ -170,27 +215,17 @@ export function StudentPortalClient({
 
       const bookingStatus = res.data.status;
       const newBooking: StudentPortalBooking = {
+        ...optimisticBooking,
         id: res.data.bookingId,
-        sessionId: session.id,
         status: bookingStatus,
-        attendanceFlag: "on_time",
-        lateMinutes: 0,
         seatNumber: res.data.seatNumber,
         waitlistPosition: res.data.waitlistPosition,
-        bookedAt: new Date().toISOString(),
-        sessionTitleAr: session.titleAr,
-        sessionStartsAt: session.startsAt,
-        sessionEndsAt: session.endsAt,
-        deliveryMode: session.deliveryMode,
         meetingUrl: session.meetingUrl,
-        hallNameAr: session.hallNameAr,
-        subjectNameAr: session.subjectNameAr,
-        teacherSpecialtyAr: session.teacherSpecialtyAr,
       };
 
       setPortalData((prev) => ({
         ...prev,
-        sessions: prev.sessions.map((s) => {
+        sessions: prevSnapshot.sessions.map((s) => {
           if (s.id !== session.id) return s;
           const nextCount =
             bookingStatus === "confirmed"
@@ -207,7 +242,7 @@ export function StudentPortalClient({
                 : s.status,
           };
         }),
-        bookings: [newBooking, ...prev.bookings],
+        bookings: [newBooking, ...prevSnapshot.bookings],
       }));
 
       toast({
@@ -219,6 +254,13 @@ export function StudentPortalClient({
         variant: bookingStatus === "confirmed" ? "success" : "warning",
       });
       router.refresh();
+    } catch {
+      setPortalData(prevSnapshot);
+      toast({
+        title: "تعذر إتمام الحجز",
+        description: "حدث خطأ غير متوقع، يرجى المحاولة مجدداً.",
+        variant: "error",
+      });
     } finally {
       setBusySessionId(null);
     }
@@ -315,7 +357,11 @@ export function StudentPortalClient({
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="primary" size="sm">
                   {portalData.enrollment
-                    ? `${portalData.enrollment.gradeNameAr} · ${portalData.enrollment.trackNameAr}`
+                    ? `${portalData.enrollment.trackNameAr}${
+                        portalData.enrollment.selectedSpecializationNameAr
+                          ? ` · ${portalData.enrollment.selectedSpecializationNameAr}`
+                          : ""
+                      }`
                     : `${schoolNameAr} · معاينة`}
                 </Badge>
                 {portalData.notifications.length > 0 && (
@@ -565,6 +611,11 @@ export function StudentPortalClient({
                             <Badge variant="primary" size="sm">
                               {session.subjectNameAr}
                             </Badge>
+                            {session.isNonGraded && (
+                              <Badge variant="neutral" size="sm">
+                                خارج المجموع
+                              </Badge>
+                            )}
                             <Badge
                               variant={isOnline ? "info" : "neutral"}
                               size="sm"

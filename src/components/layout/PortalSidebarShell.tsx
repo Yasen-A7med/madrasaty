@@ -118,6 +118,7 @@ function SidebarContent({
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 onClick={onNavigate}
                 className={cn(
                   "flex min-h-[46px] items-center justify-between gap-2.5 rounded-xl px-3.5 text-sm font-semibold transition-all duration-150",

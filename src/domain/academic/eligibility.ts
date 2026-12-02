@@ -42,7 +42,11 @@ function getSelectedElectiveForGroup(
   if (fromMap) {
     return fromMap;
   }
-  if (electiveGroup === ELECTIVE_GROUPS.SECOND_LANG && enrollment.secondLanguageSubjectId) {
+  if (
+    (electiveGroup === ELECTIVE_GROUPS.SECOND_LANG ||
+      electiveGroup === ELECTIVE_GROUPS.TRACK_SPEC) &&
+    enrollment.secondLanguageSubjectId
+  ) {
     return enrollment.secondLanguageSubjectId;
   }
   return undefined;

@@ -119,6 +119,7 @@ export function TopNavbar({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   className={cn(
                     "relative inline-flex min-h-[40px] items-center rounded-xl px-3.5 text-sm font-bold transition-colors whitespace-nowrap",
                     item.active

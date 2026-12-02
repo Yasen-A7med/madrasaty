@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 const TRACK_ARTWORK_MAP = {
   cpu: {
     src: "/images/track-engineering.webp",
-    alt: "مجسم ثلاثي الأبعاد لمسار الهندسة",
+    alt: "مجسم ثلاثي الأبعاد لمسار الهندسة وعلوم الحاسب",
   },
   microscope: {
     src: "/images/track-medicine.webp",
-    alt: "مجسم ثلاثي الأبعاد لمسار طب وعلوم الحياة",
+    alt: "مجسم ثلاثي الأبعاد لمسار الطب وعلوم الحياة",
   },
   briefcase: {
     src: "/images/track-business.webp",

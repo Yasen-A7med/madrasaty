@@ -12,6 +12,7 @@ export const TRACK_CODES = {
 } as const;
 
 export const ELECTIVE_GROUPS = {
+  TRACK_SPEC: "TRACK_SPEC",
   SECOND_LANG: "SECOND_LANG",
 } as const;
 
