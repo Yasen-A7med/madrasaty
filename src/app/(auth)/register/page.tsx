@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { listBaccalaureateRegistrationCatalog } from "@/application/account/actions";
 import { RegisterClient } from "@/components/auth/RegisterClient";
+import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { getGoogleAuthStatus } from "@/lib/auth-providers";
 import { buildTopNavbarLinks } from "@/lib/navbar";
@@ -31,6 +32,7 @@ export default async function RegisterPage() {
           schoolsCatalog={schoolsCatalog}
         />
       </main>
+      <SupportFooter />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAccountSettingsData } from "@/application/account/actions";
 import { AccountSettingsClient } from "@/components/account/AccountSettingsClient";
+import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { getUserRoleLabel } from "@/lib/formatters";
 import { buildTopNavbarLinks } from "@/lib/navbar";
@@ -53,6 +54,7 @@ export default async function AccountSettingsPage({
           isInitialSetup={resolved.setup === "1"}
         />
       </main>
+      <SupportFooter />
     </div>
   );
 }

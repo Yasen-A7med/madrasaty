@@ -40,9 +40,15 @@ const toggleSchoolSchema = z.object({
 
 const updateUserRoleSchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(["student", "teacher", "school_admin", "gate_scanner"]),
+  role: z.enum(["student", "teacher", "school_admin"]),
   schoolId: z.string().uuid().nullable(),
   isActive: z.boolean(),
+  specialtyAr: z.string().trim().max(120).nullable().optional(),
+  trackId: z.string().uuid().nullable().optional(),
+});
+
+const deleteUserSchema = z.object({
+  userId: z.string().uuid(),
 });
 
 const getAuditLogsSchema = z.object({
@@ -376,13 +382,24 @@ export interface SuperAdminUserEntry {
   readonly role: UserRole;
   readonly schoolId: string | null;
   readonly schoolNameAr: string | null;
+  readonly specialtyAr: string | null;
+  readonly trackId: string | null;
   readonly isActive: boolean;
   readonly createdAt: string;
 }
 
+export interface SuperAdminSchoolTrackOption {
+  readonly id: string;
+  readonly nameAr: string;
+}
+
 export interface SuperAdminUsersBundle {
   readonly users: readonly SuperAdminUserEntry[];
-  readonly schools: readonly { readonly id: string; readonly nameAr: string }[];
+  readonly schools: readonly {
+    readonly id: string;
+    readonly nameAr: string;
+    readonly tracks: readonly SuperAdminSchoolTrackOption[];
+  }[];
 }
 
 export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminUsersBundle>> {
@@ -390,21 +407,55 @@ export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminU
   if (!gate.ok) return gate.error;
   const { supabase } = gate;
 
-  const [usersRes, schoolsRes] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, full_name, email, phone, role, school_id, is_active, created_at, schools!profiles_school_id_fkey(name_ar)")
-      .order("created_at", { ascending: false })
-      .limit(200),
-    supabase
-      .from("schools")
-      .select("id, name_ar")
-      .order("name_ar"),
-  ]);
+  const [usersRes, schoolsRes, gradesRes, tracksRes, teacherProfilesRes, enrollmentsRes] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, full_name, email, phone, role, school_id, is_active, created_at, schools!profiles_school_id_fkey(name_ar)")
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabase
+        .from("schools")
+        .select("id, name_ar")
+        .order("name_ar"),
+      supabase
+        .from("academic_grades")
+        .select("id, school_id")
+        .eq("code", "SEC_2_BACC")
+        .eq("is_active", true),
+      supabase
+        .from("academic_tracks")
+        .select("id, school_id, grade_id, name_ar, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true }),
+      supabase
+        .from("teacher_profiles")
+        .select("id, specialty_ar"),
+      supabase
+        .from("student_enrollments")
+        .select("student_id, track_id")
+        .eq("is_active", true),
+    ]);
 
   if (usersRes.error) {
     return err("INTERNAL_ERROR", usersRes.error.message);
   }
+
+  const sec2GradeIds = new Set((gradesRes.data ?? []).map((g) => g.id));
+  const tracksBySchool = new Map<string, SuperAdminSchoolTrackOption[]>();
+  for (const t of tracksRes.data ?? []) {
+    if (sec2GradeIds.size > 0 && !sec2GradeIds.has(t.grade_id)) continue;
+    const list = tracksBySchool.get(t.school_id) ?? [];
+    list.push({ id: t.id, nameAr: t.name_ar });
+    tracksBySchool.set(t.school_id, list);
+  }
+
+  const specialtyByTeacher = new Map(
+    (teacherProfilesRes.data ?? []).map((tp) => [tp.id, tp.specialty_ar])
+  );
+  const trackByStudent = new Map(
+    (enrollmentsRes.data ?? []).map((en) => [en.student_id, en.track_id])
+  );
 
   const users: SuperAdminUserEntry[] = (usersRes.data ?? []).map((u) => {
     const schoolRel = u.schools as unknown as { name_ar: string } | null;
@@ -416,6 +467,8 @@ export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminU
       role: u.role,
       schoolId: u.school_id,
       schoolNameAr: schoolRel?.name_ar ?? null,
+      specialtyAr: specialtyByTeacher.get(u.id) ?? null,
+      trackId: trackByStudent.get(u.id) ?? null,
       isActive: u.is_active,
       createdAt: u.created_at,
     };
@@ -423,7 +476,11 @@ export async function getSuperAdminUsersData(): Promise<ActionResult<SuperAdminU
 
   return ok({
     users,
-    schools: (schoolsRes.data ?? []).map((s) => ({ id: s.id, nameAr: s.name_ar })),
+    schools: (schoolsRes.data ?? []).map((s) => ({
+      id: s.id,
+      nameAr: s.name_ar,
+      tracks: tracksBySchool.get(s.id) ?? [],
+    })),
   });
 }
 
@@ -466,6 +523,8 @@ export async function updateUserAccountBySuperAdminAction(
       p_role: parsed.data.role,
       p_school_id: parsed.data.schoolId,
       p_is_active: parsed.data.isActive,
+      p_specialty_ar: parsed.data.specialtyAr ?? null,
+      p_track_id: parsed.data.trackId ?? null,
     }
   );
 
@@ -488,6 +547,47 @@ export async function updateUserAccountBySuperAdminAction(
   revalidatePath("/super-admin");
 
   return ok({ updated: true });
+}
+
+/**
+ * Permanently deletes a non-super-admin account from all public tables and auth.users.
+ */
+export async function deleteUserAccountBySuperAdminAction(
+  rawInput: z.infer<typeof deleteUserSchema>
+): Promise<ActionResult<{ readonly deleted: true }>> {
+  const parsed = deleteUserSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return err("VALIDATION_ERROR", "معرف الحساب غير صالح.");
+  }
+
+  const gate = await requireSuperAdmin();
+  if (!gate.ok) return gate.error;
+  const { supabase } = gate;
+
+  const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+    "super_admin_delete_user",
+    { p_user_id: parsed.data.userId }
+  );
+
+  if (rpcErr) {
+    return err("INTERNAL_ERROR", rpcErr.message);
+  }
+
+  const rpcOutcome = rpcRes as
+    | { readonly ok?: boolean; readonly code?: string; readonly message_ar?: string }
+    | null;
+
+  if (!rpcOutcome?.ok) {
+    return err(
+      rpcOutcome?.code === "forbidden" ? "FORBIDDEN" : "INTERNAL_ERROR",
+      rpcOutcome?.message_ar ?? "تعذر حذف الحساب."
+    );
+  }
+
+  revalidatePath("/super-admin/users");
+  revalidatePath("/super-admin");
+
+  return ok({ deleted: true });
 }
 
 export interface AuditLogEntry {

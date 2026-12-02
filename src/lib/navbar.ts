@@ -56,7 +56,7 @@ export function buildTopNavbarLinks(
     return mark(items);
   }
 
-  if (user.role === "teacher" || user.role === "gate_scanner") {
+  if (user.role === "teacher") {
     return mark([
       { href: "/", label: "الرئيسية" },
       { href: "/teacher", label: "بوابة المعلم" },

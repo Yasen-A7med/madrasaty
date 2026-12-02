@@ -70,10 +70,12 @@ export function GlobalLecturesClient({ data }: GlobalLecturesClientProps) {
   );
 
   const subjectOptions = React.useMemo(() => {
-    const filteredSubjects = data.subjects.filter((s) => {
-      if (selectedTrack === "all") return true;
-      return s.isCommonSubject || s.trackCodes.includes(selectedTrack);
-    });
+    if (selectedTrack === "all") {
+      return [{ id: "all", label: "كل المواد" }];
+    }
+    const filteredSubjects = data.subjects.filter((s) =>
+      s.trackCodes.includes(selectedTrack)
+    );
     return [
       { id: "all", label: "كل المواد" },
       ...filteredSubjects.map((s) => ({ id: s.key, label: s.nameAr })),
@@ -82,13 +84,14 @@ export function GlobalLecturesClient({ data }: GlobalLecturesClientProps) {
 
   const handleTrackChange = (nextTrack: string) => {
     setSelectedTrack(nextTrack);
+    if (nextTrack === "all") {
+      setSelectedSubject("all");
+      return;
+    }
     if (
       selectedSubject !== "all" &&
-      nextTrack !== "all" &&
       !data.subjects.some(
-        (s) =>
-          s.key === selectedSubject &&
-          (s.isCommonSubject || s.trackCodes.includes(nextTrack))
+        (s) => s.key === selectedSubject && s.trackCodes.includes(nextTrack)
       )
     ) {
       setSelectedSubject("all");
@@ -98,11 +101,7 @@ export function GlobalLecturesClient({ data }: GlobalLecturesClientProps) {
   const visibleLectures = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return data.lectures.filter((l) => {
-      if (
-        selectedTrack !== "all" &&
-        !l.isCommonSubject &&
-        !l.trackCodes.includes(selectedTrack)
-      ) {
+      if (selectedTrack !== "all" && !l.trackCodes.includes(selectedTrack)) {
         return false;
       }
       if (selectedSubject !== "all" && l.subjectKey !== selectedSubject) {
@@ -194,7 +193,7 @@ export function GlobalLecturesClient({ data }: GlobalLecturesClientProps) {
           </div>
         )}
 
-        {subjectOptions.length > 1 && (
+        {selectedTrack !== "all" && subjectOptions.length > 1 && (
           <div className="flex flex-col gap-1.5 border-t border-[var(--border-hairline)] pt-3">
             <span className="text-xs font-bold text-[var(--text-muted)]">
               التصفية حسب المادة

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getCurrentUserContext } from "@/application/auth/actions";
 import { getAllSchoolsLecturesCatalog } from "@/application/lectures/actions";
 import { GlobalLecturesClient } from "@/components/lectures/GlobalLecturesClient";
+import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { getUserRoleLabel } from "@/lib/formatters";
 import { buildTopNavbarLinks } from "@/lib/navbar";
@@ -54,6 +55,7 @@ export default async function GlobalLecturesPage() {
           </div>
         )}
       </main>
+      <SupportFooter />
     </div>
   );
 }

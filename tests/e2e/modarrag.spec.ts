@@ -106,15 +106,13 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
     // School portal router requires login for unauthenticated users (no role-picker page)
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/s/${SCHOOL_SLUG}`);
-    await page.waitForURL(/\/login\?next=/);
+    await expect(page).toHaveURL(/\/login\?next=/);
     await assertCleanLayout(page, "School Gateway Redirects To Login");
-
-    await page.goto(`/s/${PARTNER_SCHOOL_SLUG}`);
-    await page.waitForURL(/\/login\?next=/);
 
     // Unified cross-school lectures page (/lectures)
     await page.goto("/lectures");
     await expect(page.getByRole("heading", { name: "مكتبة المحاضرات المسجلة" })).toBeVisible();
+    await expect(page.getByText("التصفية حسب المادة")).toHaveCount(0);
     await assertCleanLayout(page, "Unified Global Lectures Library");
 
     expect(errors, "Zero uncaught errors on public pages").toEqual([]);

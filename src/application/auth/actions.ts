@@ -69,8 +69,6 @@ function resolveRedirectPath(
       return schoolSlug ? `/s/${schoolSlug}/admin` : "/";
     case "teacher":
       return "/teacher";
-    case "gate_scanner":
-      return schoolSlug ? `/s/${schoolSlug}/teacher` : "/";
     case "student":
       return hasEnrollment && schoolSlug
         ? `/s/${schoolSlug}/student`

@@ -55,6 +55,9 @@ export async function sendOtpVerificationEmail(
     host: "smtp.gmail.com",
     port: 465,
     secure: true,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     auth: {
       user: creds.user,
       pass: creds.appPassword,
@@ -112,10 +115,23 @@ export async function sendOtpVerificationEmail(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "تعذر إرسال رسالة البريد.";
-    console.error("[modarrag:smtp]", message);
+    const isAuthError =
+      message.includes("EAUTH") ||
+      message.includes("535") ||
+      message.toLowerCase().includes("username and password not accepted");
+
+    console.error(
+      isAuthError
+        ? "[modarrag:smtp] Gmail SMTP authentication failed (535). Renew GMAIL_SMTP_APP_PASSWORD."
+        : "[modarrag:smtp]",
+      isAuthError ? "" : message
+    );
+
     return {
       sent: false,
-      error: "تعذر إرسال رمز التحقق إلى بريدك الإلكتروني حالياً.",
+      error: isAuthError
+        ? "تعذر مصادقة خادم البريد لإرسال رمز التحقق حالياً. يرجى استخدام تسجيل الدخول عبر Google أو التواصل مع الدعم الفني."
+        : "تعذر إرسال رمز التحقق إلى بريدك الإلكتروني حالياً.",
     };
   }
 }

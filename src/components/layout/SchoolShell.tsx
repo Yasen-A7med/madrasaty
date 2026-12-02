@@ -45,7 +45,6 @@ export function buildDefaultSchoolNavItems(
         { href: "/settings", label: "الحساب", icon: "settings" },
       ];
     case "teacher":
-    case "gate_scanner":
       return [
         { href: "/teacher", label: "مدارسي", icon: "building" },
         { href: `${base}/teacher`, label: "الحصص", icon: "check" },

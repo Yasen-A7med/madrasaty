@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginClient } from "@/components/auth/LoginClient";
+import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { getGoogleAuthStatus } from "@/lib/auth-providers";
 import { buildTopNavbarLinks } from "@/lib/navbar";
@@ -39,6 +40,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           nextPath={safeNext}
         />
       </main>
+      <SupportFooter />
     </div>
   );
 }

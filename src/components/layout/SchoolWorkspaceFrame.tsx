@@ -8,6 +8,7 @@ import {
   type PortalSidebarNavItem,
 } from "@/components/layout/PortalSidebarShell";
 import type { SchoolShellNavItem } from "@/components/layout/school-nav-icons";
+import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
 
@@ -111,6 +112,10 @@ export function SchoolWorkspaceFrame({
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 md:pb-12">
         {children}
       </main>
+
+      <div className="pb-20 md:pb-0">
+        <SupportFooter />
+      </div>
 
       <MobileBottomDock items={studentLinks} />
     </div>

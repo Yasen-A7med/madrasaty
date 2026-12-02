@@ -43,7 +43,7 @@ export default async function SchoolPortalRedirectPage({
     redirect(`/s/${targetSlug}/admin`);
   }
 
-  if (userCtx.role === "teacher" || userCtx.role === "gate_scanner") {
+  if (userCtx.role === "teacher") {
     redirect(`/s/${school.slug}/teacher`);
   }
 

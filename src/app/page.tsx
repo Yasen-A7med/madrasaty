@@ -2,6 +2,7 @@ import { getCurrentUserContext } from "@/application/auth/actions";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
 import { HeroShowcase } from "@/components/landing/HeroShowcase";
 import { SchoolDirectorySearch } from "@/components/landing/SchoolDirectorySearch";
+import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import {
   MotionStaggerCard,
@@ -182,12 +183,7 @@ export default async function HomePage() {
         </MotionStaggerGrid>
       </section>
 
-      <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 text-xs text-[var(--text-muted)] sm:px-6">
-          <span>مُدَرَّج — الصف الثاني الثانوي (البكالوريا المصرية)</span>
-          <span>حصص · محاضرات · قاعات</span>
-        </div>
-      </footer>
+      <SupportFooter />
     </div>
   );
 }

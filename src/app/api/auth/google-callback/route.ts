@@ -128,10 +128,6 @@ async function resolveAuthenticatedRedirect(
     return { ok: true, path: `/s/${school.slug}/admin` };
   }
 
-  if (profile.role === "gate_scanner") {
-    return { ok: true, path: `/s/${school.slug}/teacher` };
-  }
-
   const { data: enrollment } = await supabase
     .from("student_enrollments")
     .select("id")

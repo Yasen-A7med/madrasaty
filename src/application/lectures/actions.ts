@@ -1093,6 +1093,22 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
     );
   }
 
+  const { data: sec2Grades } = await supabase
+    .from("academic_grades")
+    .select("id")
+    .eq("code", "SEC_2_BACC")
+    .eq("is_active", true);
+  const sec2GradeIds = (sec2Grades ?? []).map((g) => g.id);
+
+  const tracksQuery = supabase
+    .from("academic_tracks")
+    .select("id, school_id, code, icon_key, name_ar, sort_order")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true });
+  if (sec2GradeIds.length > 0) {
+    tracksQuery.in("grade_id", sec2GradeIds);
+  }
+
   const [schoolsRes, tracksRes, tsRes, subjectsRes, lecturesRes] =
     await Promise.all([
       supabase
@@ -1100,11 +1116,7 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
         .select("id, slug, name_ar")
         .eq("is_active", true)
         .order("created_at", { ascending: true }),
-      supabase
-        .from("academic_tracks")
-        .select("id, school_id, code, icon_key, name_ar, sort_order")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true }),
+      tracksQuery,
       supabase.from("track_subjects").select("track_id, subject_id"),
       supabase
         .from("subjects")

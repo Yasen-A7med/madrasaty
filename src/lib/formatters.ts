@@ -14,7 +14,6 @@ export const USER_ROLE_LABELS: Readonly<
   school_admin: { ar: "إدارة المدرسة", en: "School Coordinator" },
   teacher: { ar: "معلم المادة", en: "Subject Teacher" },
   student: { ar: "طالب", en: "Student" },
-  gate_scanner: { ar: "مشرف الحضور", en: "Attendance Staff" },
 };
 
 export const BOOKING_STATUS_LABELS: Readonly<

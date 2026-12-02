@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Save, Search, ShieldCheck, Users } from "lucide-react";
+import { Save, Search, ShieldCheck, Trash2, Users } from "lucide-react";
 import {
+  deleteUserAccountBySuperAdminAction,
   updateUserAccountBySuperAdminAction,
   type SuperAdminUserEntry,
   type SuperAdminUsersBundle,
@@ -11,6 +12,14 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
@@ -20,11 +29,13 @@ export interface SuperAdminUsersClientProps {
   readonly data: SuperAdminUsersBundle;
 }
 
-type AssignableRole = "student" | "teacher" | "school_admin" | "gate_scanner";
+type AssignableRole = "student" | "teacher" | "school_admin";
 
 interface UserDraft {
   readonly role: AssignableRole;
   readonly schoolId: string;
+  readonly specialtyAr: string;
+  readonly trackId: string;
   readonly isActive: boolean;
 }
 
@@ -35,6 +46,8 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
   const [query, setQuery] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState<string>("all");
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<SuperAdminUserEntry | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
   const [drafts, setDrafts] = React.useState<Record<string, UserDraft>>({});
 
   const getDraft = (u: SuperAdminUserEntry): UserDraft => {
@@ -45,6 +58,8 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
     return {
       role: safeRole,
       schoolId: u.schoolId ?? "",
+      specialtyAr: u.specialtyAr ?? "",
+      trackId: u.trackId ?? "",
       isActive: u.isActive,
     };
   };
@@ -55,9 +70,19 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
     patch: Partial<UserDraft>
   ) => {
     const prev = getDraft(u);
+    const nextSchoolId = patch.schoolId !== undefined ? patch.schoolId : prev.schoolId;
+    const schoolObj = data.schools.find((s) => s.id === nextSchoolId);
+    const rawTrackId = patch.trackId !== undefined ? patch.trackId : prev.trackId;
+    const validTrackId =
+      schoolObj && schoolObj.tracks.some((t) => t.id === rawTrackId)
+        ? rawTrackId
+        : "";
+
     const nextDraft: UserDraft = {
       role: patch.role ?? prev.role,
-      schoolId: patch.schoolId !== undefined ? patch.schoolId : prev.schoolId,
+      schoolId: nextSchoolId,
+      specialtyAr: patch.specialtyAr !== undefined ? patch.specialtyAr : prev.specialtyAr,
+      trackId: validTrackId,
       isActive: patch.isActive !== undefined ? patch.isActive : prev.isActive,
     };
     setDrafts((curr) => ({
@@ -76,6 +101,8 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
         role: d.role,
         schoolId: d.schoolId ? d.schoolId : null,
         isActive: d.isActive,
+        specialtyAr: d.role === "teacher" ? (d.specialtyAr.trim() || null) : null,
+        trackId: d.role === "student" ? (d.trackId || null) : null,
       });
       if (!res.ok) {
         toast({ title: "تعذر التحديث", description: res.error.message, variant: "error" });
@@ -93,6 +120,28 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
       router.refresh();
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await deleteUserAccountBySuperAdminAction({
+        userId: deleteTarget.id,
+      });
+      if (!res.ok) {
+        toast({ title: "تعذر الحذف", description: res.error.message, variant: "error" });
+        return;
+      }
+      toast({
+        title: `تم حذف حساب ${deleteTarget.fullName} نهائياً ✓`,
+        variant: "success",
+      });
+      setDeleteTarget(null);
+      router.refresh();
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -186,19 +235,15 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
                       value={d.role}
                       onChange={(e) =>
                         updateDraft(u.id, u, {
-                          role: e.target.value as
-                            | "student"
-                            | "teacher"
-                            | "school_admin"
-                            | "gate_scanner",
+                          role: e.target.value as AssignableRole,
                         })
                       }
+                      aria-label={`دور ${u.fullName}`}
                       className="min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium"
                     >
                       <option value="student">طالب</option>
                       <option value="teacher">معلم</option>
                       <option value="school_admin">مدير مدرسة</option>
-                      <option value="gate_scanner">مشرف حضور</option>
                     </select>
 
                     <select
@@ -206,6 +251,7 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
                       onChange={(e) =>
                         updateDraft(u.id, u, { schoolId: e.target.value })
                       }
+                      aria-label={`مدرسة ${u.fullName}`}
                       className="min-h-[44px] max-w-[200px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium"
                     >
                       <option value="">بدون مدرسة</option>
@@ -215,6 +261,41 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
                         </option>
                       ))}
                     </select>
+
+                    {d.role === "teacher" && (
+                      <input
+                        type="text"
+                        value={d.specialtyAr}
+                        onChange={(e) =>
+                          updateDraft(u.id, u, { specialtyAr: e.target.value })
+                        }
+                        placeholder="التخصص (مثال: برمجة)"
+                        aria-label={`تخصص ${u.fullName}`}
+                        className="min-h-[44px] w-[170px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                      />
+                    )}
+
+                    {d.role === "student" && (
+                      <select
+                        value={d.trackId}
+                        onChange={(e) =>
+                          updateDraft(u.id, u, { trackId: e.target.value })
+                        }
+                        disabled={!d.schoolId}
+                        aria-label={`مسار ${u.fullName}`}
+                        className="min-h-[44px] max-w-[190px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium disabled:opacity-50"
+                      >
+                        <option value="">اختر المسار</option>
+                        {(
+                          data.schools.find((s) => s.id === d.schoolId)?.tracks ??
+                          []
+                        ).map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.nameAr}
+                          </option>
+                        ))}
+                      </select>
+                    )}
 
                     <button
                       type="button"
@@ -236,6 +317,17 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
                     >
                       حفظ
                     </Button>
+
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      disabled={busyId === u.id}
+                      onClick={() => setDeleteTarget(u)}
+                      leftIcon={<Trash2 className="h-4 w-4" />}
+                    >
+                      حذف
+                    </Button>
                   </div>
                 ) : (
                   <Badge variant="info" size="sm">
@@ -247,6 +339,47 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
           })}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>تأكيد حذف الحساب نهائياً</DialogTitle>
+            <DialogDescription>
+              هل أنت متأكد من حذف حساب{" "}
+              <strong className="text-[var(--text-primary)]">
+                {deleteTarget?.fullName}
+              </strong>{" "}
+              ({deleteTarget?.email ?? "بدون بريد"})؟ سيؤدي هذا الإجراء إلى إزالة
+              الحساب وكافة بياناته وحجوزاته ومحاضراته نهائياً من النظام ولا يمكن
+              التراجع عنه.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              loading={deleting}
+              onClick={handleConfirmDelete}
+              leftIcon={<Trash2 className="h-4 w-4" />}
+            >
+              حذف الحساب نهائياً
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

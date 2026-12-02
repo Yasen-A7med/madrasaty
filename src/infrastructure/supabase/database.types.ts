@@ -10,8 +10,7 @@ export type UserRole =
   | "super_admin"
   | "school_admin"
   | "teacher"
-  | "student"
-  | "gate_scanner";
+  | "student";
 
 export type SubjectType = "common" | "track_core" | "track_elective";
 export type HallStatus = "active" | "maintenance" | "archived";
@@ -1492,6 +1491,18 @@ export interface Database {
           p_role: UserRole;
           p_school_id?: string | null;
           p_is_active?: boolean;
+          p_specialty_ar?: string | null;
+          p_track_id?: string | null;
+        };
+        Returns: {
+          readonly ok: boolean;
+          readonly code?: string;
+          readonly message_ar?: string;
+        };
+      };
+      super_admin_delete_user: {
+        Args: {
+          p_user_id: string;
         };
         Returns: {
           readonly ok: boolean;

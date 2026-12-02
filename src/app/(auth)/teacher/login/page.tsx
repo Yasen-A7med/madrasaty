@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { TeacherAuthClient } from "@/components/teacher/TeacherAuthClient";
 import { getGoogleAuthStatus } from "@/lib/auth-providers";
@@ -27,6 +28,7 @@ export default async function TeacherLoginPage() {
           directRedirectReady={googleAuth.directRedirectReady}
         />
       </main>
+      <SupportFooter />
     </div>
   );
 }
