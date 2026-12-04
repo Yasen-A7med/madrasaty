@@ -26,6 +26,7 @@ import {
   type StudentPortalSession,
 } from "@/application/bookings/actions";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
+import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { RadialGauge } from "@/components/charts/RadialGauge";
 import {
   AnimatedFilterTabs,
@@ -89,6 +90,8 @@ export function StudentPortalClient({
   const [selectedSubjectId, setSelectedSubjectId] = React.useState<string>("all");
   const [deliveryFilter, setDeliveryFilter] = React.useState<DeliveryFilter>("all");
   const [busySessionId, setBusySessionId] = React.useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = React.useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = React.useState(0);
   const [cancelTarget, setCancelTarget] = React.useState<StudentPortalBooking | null>(null);
   const [cancelling, setCancelling] = React.useState(false);
   const [showNotifs, setShowNotifs] = React.useState(false);
@@ -207,7 +210,9 @@ export function StudentPortalClient({
       const res = await bookStudentSeatAction({
         sessionId: session.id,
         schoolSlug,
+        turnstileToken: turnstileToken ?? undefined,
       });
+      setTurnstileReset((n) => n + 1);
 
       if (!res.ok) {
         setPortalData(prevSnapshot);
@@ -806,6 +811,13 @@ export function StudentPortalClient({
           )}
         </div>
       )}
+
+      <TurnstileWidget
+        onToken={setTurnstileToken}
+        resetSignal={turnstileReset}
+        appearance="interaction-only"
+        className="flex items-center justify-center"
+      />
 
       {/* Cancel Booking Confirmation Dialog */}
       <Dialog

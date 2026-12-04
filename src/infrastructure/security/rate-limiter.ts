@@ -1,6 +1,5 @@
 import { Ratelimit } from "@upstash/ratelimit";
-import { Redis } from "@upstash/redis";
-import { getServerEnv } from "@/lib/env";
+import { getRedisClient } from "@/lib/redis";
 
 export interface RateLimitOptions {
   readonly limit?: number;
@@ -23,23 +22,15 @@ const MAX_MEMORY_KEYS = 5_000;
 
 const memoryStore = new Map<string, number[]>();
 const upstashLimiterCache = new Map<string, Ratelimit>();
-let cachedRedisClient: Redis | null = null;
 
 function getUpstashLimiter(
   limit: number,
   windowMs: number,
   prefix: string
 ): Ratelimit | null {
-  const env = getServerEnv();
-  if (!env.isUpstashConfigured || !env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN) {
+  const redis = getRedisClient();
+  if (!redis) {
     return null;
-  }
-
-  if (!cachedRedisClient) {
-    cachedRedisClient = new Redis({
-      url: env.UPSTASH_REDIS_REST_URL,
-      token: env.UPSTASH_REDIS_REST_TOKEN,
-    });
   }
 
   const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
@@ -50,7 +41,7 @@ function getUpstashLimiter(
   }
 
   const limiter = new Ratelimit({
-    redis: cachedRedisClient,
+    redis,
     limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
     prefix,
     analytics: false,

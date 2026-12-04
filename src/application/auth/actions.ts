@@ -193,13 +193,15 @@ export async function signUpStudentWithOtpAction(
     );
   }
 
-  const turnstileRes = await verifyTurnstileToken(parsed.data.turnstileToken);
+  const clientIp = await getClientIpHint();
+  const turnstileRes = await verifyTurnstileToken(parsed.data.turnstileToken, {
+    remoteIp: clientIp,
+  });
   if (!turnstileRes.ok) {
     return err("FORBIDDEN", "تعذر التحقق الأمني من الطلب.");
   }
 
   const normalizedEmail = parsed.data.email.trim().toLowerCase();
-  const clientIp = await getClientIpHint();
   const limit = await checkRateLimit(`auth:signup:${clientIp}:${normalizedEmail}`, {
     limit: 6,
     windowMs: 120_000,

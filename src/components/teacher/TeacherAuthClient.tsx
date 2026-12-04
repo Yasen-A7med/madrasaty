@@ -29,6 +29,7 @@ import {
 } from "@/application/auth/actions";
 import { signUpTeacherWithOtpAction } from "@/application/teacher-portal/actions";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -74,10 +75,13 @@ export function TeacherAuthClient({
   const [applicationNoteAr, setApplicationNoteAr] = React.useState("");
 
   const [otpToken, setOtpToken] = React.useState("");
+  const [turnstileToken, setTurnstileToken] = React.useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = React.useState(0);
   const [cooldown, setCooldown] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const turnstileRequired = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim());
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -109,6 +113,10 @@ export function TeacherAuthClient({
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
+    if (turnstileRequired && !turnstileToken) {
+      setErrorMessage("يرجى إكمال التحقق الأمني (Cloudflare Turnstile) أولاً.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await signUpTeacherWithOtpAction({
@@ -123,9 +131,11 @@ export function TeacherAuthClient({
         customSchoolNameAr:
           targetSchoolId === "__other__" ? customSchoolNameAr.trim() : null,
         applicationNoteAr: applicationNoteAr.trim() || null,
+        turnstileToken: turnstileToken ?? undefined,
       });
 
       if (!res.ok) {
+        setTurnstileReset((n) => n + 1);
         setErrorMessage(res.error.message);
         return;
       }
@@ -530,6 +540,12 @@ export function TeacherAuthClient({
                 disabled={loading}
               />
             </div>
+
+            <TurnstileWidget
+              onToken={setTurnstileToken}
+              resetSignal={turnstileReset}
+              appearance="always"
+            />
 
             <Button
               type="submit"

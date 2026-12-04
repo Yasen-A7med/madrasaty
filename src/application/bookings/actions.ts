@@ -7,6 +7,7 @@ import { ok, err, type ActionResult } from "@/domain/common/result";
 import { evaluateStudentSubjectEligibility } from "@/domain/academic/eligibility";
 import { GRADE_CODES, type SubjectCategory } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
+import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { verifyTurnstileToken } from "@/infrastructure/security/turnstile";
 import {
   createSupabaseServerClient,
@@ -497,7 +498,10 @@ export async function bookStudentSeatAction(input: {
     return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً لحجز مكانك.");
   }
 
-  const turnstileRes = await verifyTurnstileToken(parsed.data.turnstileToken);
+  const clientIp = await getClientIpHint();
+  const turnstileRes = await verifyTurnstileToken(parsed.data.turnstileToken, {
+    remoteIp: clientIp,
+  });
   if (!turnstileRes.ok) {
     return err("FORBIDDEN", "فشل التحقق الأمني، يرجى إعادة المحاولة.");
   }

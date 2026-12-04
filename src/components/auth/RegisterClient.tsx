@@ -27,6 +27,7 @@ import {
 } from "@/application/auth/actions";
 import { TrackSpecializationPicker } from "@/components/academic/TrackSpecializationPicker";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
+import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -94,10 +95,13 @@ export function RegisterClient({
   }, [activeTrack, selectedElectiveId]);
 
   const [otpToken, setOtpToken] = React.useState("");
+  const [turnstileToken, setTurnstileToken] = React.useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = React.useState(0);
   const [cooldown, setCooldown] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const turnstileRequired = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim());
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -124,6 +128,11 @@ export function RegisterClient({
       return;
     }
 
+    if (turnstileRequired && !turnstileToken) {
+      setErrorMessage("يرجى إكمال التحقق الأمني (Cloudflare Turnstile) أولاً.");
+      return;
+    }
+
     setLoading(true);
     try {
       const result = await signUpStudentWithOtpAction({
@@ -137,9 +146,11 @@ export function RegisterClient({
         trackId,
         selectedElectiveSubjectId:
           activeTrack && activeTrack.electives.length > 0 ? electiveId : null,
+        turnstileToken: turnstileToken ?? undefined,
       });
 
       if (!result.ok) {
+        setTurnstileReset((n) => n + 1);
         setErrorMessage(result.error.message);
         return;
       }
@@ -417,6 +428,12 @@ export function RegisterClient({
                   heading="اختر مسارك في الصف الثاني الثانوي (البكالوريا)"
                 />
               )}
+
+              <TurnstileWidget
+                onToken={setTurnstileToken}
+                resetSignal={turnstileReset}
+                appearance="always"
+              />
 
               <Button
                 type="submit"

@@ -131,13 +131,14 @@ export async function signUpTeacherWithOtpAction(
   }
 
   const input = parsed.data;
-  const turnstileRes = await verifyTurnstileToken(input.turnstileToken);
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const clientIp = await getClientIpHint();
+  const turnstileRes = await verifyTurnstileToken(input.turnstileToken, {
+    remoteIp: clientIp,
+  });
   if (!turnstileRes.ok) {
     return err("FORBIDDEN", "تعذر التحقق الأمني من الطلب.");
   }
-
-  const normalizedEmail = input.email.trim().toLowerCase();
-  const clientIp = await getClientIpHint();
   const limit = await checkRateLimit(
     `auth:teacher_signup:${clientIp}:${normalizedEmail}`,
     { limit: 6, windowMs: 120_000 }
