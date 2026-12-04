@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { DEV_QR_SIGNING_SECRET_FALLBACK } from "@/lib/env";
+import { resolveSigningSecret } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/infrastructure/supabase/server";
 
 const OTP_COOKIE_NAME = "modarrag_otp_challenge";
@@ -51,10 +51,7 @@ const attemptTracker = new Map<string, number>();
 const consumedChallenges = new Map<string, number>();
 
 function getOtpKeyMaterial(): Buffer {
-  const secret =
-    process.env.OTP_SIGNING_SECRET?.trim() ||
-    process.env.QR_SIGNING_SECRET?.trim() ||
-    DEV_QR_SIGNING_SECRET_FALLBACK;
+  const secret = resolveSigningSecret("otp");
   return crypto.createHash("sha256").update(`modarrag-otp-v1:${secret}`).digest();
 }
 

@@ -200,11 +200,44 @@ test.describe("Modarrag Production Launch Readiness Audit", () => {
     const exportRes = await request.get(`/api/reports/export?schoolSlug=${SCHOOL_SLUG}`);
     expect(exportRes.status(), "CSV export enforces 401 unauthorized").toBe(401);
 
-    // Health & PWA endpoints check
     const healthRes = await request.get("/api/health");
     expect(healthRes.status()).toBe(200);
-    const healthJson = (await healthRes.json()) as { status?: string };
+    const healthJson = (await healthRes.json()) as { status?: string; capabilities?: unknown };
     expect(healthJson.status).toBe("ok");
+    expect(healthJson.capabilities).toBeUndefined();
+
+    // CISO checks: CSP without unsafe-eval, COOP/XCTO, privacy & security.txt, CSRF & Host header poison defense
+    const homeHeaders = (await request.get("/")).headers();
+    expect(homeHeaders["x-frame-options"]).toBe("DENY");
+    expect(homeHeaders["x-content-type-options"]).toBe("nosniff");
+    expect(homeHeaders["cross-origin-opener-policy"]).toBe("same-origin-allow-popups");
+    if (process.env.NODE_ENV === "production") {
+      expect(homeHeaders["content-security-policy"] || "").not.toContain("'unsafe-eval'");
+    }
+
+    const privacyRes = await request.get("/privacy");
+    expect(privacyRes.status()).toBe(200);
+    const secTxtRes = await request.get("/.well-known/security.txt");
+    expect(secTxtRes.status()).toBe(200);
+    expect(await secTxtRes.text()).toContain("mailto:ya3777250@gmail.com");
+
+    const badGooglePost = await request.post("/api/auth/google-callback", {
+      headers: { origin: "https://evil.attacker.com" },
+      data: { idToken: "fake-token" },
+    });
+    expect(badGooglePost.status()).toBe(403);
+
+    const invalidUuidExport = await request.get(
+      `/api/reports/export?schoolSlug=${SCHOOL_SLUG}&sessionId=not-a-uuid`
+    );
+    expect([400, 401]).toContain(invalidUuidExport.status());
+
+    const spoofedOAuth = await request.get("/api/auth/google-login", {
+      headers: { "x-forwarded-host": "evil.attacker.com" },
+      maxRedirects: 0,
+    });
+    expect([302, 307]).toContain(spoofedOAuth.status());
+    expect(spoofedOAuth.headers()["location"] || "").not.toContain("evil.attacker.com");
 
     const manifestRes = await request.get("/manifest.webmanifest");
     expect(manifestRes.status()).toBe(200);

@@ -52,15 +52,19 @@ export async function middleware(request: NextRequest) {
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  response.headers.set("X-Permitted-Cross-Domain-Policies", "none");
   response.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()"
   );
+  const scriptEvalDirective =
+    process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'";
   response.headers.set(
     "Content-Security-Policy",
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com https://www.googletagmanager.com",
+      `script-src 'self' 'unsafe-inline'${scriptEvalDirective} https://challenges.cloudflare.com https://accounts.google.com https://www.googletagmanager.com`,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
@@ -69,6 +73,9 @@ export async function middleware(request: NextRequest) {
       "media-src 'self' https: blob:",
       "worker-src 'self'",
       "manifest-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://accounts.google.com",
       "frame-ancestors 'none'",
     ].join("; ")
   );

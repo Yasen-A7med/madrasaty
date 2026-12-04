@@ -1,22 +1,55 @@
-import { getPublicEnv } from "@/lib/env";
-
+const DEFAULT_APP_URL = "https://modarrag.vercel.app";
 const LOCAL_HOST_PATTERN = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i;
+const VERCEL_PROJECT_HOST_PATTERN = /^modarrag(?:-[a-z0-9]+)*\.vercel\.app$/i;
+
+function getConfiguredAppOrigin(): string {
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (raw) {
+    try {
+      return new URL(raw).origin;
+    } catch {
+      // Fallback to canonical production origin
+    }
+  }
+  return DEFAULT_APP_URL;
+}
+
+function isAllowedHost(host: string): boolean {
+  const cleanHost = host.trim().toLowerCase();
+  if (!cleanHost || /[\s\\/@]/.test(cleanHost)) {
+    return false;
+  }
+
+  try {
+    const configuredHost = new URL(getConfiguredAppOrigin()).host.toLowerCase();
+    if (cleanHost === configuredHost) {
+      return true;
+    }
+  } catch {
+    // Ignore invalid fallback URL
+  }
+
+  if (VERCEL_PROJECT_HOST_PATTERN.test(cleanHost)) {
+    return true;
+  }
+
+  if (!process.env.VERCEL && LOCAL_HOST_PATTERN.test(cleanHost)) {
+    return true;
+  }
+
+  return false;
+}
 
 /**
  * Resolves the canonical public origin for browser OAuth redirects.
- * Prevents falling back to localhost when deployed on a public domain.
  */
 export function resolveBrowserAuthOrigin(): string {
-  const configured = getPublicEnv().NEXT_PUBLIC_APP_URL;
+  const configured = getConfiguredAppOrigin();
 
   if (typeof window !== "undefined") {
     const currentOrigin = window.location.origin;
     const currentHost = window.location.host;
-    if (!LOCAL_HOST_PATTERN.test(currentHost)) {
-      return currentOrigin;
-    }
-    // Keep genuine local development working locally
-    if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") {
+    if (isAllowedHost(currentHost)) {
       return currentOrigin;
     }
   }
@@ -26,26 +59,25 @@ export function resolveBrowserAuthOrigin(): string {
 
 /**
  * Resolves the canonical origin inside Next.js Route Handlers (e.g. /auth/callback).
- * Prefers forwarded HTTPS headers in production and never bounces a deployed session to localhost.
+ * Enforces strict host allowlisting to neutralize X-Forwarded-Host / Host header poisoning.
  */
 export function resolveServerRequestOrigin(request: Request): string {
-  const configured = getPublicEnv().NEXT_PUBLIC_APP_URL;
+  const configured = getConfiguredAppOrigin();
   const reqUrl = new URL(request.url);
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const forwardedProto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "http" &&
+    !process.env.VERCEL
+      ? "http"
+      : "https";
 
-  if (forwardedHost && !LOCAL_HOST_PATTERN.test(forwardedHost)) {
+  if (forwardedHost && isAllowedHost(forwardedHost)) {
     return `${forwardedProto}://${forwardedHost}`;
   }
 
-  if (!LOCAL_HOST_PATTERN.test(reqUrl.host)) {
+  if (isAllowedHost(reqUrl.host)) {
     return reqUrl.origin;
   }
 
-  // If running on Vercel production/preview and Host header reported localhost internally, enforce NEXT_PUBLIC_APP_URL
-  if (process.env.VERCEL && configured) {
-    return configured;
-  }
-
-  return reqUrl.origin;
+  return configured;
 }

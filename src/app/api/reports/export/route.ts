@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { canAdministerSchool } from "@/application/auth/guards";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
-import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import { createSupabaseAdminClient, createSupabaseServerClient } from "@/infrastructure/supabase/server";
 import {
   formatCairoDate,
   formatCairoTime,
   getBookingStatusLabel,
 } from "@/lib/formatters";
 
+const uuidSchema = z.string().uuid();
+
 function escapeCsvCell(value: string | number | null | undefined): string {
   const str = String(value ?? "");
-  const sanitized = /^[=+\-@]/.test(str) ? `'${str}` : str;
+  const sanitized = /^[\s\u0000-\u001f]*[=+\-@\t\r]/.test(str) ? `'${str}` : str;
   return `"${sanitized.replace(/"/g, '""')}"`;
 }
 
@@ -20,13 +23,22 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const schoolSlug = searchParams.get("schoolSlug");
-  const sessionId = searchParams.get("sessionId");
+  const rawSessionId = searchParams.get("sessionId");
+  let sessionId: string | null = null;
 
-  if (!schoolSlug) {
+  if (!schoolSlug || schoolSlug.length > 80) {
     return NextResponse.json(
       { error: "MISSING_SCHOOL_SLUG" },
       { status: 400 }
     );
+  }
+
+  if (rawSessionId !== null && rawSessionId.trim() !== "") {
+    const parsedSession = uuidSchema.safeParse(rawSessionId.trim());
+    if (!parsedSession.success) {
+      return NextResponse.json({ error: "INVALID_SESSION_ID" }, { status: 400 });
+    }
+    sessionId = parsedSession.data;
   }
 
   const supabase = await createSupabaseServerClient();
@@ -203,6 +215,21 @@ export async function GET(request: NextRequest) {
   const filename = sessionId
     ? `modarrag-roster-${school.slug}.csv`
     : `modarrag-report-${school.slug}.csv`;
+
+  const adminClient = createSupabaseAdminClient();
+  if (adminClient) {
+    await adminClient
+      .from("audit_logs")
+      .insert({
+        school_id: school.id,
+        actor_id: user.id,
+        action: "attendance_csv_exported",
+        entity_type: "school",
+        entity_id: school.id,
+        details: { session_id: sessionId, row_count: rows.length },
+      })
+      .then(() => undefined, () => undefined);
+  }
 
   return new NextResponse(csvContent, {
     status: 200,

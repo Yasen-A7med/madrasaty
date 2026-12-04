@@ -161,8 +161,7 @@ export async function getStudentPortalData(
       .eq("teacher_id", user.id)
       .eq("school_id", school.id)
       .maybeSingle();
-    isApprovedTeacherForSchool =
-      membership?.status === "approved" || profile.school_id === school.id;
+    isApprovedTeacherForSchool = membership?.status === "approved";
   }
 
   const isPrivilegedViewer =

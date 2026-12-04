@@ -12,6 +12,8 @@ export default function robots(): MetadataRoute.Robots {
           "/baccalaureate",
           "/faq",
           "/about",
+          "/privacy",
+          "/.well-known/security.txt",
           "/llms.txt",
           "/llms-full.txt",
         ],

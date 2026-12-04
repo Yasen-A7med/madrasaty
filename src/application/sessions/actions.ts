@@ -128,9 +128,7 @@ async function requireApprovedTeacherForSchool(
     .eq("school_id", schoolId)
     .maybeSingle();
 
-  const isApprovedHere =
-    membership?.status === "approved" ||
-    (membership === null && profile.school_id === schoolId);
+  const isApprovedHere = membership?.status === "approved";
 
   if (!isApprovedHere) {
     return err(

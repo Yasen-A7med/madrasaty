@@ -178,3 +178,29 @@ export function resetEnvCacheForTesting(): void {
   cachedPublicEnv = null;
   cachedServerEnv = null;
 }
+
+/**
+ * Resolves a cryptographic signing secret with fail-closed behavior in deployed production.
+ * Never falls back to hardcoded dev constants when running on Vercel or live production.
+ */
+export function resolveSigningSecret(purpose: "otp" | "oauth" | "qr"): string {
+  const otpSecret = process.env.OTP_SIGNING_SECRET?.trim();
+  const qrSecret = process.env.QR_SIGNING_SECRET?.trim();
+
+  const chosen =
+    purpose === "otp"
+      ? otpSecret || qrSecret
+      : qrSecret || otpSecret;
+
+  if (chosen && chosen.length >= 16) {
+    return chosen;
+  }
+
+  if (process.env.VERCEL === "1" || (process.env.NODE_ENV === "production" && !process.env.PLAYWRIGHT_TEST)) {
+    throw new Error(
+      `[modarrag:security] Missing cryptographic signing secret (${purpose.toUpperCase()}_SIGNING_SECRET or QR_SIGNING_SECRET).`
+    );
+  }
+
+  return DEV_QR_SIGNING_SECRET_FALLBACK;
+}

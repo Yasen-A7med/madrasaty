@@ -70,7 +70,7 @@ async function requireTeacherOrAdmin(
       .eq("school_id", schoolId)
       .maybeSingle();
 
-    if (membership?.status === "approved" || profile.school_id === schoolId) {
+    if (membership?.status === "approved") {
       return ok({ role: profile.role });
     }
   }

@@ -8,6 +8,10 @@ import {
 import { checkLeakedPassword } from "@/infrastructure/security/hibp";
 import { generateNumericOtpCode } from "@/infrastructure/security/otp-challenge";
 
+import { resolveServerRequestOrigin } from "@/lib/auth-origin";
+import { resolveSigningSecret } from "@/lib/env";
+import { resolveExternalVideoEmbed } from "@/lib/lecture-media";
+
 describe("exclusive super_admin authorization guards", () => {
   it("grants super_admin privileges strictly to the active owner account", () => {
     expect(
@@ -97,5 +101,44 @@ describe("custom OTP generator & HIBP k-anonymity check", () => {
     const safe = await checkLeakedPassword("Unique!Modarrag#991827");
     expect(safe.compromised).toBe(false);
     expect(safe.breachCount).toBe(0);
+  });
+});
+
+describe("adversarial security defenses (SSRF, Host Spoofing, Fail-Closed Signing)", () => {
+  it("blocks private/loopback/metadata IPs and credentialed URLs in lecture media", () => {
+    expect(resolveExternalVideoEmbed("https://127.0.0.1/secret.mp4")).toBeNull();
+    expect(resolveExternalVideoEmbed("https://169.254.169.254/latest/meta-data/video.mp4")).toBeNull();
+    expect(resolveExternalVideoEmbed("https://192.168.1.50/internal.m3u8")).toBeNull();
+    expect(resolveExternalVideoEmbed("https://user:pass@cdn.example.com/lecture.mp4")).toBeNull();
+    expect(resolveExternalVideoEmbed("http://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBeNull();
+    expect(resolveExternalVideoEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ")?.src).toContain(
+      "youtube-nocookie.com/embed/"
+    );
+  });
+
+  it("neutralizes X-Forwarded-Host header poisoning against OAuth redirect origins", () => {
+    const req = new Request("https://modarrag.vercel.app/api/auth/google-login", {
+      headers: { "x-forwarded-host": "evil-phishing.attacker.com" },
+    });
+    expect(resolveServerRequestOrigin(req)).toBe("https://modarrag.vercel.app");
+  });
+
+  it("fails closed in deployed production when signing secrets are absent", () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevVercel = process.env.VERCEL;
+    const prevOtp = process.env.OTP_SIGNING_SECRET;
+    const prevQr = process.env.QR_SIGNING_SECRET;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      process.env.VERCEL = "1";
+      delete process.env.OTP_SIGNING_SECRET;
+      delete process.env.QR_SIGNING_SECRET;
+      expect(() => resolveSigningSecret("otp")).toThrow();
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+      process.env.VERCEL = prevVercel;
+      if (prevOtp !== undefined) process.env.OTP_SIGNING_SECRET = prevOtp;
+      if (prevQr !== undefined) process.env.QR_SIGNING_SECRET = prevQr;
+    }
   });
 });

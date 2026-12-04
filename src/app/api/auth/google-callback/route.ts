@@ -2,21 +2,38 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
+import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
+import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { resolveServerRequestOrigin } from "@/lib/auth-origin";
-import { DEV_QR_SIGNING_SECRET_FALLBACK, getPublicEnv } from "@/lib/env";
+import { getPublicEnv, resolveSigningSecret } from "@/lib/env";
 import type { Database } from "@/infrastructure/supabase/database.types";
 
 const OAUTH_STATE_COOKIE = "modarrag_google_oauth_state";
+const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
 
 function signStatePayload(payloadB64: string): string {
-  const secret =
-    process.env.OTP_SIGNING_SECRET?.trim() ||
-    process.env.QR_SIGNING_SECRET?.trim() ||
-    DEV_QR_SIGNING_SECRET_FALLBACK;
+  const secret = resolveSigningSecret("oauth");
   return crypto
     .createHmac("sha256", secret)
     .update(`modarrag-google-oauth:${payloadB64}`)
     .digest("base64url");
+}
+
+function isSameOriginPost(request: Request, expectedOrigin: string): boolean {
+  const originHeader = request.headers.get("origin");
+  const refererHeader = request.headers.get("referer");
+  try {
+    const expectedHost = new URL(expectedOrigin).host.toLowerCase();
+    if (originHeader) {
+      return new URL(originHeader).host.toLowerCase() === expectedHost;
+    }
+    if (refererHeader) {
+      return new URL(refererHeader).host.toLowerCase() === expectedHost;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 function parseCookiesHeader(cookieHeader: string): Array<{ name: string; value: string }> {
@@ -148,6 +165,15 @@ async function resolveAuthenticatedRedirect(
  */
 export async function GET(request: Request) {
   const origin = resolveServerRequestOrigin(request);
+  const ip = await getClientIpHint();
+  const rl = await checkRateLimit(`auth:google-cb-get:${ip}`, {
+    limit: 25,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
+  }
+
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const stateParam = searchParams.get("state");
@@ -177,7 +203,14 @@ export async function GET(request: Request) {
       Buffer.from(payloadB64, "base64url").toString("utf8")
     ) as { nonce?: string; next?: string | null; iat?: number };
 
-    if (!cookieNonce || parsedState.nonce !== cookieNonce) {
+    const now = Date.now();
+    if (
+      !cookieNonce ||
+      parsedState.nonce !== cookieNonce ||
+      typeof parsedState.iat !== "number" ||
+      now - parsedState.iat > OAUTH_STATE_MAX_AGE_MS ||
+      parsedState.iat > now + 60_000
+    ) {
       return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
     }
     if (
@@ -283,9 +316,29 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
+    const expectedOrigin = resolveServerRequestOrigin(request);
+    if (!isSameOriginPost(request, expectedOrigin)) {
+      return NextResponse.json(
+        { ok: false, message: "طلب غير مصرح به." },
+        { status: 403 }
+      );
+    }
+
+    const ip = await getClientIpHint();
+    const rl = await checkRateLimit(`auth:google-cb-post:${ip}`, {
+      limit: 20,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { ok: false, message: "محاولات متكررة، يرجى الانتظار قليلاً." },
+        { status: 429 }
+      );
+    }
+
     const body = (await request.json()) as { idToken?: string; next?: string };
     const idToken = body.idToken?.trim();
-    if (!idToken) {
+    if (!idToken || idToken.length > 4096) {
       return NextResponse.json(
         { ok: false, message: "رمز التحقق من Google غير موجود." },
         { status: 400 }
@@ -338,8 +391,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          message:
-            idTokenErr.message || "تعذر التحقق من حساب Google عبر المصادقة.",
+          message: "تعذر التحقق من حساب Google عبر المصادقة.",
         },
         { status: 401 }
       );

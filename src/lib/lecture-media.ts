@@ -26,6 +26,31 @@ export type VideoEmbedResolution =
       readonly providerLabelAr: string;
     };
 
+function isUnsafeNetworkHost(parsed: URL): boolean {
+  if (parsed.username || parsed.password) {
+    return true;
+  }
+  const rawHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    !rawHost ||
+    rawHost === "localhost" ||
+    rawHost.endsWith(".localhost") ||
+    rawHost.endsWith(".local") ||
+    rawHost.endsWith(".internal")
+  ) {
+    return true;
+  }
+  // Block IPv4 loopback, private RFC1918, unspecified, link-local / cloud metadata ranges
+  if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(rawHost)) {
+    return true;
+  }
+  // Block IPv6 loopback / link-local / unique-local
+  if (/^(::1|::|fe80:|fc|fd)/i.test(rawHost)) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Parses a pasted HTTPS video URL and returns a safe, privacy-enhanced iframe embed
  * or direct video source across common educational platforms.
@@ -43,7 +68,7 @@ export function resolveExternalVideoEmbed(rawUrl: string): VideoEmbedResolution 
     return null;
   }
 
-  if (parsed.protocol !== "https:") {
+  if (parsed.protocol !== "https:" || isUnsafeNetworkHost(parsed)) {
     return null;
   }
 

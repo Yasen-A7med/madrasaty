@@ -7,6 +7,8 @@ import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import type { Database, UserRole } from "@/infrastructure/supabase/database.types";
 import { getAuthenticatedUser } from "@/infrastructure/supabase/server";
+import { checkLeakedPassword } from "@/infrastructure/security/hibp";
+import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getPublicEnv } from "@/lib/env";
 
 export interface AccountTrackElectiveItem {
@@ -416,6 +418,26 @@ export async function updateAccountPasswordAction(
   const user = await getAuthenticatedUser();
   if (!user) {
     return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
+  }
+
+  const rl = await checkRateLimit(`auth:pw-update:${user.id}`, {
+    limit: 5,
+    windowMs: 300_000,
+  });
+  if (!rl.allowed) {
+    return err("RATE_LIMITED", "محاولات متكررة لتحديث كلمة المرور. يرجى الانتظار قليلاً.");
+  }
+
+  if (/^\d+$/.test(parsed.data.newPassword)) {
+    return err("VALIDATION_ERROR", "يرجى اختيار كلمة مرور تحتوي على حروف وأرقام لزيادة الأمان.");
+  }
+
+  const leakedCheck = await checkLeakedPassword(parsed.data.newPassword);
+  if (leakedCheck.compromised) {
+    return err(
+      "VALIDATION_ERROR",
+      "كلمة المرور هذه ظهرت في تسريبات بيانات سابقة. يرجى اختيار كلمة مرور أقوى وأكثر تفرداً."
+    );
   }
 
   const { createSupabaseServerClient } = await import("@/infrastructure/supabase/server");

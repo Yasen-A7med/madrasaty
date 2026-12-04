@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
+import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
+import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { resolveServerRequestOrigin } from "@/lib/auth-origin";
 import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
 
@@ -9,8 +11,17 @@ import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
  * and students -> their Baccalaureate school portal or /settings?setup=1.
  */
 export async function GET(request: Request) {
-  const requestUrl = new URL(request.url);
+  const ip = await getClientIpHint();
+  const rl = await checkRateLimit(`auth:callback:${ip}`, {
+    limit: 25,
+    windowMs: 60_000,
+  });
   const origin = resolveServerRequestOrigin(request);
+  if (!rl.allowed) {
+    return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
+  }
+
+  const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const nextParam = requestUrl.searchParams.get("next");
 

@@ -6,7 +6,8 @@ import {
   streamModarragText,
 } from "@/infrastructure/ai/gateway-stream";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
-import { createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import { getAuthenticatedUser } from "@/infrastructure/supabase/server";
+import { resolveServerRequestOrigin } from "@/lib/auth-origin";
 
 const streamRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
@@ -14,14 +15,22 @@ const streamRequestSchema = z.object({
 });
 
 /**
- * Authenticated, rate-limited streaming text endpoint powered by Vercel AI Gateway.
+ * Authenticated, rate-limited, same-origin streaming text endpoint powered by Vercel AI Gateway.
  */
 export async function POST(request: NextRequest) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const originHeader = request.headers.get("origin");
+  if (originHeader) {
+    try {
+      const expectedHost = new URL(resolveServerRequestOrigin(request)).host.toLowerCase();
+      if (new URL(originHeader).host.toLowerCase() !== expectedHost) {
+        return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+    }
+  }
 
+  const user = await getAuthenticatedUser();
   if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
@@ -43,10 +52,7 @@ export async function POST(request: NextRequest) {
 
   const parsed = streamRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "VALIDATION_ERROR", issues: parsed.error.issues },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "VALIDATION_ERROR" }, { status: 400 });
   }
 
   if (!hasAiGatewayAuth()) {
