@@ -81,3 +81,24 @@ export function resolveServerRequestOrigin(request: Request): string {
 
   return configured;
 }
+
+/**
+ * Verifies that a state-mutating request originates from the expected same-origin host
+ * via its `Origin` or `Referer` header (CSRF guard for JSON/POST route handlers).
+ */
+export function isSameOriginRequest(request: Request, expectedOrigin: string): boolean {
+  const originHeader = request.headers.get("origin");
+  const refererHeader = request.headers.get("referer");
+  try {
+    const expectedHost = new URL(expectedOrigin).host.toLowerCase();
+    if (originHeader) {
+      return new URL(originHeader).host.toLowerCase() === expectedHost;
+    }
+    if (refererHeader) {
+      return new URL(refererHeader).host.toLowerCase() === expectedHost;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}

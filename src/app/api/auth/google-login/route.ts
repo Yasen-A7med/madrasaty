@@ -1,19 +1,12 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import {
+  GOOGLE_OAUTH_STATE_COOKIE,
+  signGoogleOAuthStatePayload,
+} from "@/infrastructure/security/oauth-state";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { resolveServerRequestOrigin } from "@/lib/auth-origin";
-import { resolveSigningSecret } from "@/lib/env";
-
-const OAUTH_STATE_COOKIE = "modarrag_google_oauth_state";
-
-function signStatePayload(payloadB64: string): string {
-  const secret = resolveSigningSecret("oauth");
-  return crypto
-    .createHmac("sha256", secret)
-    .update(`modarrag-google-oauth:${payloadB64}`)
-    .digest("base64url");
-}
 
 function sanitizeNextPath(nextRaw: string | null): string | null {
   if (!nextRaw || !nextRaw.startsWith("/") || nextRaw.startsWith("//")) {
@@ -56,7 +49,7 @@ export async function GET(request: Request) {
     JSON.stringify({ nonce, next, iat: Date.now() }),
     "utf8"
   ).toString("base64url");
-  const sig = signStatePayload(payloadB64);
+  const sig = signGoogleOAuthStatePayload(payloadB64);
   const state = `${payloadB64}.${sig}`;
 
   const redirectUri = `${origin}/api/auth/google-callback`;
@@ -69,7 +62,7 @@ export async function GET(request: Request) {
   googleAuthUrl.searchParams.set("prompt", "select_account");
 
   const response = NextResponse.redirect(googleAuthUrl.toString());
-  response.cookies.set(OAUTH_STATE_COOKIE, nonce, {
+  response.cookies.set(GOOGLE_OAUTH_STATE_COOKIE, nonce, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

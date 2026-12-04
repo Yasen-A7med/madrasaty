@@ -9,6 +9,7 @@ import type {
   BookingAttendanceFlag,
   BookingStatus,
 } from "@/infrastructure/supabase/database.types";
+import { resolveActiveSchoolIdBySlug } from "@/infrastructure/supabase/catalog";
 import {
   createSupabaseServerClient,
   getAuthenticatedUser,
@@ -25,19 +26,6 @@ const attendanceStateSchema = z.object({
   bookingId: z.string().uuid("معرّف سجل الطالب غير صالح"),
   state: z.enum(["present", "late", "absent", "reset"]),
 });
-
-async function resolveSchoolIdFromSlug(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  slug: string
-): Promise<string | null> {
-  const { data } = await supabase
-    .from("schools")
-    .select("id")
-    .eq("slug", slug)
-    .eq("is_active", true)
-    .single();
-  return data?.id ?? null;
-}
 
 async function requireTeacherOrAdmin(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -128,7 +116,7 @@ export async function getSessionAttendanceData(
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "المدرسة غير موجودة.");
   }

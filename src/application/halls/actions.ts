@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { canAdministerSchool } from "@/application/auth/guards";
+import { resolveActiveSchoolIdBySlug } from "@/infrastructure/supabase/catalog";
 import {
   createSupabaseServerClient,
   getAuthenticatedUser,
@@ -62,19 +63,6 @@ const reallocateHallSchema = z.object({
 // Helpers
 // ---------------------------------------------------------------------------
 
-async function resolveSchoolIdFromSlug(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  slug: string
-): Promise<string | null> {
-  const { data } = await supabase
-    .from("schools")
-    .select("id")
-    .eq("slug", slug)
-    .eq("is_active", true)
-    .single();
-  return data?.id ?? null;
-}
-
 async function requireSchoolAdmin(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   userId: string,
@@ -121,7 +109,7 @@ export async function getHallOccupancyData(
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "School not found");
   }
@@ -198,7 +186,7 @@ export async function upsertHallAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "School not found");
   }
@@ -267,7 +255,7 @@ export async function updateHallStatusAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "School not found");
   }
@@ -334,7 +322,7 @@ export async function reallocateSessionHallAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "School not found");
   }

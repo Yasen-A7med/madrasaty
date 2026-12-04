@@ -75,6 +75,24 @@ export async function fetchSchoolBySlug(
   return data;
 }
 
+/** Resolves an active school's UUID by slug using an existing Supabase client. */
+export async function resolveActiveSchoolIdBySlug(
+  client: SupabaseClient<Database>,
+  slug: string
+): Promise<string | null> {
+  const normalizedSlug = slug.trim().toLowerCase();
+  if (!normalizedSlug) {
+    return null;
+  }
+  const { data } = await client
+    .from("schools")
+    .select("id")
+    .eq("slug", normalizedSlug)
+    .eq("is_active", true)
+    .maybeSingle();
+  return data?.id ?? null;
+}
+
 /** Fetches active 2nd Secondary Baccalaureate grade(s) for a school. */
 async function fetchAcademicGradesBySchool(
   client: SupabaseClient<Database>,

@@ -11,6 +11,7 @@ import {
 } from "@/domain/booking/time-slots";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
+import { resolveActiveSchoolIdBySlug } from "@/infrastructure/supabase/catalog";
 import {
   createSupabaseServerClient,
   getAuthenticatedUser,
@@ -88,19 +89,6 @@ const cancelSessionSchema = z.object({
   sessionId: z.string().uuid("معرّف الحصة غير صالح"),
   reason: z.string().trim().min(1, "يرجى كتابة سبب الإلغاء").max(500),
 });
-
-async function resolveSchoolIdFromSlug(
-  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
-  slug: string
-): Promise<string | null> {
-  const { data } = await supabase
-    .from("schools")
-    .select("id")
-    .eq("slug", slug)
-    .eq("is_active", true)
-    .single();
-  return data?.id ?? null;
-}
 
 async function requireApprovedTeacherForSchool(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
@@ -432,7 +420,7 @@ export async function createSessionAction(input: {
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "المدرسة غير موجودة.");
   }
@@ -661,7 +649,7 @@ export async function createSessionSeriesAction(input: {
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "المدرسة غير موجودة.");
   }
@@ -822,7 +810,7 @@ export async function cancelSessionAction(input: {
   }
 
   const supabase = await createSupabaseServerClient();
-  const schoolId = await resolveSchoolIdFromSlug(supabase, parsed.data.schoolSlug);
+  const schoolId = await resolveActiveSchoolIdBySlug(supabase, parsed.data.schoolSlug);
   if (!schoolId) {
     return err("NOT_FOUND", "المدرسة غير موجودة.");
   }

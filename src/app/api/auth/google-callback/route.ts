@@ -2,39 +2,17 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
+import {
+  GOOGLE_OAUTH_STATE_COOKIE,
+  signGoogleOAuthStatePayload,
+} from "@/infrastructure/security/oauth-state";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getClientIpHint } from "@/infrastructure/security/request-ip";
-import { resolveServerRequestOrigin } from "@/lib/auth-origin";
-import { getPublicEnv, resolveSigningSecret } from "@/lib/env";
+import { isSameOriginRequest, resolveServerRequestOrigin } from "@/lib/auth-origin";
+import { getPublicEnv } from "@/lib/env";
 import type { Database } from "@/infrastructure/supabase/database.types";
 
-const OAUTH_STATE_COOKIE = "modarrag_google_oauth_state";
 const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
-
-function signStatePayload(payloadB64: string): string {
-  const secret = resolveSigningSecret("oauth");
-  return crypto
-    .createHmac("sha256", secret)
-    .update(`modarrag-google-oauth:${payloadB64}`)
-    .digest("base64url");
-}
-
-function isSameOriginPost(request: Request, expectedOrigin: string): boolean {
-  const originHeader = request.headers.get("origin");
-  const refererHeader = request.headers.get("referer");
-  try {
-    const expectedHost = new URL(expectedOrigin).host.toLowerCase();
-    if (originHeader) {
-      return new URL(originHeader).host.toLowerCase() === expectedHost;
-    }
-    if (refererHeader) {
-      return new URL(refererHeader).host.toLowerCase() === expectedHost;
-    }
-  } catch {
-    return false;
-  }
-  return false;
-}
 
 function parseCookiesHeader(cookieHeader: string): Array<{ name: string; value: string }> {
   return cookieHeader
@@ -187,7 +165,7 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
   }
 
-  const expectedSig = signStatePayload(payloadB64);
+  const expectedSig = signGoogleOAuthStatePayload(payloadB64);
   const sigBuf = Buffer.from(providedSig, "utf8");
   const expBuf = Buffer.from(expectedSig, "utf8");
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
@@ -195,7 +173,7 @@ export async function GET(request: Request) {
   }
 
   const parsedCookies = parseCookiesHeader(request.headers.get("cookie") || "");
-  const cookieNonce = parsedCookies.find((c) => c.name === OAUTH_STATE_COOKIE)?.value;
+  const cookieNonce = parsedCookies.find((c) => c.name === GOOGLE_OAUTH_STATE_COOKIE)?.value;
 
   let safeNext: string | null = null;
   try {
@@ -303,7 +281,7 @@ export async function GET(request: Request) {
     for (const item of pendingCookies) {
       response.cookies.set(item.name, item.value, item.options);
     }
-    response.cookies.set(OAUTH_STATE_COOKIE, "", { path: "/", maxAge: 0 });
+    response.cookies.set(GOOGLE_OAUTH_STATE_COOKIE, "", { path: "/", maxAge: 0 });
     return response;
   } catch {
     return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
@@ -317,7 +295,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const expectedOrigin = resolveServerRequestOrigin(request);
-    if (!isSameOriginPost(request, expectedOrigin)) {
+    if (!isSameOriginRequest(request, expectedOrigin)) {
       return NextResponse.json(
         { ok: false, message: "طلب غير مصرح به." },
         { status: 403 }

@@ -7,7 +7,7 @@ import {
 } from "@/infrastructure/ai/gateway-stream";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getAuthenticatedUser } from "@/infrastructure/supabase/server";
-import { resolveServerRequestOrigin } from "@/lib/auth-origin";
+import { isSameOriginRequest, resolveServerRequestOrigin } from "@/lib/auth-origin";
 
 const streamRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
@@ -18,16 +18,8 @@ const streamRequestSchema = z.object({
  * Authenticated, rate-limited, same-origin streaming text endpoint powered by Vercel AI Gateway.
  */
 export async function POST(request: NextRequest) {
-  const originHeader = request.headers.get("origin");
-  if (originHeader) {
-    try {
-      const expectedHost = new URL(resolveServerRequestOrigin(request)).host.toLowerCase();
-      if (new URL(originHeader).host.toLowerCase() !== expectedHost) {
-        return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
-      }
-    } catch {
-      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
-    }
+  if (request.headers.get("origin") && !isSameOriginRequest(request, resolveServerRequestOrigin(request))) {
+    return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
   }
 
   const user = await getAuthenticatedUser();
