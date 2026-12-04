@@ -63,4 +63,5 @@ npm run test:e2e             # Playwright E2E suite (set PLAYWRIGHT_BASE_URL for
 - **No debug noise:** `console.log` / `console.debug` are blocked by ESLint (`no-console`, allowing only `warn` and `error`).
 - **No commented-out code or dead dependencies:** Git history is the archive; remove unused files, exports, assets, and packages rather than leaving them behind.
 - **Single source of truth:** Place pure rules in `src/domain/`, shared external adapters in `src/infrastructure/`, and reusable helpers in `src/lib/`.
+- **Modular decomposition:** Keep components and action modules focused (`<= 350–400` LOC target); split oversized files into domain sub-modules automatically when modifying them.
 - **Security & performance references:** See [SECURITY_INCIDENT_PLAYBOOK.md](./SECURITY_INCIDENT_PLAYBOOK.md) and [PERFORMANCE_RULES.md](./PERFORMANCE_RULES.md).
