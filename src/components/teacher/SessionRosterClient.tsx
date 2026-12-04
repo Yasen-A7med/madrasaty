@@ -32,6 +32,7 @@ import {
   formatCairoTime,
   formatCairoTimeRange,
 } from "@/lib/formatters";
+import { matchesArabicQuery } from "@/lib/arabic-search";
 import { cn } from "@/lib/utils";
 
 export interface SessionRosterClientProps {
@@ -104,7 +105,6 @@ export function SessionRosterClient({
   );
 
   const filteredAdmitted = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     return admittedStudents.filter((s) => {
       if (statusFilter === "unmarked" && (s.status === "checked_in" || s.status === "no_show")) {
         return false;
@@ -115,11 +115,11 @@ export function SessionRosterClient({
       if (statusFilter === "absent" && s.status !== "no_show") {
         return false;
       }
-      if (!q) return true;
+      if (!searchQuery.trim()) return true;
       return (
-        s.fullName.toLowerCase().includes(q) ||
-        (s.seatNumber && s.seatNumber.toLowerCase().includes(q)) ||
-        (s.phone && s.phone.includes(q))
+        matchesArabicQuery(s.fullName, searchQuery) ||
+        matchesArabicQuery(s.seatNumber, searchQuery) ||
+        matchesArabicQuery(s.phone, searchQuery)
       );
     });
   }, [admittedStudents, searchQuery, statusFilter]);

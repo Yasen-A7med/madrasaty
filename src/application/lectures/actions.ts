@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { z } from "zod";
 import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
+import { SECRET_LECTURE_MIN_PASSWORD_LENGTH } from "@/domain/lectures/filters";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { GRADE_CODES } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
@@ -238,14 +239,6 @@ export async function getTeacherLecturesData(
     return authCheck;
   }
 
-  const rl = await checkRateLimit(`lectures:publish:${user.id}`, {
-    limit: 20,
-    windowMs: 60_000,
-  });
-  if (!rl.allowed) {
-    return err("RATE_LIMITED", "محاولات نشر متكررة، يرجى الانتظار قليلاً.");
-  }
-
   const isTeacherOnly = authCheck.data.role === "teacher";
 
   const { data: baccGrade } = await supabase
@@ -427,11 +420,12 @@ export async function publishLectureAction(
 
   if (
     input.visibility === "secret" &&
-    (!input.secretPassword || input.secretPassword.trim().length < 4)
+    (!input.secretPassword ||
+      input.secretPassword.trim().length < SECRET_LECTURE_MIN_PASSWORD_LENGTH)
   ) {
     return err(
       "VALIDATION_ERROR",
-      "يرجى تحديد كلمة مرور لا تقل عن ٤ أحرف أو أرقام للمحاضرة السرية."
+      "يرجى تحديد كلمة مرور لا تقل عن ٦ أحرف أو أرقام للمحاضرة السرية."
     );
   }
 
@@ -550,6 +544,18 @@ export async function updateLectureAccessAction(
     }
   }
 
+  const trimmedNewPassword = input.newSecretPassword?.trim() ?? "";
+  if (
+    input.visibility === "secret" &&
+    trimmedNewPassword.length > 0 &&
+    trimmedNewPassword.length < SECRET_LECTURE_MIN_PASSWORD_LENGTH
+  ) {
+    return err(
+      "VALIDATION_ERROR",
+      "يجب أن تكون كلمة مرور المحاضرة السرية ٦ أحرف على الأقل."
+    );
+  }
+
   const user = await getAuthenticatedUser();
   if (!user) {
     return err("UNAUTHORIZED", "يرجى تسجيل الدخول أولاً.");
@@ -572,6 +578,30 @@ export async function updateLectureAccessAction(
   });
   if (!rl.allowed) {
     return err("RATE_LIMITED", "محاولات نشر متكررة، يرجى الانتظار قليلاً.");
+  }
+
+  const { data: existingLecture } = await supabase
+    .from("lectures")
+    .select("id, visibility, teacher_id")
+    .eq("id", input.lectureId)
+    .eq("school_id", school.id)
+    .maybeSingle();
+
+  if (!existingLecture) {
+    return err("NOT_FOUND", "المحاضرة غير موجودة.");
+  }
+  if (authCheck.data.role === "teacher" && existingLecture.teacher_id !== user.id) {
+    return err("FORBIDDEN", "يمكنك تعديل محاضراتك فقط.");
+  }
+  if (
+    input.visibility === "secret" &&
+    existingLecture.visibility !== "secret" &&
+    trimmedNewPassword.length < SECRET_LECTURE_MIN_PASSWORD_LENGTH
+  ) {
+    return err(
+      "VALIDATION_ERROR",
+      "عند تحويل المحاضرة إلى «سرية» يجب تحديد كلمة مرور من ٦ أحرف على الأقل."
+    );
   }
 
   let updateQuery = supabase

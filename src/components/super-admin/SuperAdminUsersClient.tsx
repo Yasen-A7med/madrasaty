@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
+import { matchesArabicQuery } from "@/lib/arabic-search";
 import { getUserRoleLabel } from "@/lib/formatters";
 
 export interface SuperAdminUsersClientProps {
@@ -156,14 +157,13 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
   };
 
   const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
     return data.users.filter((u) => {
       if (roleFilter !== "all" && u.role !== roleFilter) return false;
-      if (!q) return true;
+      if (!query.trim()) return true;
       return (
-        u.fullName.toLowerCase().includes(q) ||
-        (u.email?.toLowerCase().includes(q) ?? false) ||
-        (u.phone?.includes(q) ?? false)
+        matchesArabicQuery(u.fullName, query) ||
+        matchesArabicQuery(u.email, query) ||
+        matchesArabicQuery(u.phone, query)
       );
     });
   }, [data.users, query, roleFilter]);

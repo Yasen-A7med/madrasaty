@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { GRADE_CODES } from "@/domain/academic/schemas";
-import { doBufferedSessionsOverlap } from "@/domain/booking/time-slots";
+import {
+  computeCairoRecurringSchedule,
+  doBufferedSessionsOverlap,
+  findNextFreeSessionSlot,
+} from "@/domain/booking/time-slots";
 import { err, ok, type ActionResult } from "@/domain/common/result";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import {
@@ -301,7 +305,7 @@ export async function getTeacherConsoleData(
     .from("sessions")
     .select(`
       id, hall_id, subject_id, teacher_id, title_ar, starts_at, ends_at, buffer_minutes, max_capacity, booked_seats_count, status,
-      delivery_mode, meeting_url,
+      delivery_mode,
       halls!sessions_hall_id_fkey ( code, name_ar ),
       subjects!sessions_subject_id_fkey ( code, name_ar ),
       teacher_profiles!sessions_teacher_id_fkey ( teacher_code, specialty_ar )
@@ -313,21 +317,36 @@ export async function getTeacherConsoleData(
     .limit(250);
 
   const sessionIds = (sessionsData ?? []).map((s) => s.id);
+  const onlineSessionIds = (sessionsData ?? [])
+    .filter((s) => s.delivery_mode === "online")
+    .map((s) => s.id);
   const checkedInCountBySession = new Map<string, number>();
+  const meetingUrlBySessionId = new Map<string, string>();
 
-  if (sessionIds.length > 0) {
-    const { data: checkedRows } = await supabase
-      .from("bookings")
-      .select("session_id")
-      .in("session_id", sessionIds)
-      .eq("status", "checked_in");
+  const [checkedRowsRes, meetingLinksRes] = await Promise.all([
+    sessionIds.length > 0
+      ? supabase
+          .from("bookings")
+          .select("session_id")
+          .in("session_id", sessionIds)
+          .eq("status", "checked_in")
+      : Promise.resolve({ data: [] }),
+    onlineSessionIds.length > 0
+      ? supabase
+          .from("session_meeting_links")
+          .select("session_id, meeting_url")
+          .in("session_id", onlineSessionIds)
+      : Promise.resolve({ data: [] }),
+  ]);
 
-    for (const row of checkedRows ?? []) {
-      checkedInCountBySession.set(
-        row.session_id,
-        (checkedInCountBySession.get(row.session_id) ?? 0) + 1
-      );
-    }
+  for (const row of checkedRowsRes.data ?? []) {
+    checkedInCountBySession.set(
+      row.session_id,
+      (checkedInCountBySession.get(row.session_id) ?? 0) + 1
+    );
+  }
+  for (const link of meetingLinksRes.data ?? []) {
+    meetingUrlBySessionId.set(link.session_id, link.meeting_url);
   }
 
   const sessions = (sessionsData ?? []).map((s) => {
@@ -355,7 +374,7 @@ export async function getTeacherConsoleData(
       checkedInCount: checkedInCountBySession.get(s.id) ?? 0,
       status: s.status,
       deliveryMode,
-      meetingUrl: s.meeting_url ?? null,
+      meetingUrl: meetingUrlBySessionId.get(s.id) ?? null,
       hallCode: deliveryMode === "online" ? "ONLINE" : (hall?.code ?? ""),
       hallNameAr: deliveryMode === "online" ? "بث مباشر أونلاين" : (hall?.name_ar ?? ""),
       subjectCode: subject?.code ?? "",
@@ -562,7 +581,6 @@ export async function createSessionAction(input: {
       buffer_minutes: bufferMinutes,
       max_capacity: maxCapacity,
       delivery_mode: parsed.data.deliveryMode,
-      meeting_url: cleanMeetingUrl,
       created_by: user.id,
     })
     .select("id")
@@ -595,36 +613,20 @@ export async function createSessionAction(input: {
         : [];
       const teacherSessions = (nearbySessions ?? []).filter((s) => s.teacher_id === user.id);
 
-      let nextFreeSlotIso: string | null = null;
-      for (let step = 1; step <= 16; step++) {
-        const candidateStart = new Date(requestedStart.getTime() + step * 30 * 60_000);
-        const candidateEnd = new Date(
-          candidateStart.getTime() + parsed.data.durationMinutes * 60_000
-        );
-        const candidateInterval = {
-          startsAt: candidateStart,
-          endsAt: candidateEnd,
-          bufferMinutes,
-        };
-        const hasHallConflict = hallSessions.some((s) =>
-          doBufferedSessionsOverlap(candidateInterval, {
-            startsAt: s.starts_at,
-            endsAt: s.ends_at,
-            bufferMinutes: s.buffer_minutes,
-          })
-        );
-        const hasTeacherConflict = teacherSessions.some((s) =>
-          doBufferedSessionsOverlap(candidateInterval, {
-            startsAt: s.starts_at,
-            endsAt: s.ends_at,
-            bufferMinutes: 0,
-          })
-        );
-        if (!hasHallConflict && !hasTeacherConflict) {
-          nextFreeSlotIso = candidateStart.toISOString();
-          break;
-        }
-      }
+      const nextFreeSlotIso = findNextFreeSessionSlot({
+        requestedStartMs: requestedStart.getTime(),
+        durationMinutes: parsed.data.durationMinutes,
+        hallBufferMinutes: bufferMinutes,
+        hallSessions: hallSessions.map((s) => ({
+          startsAt: s.starts_at,
+          endsAt: s.ends_at,
+          bufferMinutes: s.buffer_minutes,
+        })),
+        teacherSessions: teacherSessions.map((s) => ({
+          startsAt: s.starts_at,
+          endsAt: s.ends_at,
+        })),
+      });
 
       const candidateWindow = {
         startsAt: requestedStart,
@@ -674,6 +676,21 @@ export async function createSessionAction(input: {
 
   if (!sessionRow) {
     return err("INTERNAL_ERROR", "تعذر تأكيد إنشاء الحصة.");
+  }
+
+  if (cleanMeetingUrl) {
+    const { error: linkError } = await supabase
+      .from("session_meeting_links")
+      .insert({
+        session_id: sessionRow.id,
+        school_id: schoolId,
+        meeting_url: cleanMeetingUrl,
+      });
+
+    if (linkError) {
+      await supabase.from("sessions").delete().eq("id", sessionRow.id);
+      return err("INTERNAL_ERROR", "تعذر حفظ رابط البث المباشر للحصة.");
+    }
   }
 
   revalidatePath(`/s/${parsed.data.schoolSlug}/teacher`);
@@ -778,11 +795,10 @@ export async function createSessionSeriesAction(input: {
       ? parsed.data.meetingUrl.trim()
       : null;
 
-  const startDate = new Date(parsed.data.startsAtIso);
-  const dayOfWeek = startDate.getUTCDay();
-  const startTime = startDate.toISOString().slice(11, 19);
-  const endsOnDate = new Date(
-    startDate.getTime() + parsed.data.recurrenceWeeks * 7 * 86_400_000
+  const recurring = computeCairoRecurringSchedule(
+    parsed.data.startsAtIso,
+    parsed.data.durationMinutes,
+    parsed.data.recurrenceWeeks
   );
 
   const { data: seriesRow, error: seriesError } = await supabase
@@ -793,14 +809,13 @@ export async function createSessionSeriesAction(input: {
       subject_id: parsed.data.subjectId,
       hall_id: resolvedHallId,
       title_ar: parsed.data.titleAr,
-      day_of_week: dayOfWeek,
-      start_time: startTime,
+      day_of_week: recurring.dayOfWeek,
+      start_time: recurring.startTime,
       duration_minutes: parsed.data.durationMinutes,
       recurrence_weeks: parsed.data.recurrenceWeeks,
-      starts_on: startDate.toISOString().slice(0, 10),
-      ends_on: endsOnDate.toISOString().slice(0, 10),
+      starts_on: recurring.startsOn,
+      ends_on: recurring.endsOn,
       delivery_mode: parsed.data.deliveryMode,
-      meeting_url: cleanMeetingUrl,
     })
     .select("id")
     .single();
@@ -812,12 +827,8 @@ export async function createSessionSeriesAction(input: {
   let createdCount = 0;
   const conflictDates: string[] = [];
 
-  for (let week = 0; week < parsed.data.recurrenceWeeks; week++) {
-    const weekStartMs = startDate.getTime() + week * 7 * 86_400_000;
-    const weekStartIso = new Date(weekStartMs).toISOString();
-    const weekEndIso = computeEndsAtIso(weekStartIso, parsed.data.durationMinutes);
-
-    const { error: insertError } = await supabase
+  for (const occurrence of recurring.occurrences) {
+    const { data: insertedSession, error: insertError } = await supabase
       .from("sessions")
       .insert({
         school_id: schoolId,
@@ -826,20 +837,41 @@ export async function createSessionSeriesAction(input: {
         teacher_id: user.id,
         subject_id: parsed.data.subjectId,
         title_ar: parsed.data.titleAr,
-        starts_at: weekStartIso,
-        ends_at: weekEndIso,
+        starts_at: occurrence.startsAtIso,
+        ends_at: occurrence.endsAtIso,
         buffer_minutes: bufferMinutes,
         max_capacity: maxCapacity,
         delivery_mode: parsed.data.deliveryMode,
-        meeting_url: cleanMeetingUrl,
         created_by: user.id,
-      });
+      })
+      .select("id")
+      .single();
 
-    if (insertError) {
-      conflictDates.push(new Date(weekStartMs).toISOString().slice(0, 10));
-    } else {
-      createdCount++;
+    if (insertError || !insertedSession) {
+      conflictDates.push(occurrence.cairoDate);
+      continue;
     }
+
+    if (cleanMeetingUrl) {
+      const { error: linkError } = await supabase
+        .from("session_meeting_links")
+        .insert({
+          session_id: insertedSession.id,
+          school_id: schoolId,
+          meeting_url: cleanMeetingUrl,
+        });
+      if (linkError) {
+        await supabase.from("sessions").delete().eq("id", insertedSession.id);
+        conflictDates.push(occurrence.cairoDate);
+        continue;
+      }
+    }
+
+    createdCount++;
+  }
+
+  if (createdCount === 0) {
+    await supabase.from("session_series").delete().eq("id", seriesRow.id);
   }
 
   revalidatePath(`/s/${parsed.data.schoolSlug}/teacher`);

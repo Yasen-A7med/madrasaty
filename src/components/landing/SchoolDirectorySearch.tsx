@@ -7,6 +7,7 @@ import { ArrowLeft, Building2, MapPin, Search } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { buttonVariants } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { matchesArabicQuery } from "@/lib/arabic-search";
 import { cn } from "@/lib/utils";
 
 export interface DirectorySchoolItem {
@@ -31,14 +32,13 @@ export function SchoolDirectorySearch({ schools }: SchoolDirectorySearchProps) {
   const [query, setQuery] = React.useState("");
 
   const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return schools;
+    if (!query.trim()) return schools;
     return schools.filter(
       (s) =>
-        s.nameAr.toLowerCase().includes(q) ||
-        s.governorate.toLowerCase().includes(q) ||
-        s.directorate.toLowerCase().includes(q) ||
-        s.slug.toLowerCase().includes(q)
+        matchesArabicQuery(s.nameAr, query) ||
+        matchesArabicQuery(s.governorate, query) ||
+        matchesArabicQuery(s.directorate, query) ||
+        matchesArabicQuery(s.slug, query)
     );
   }, [query, schools]);
 

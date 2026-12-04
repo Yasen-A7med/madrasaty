@@ -854,7 +854,6 @@ export interface Database {
           hall_id: string | null;
           title_ar: string;
           delivery_mode: DeliveryMode;
-          meeting_url: string | null;
           day_of_week: number;
           start_time: string;
           duration_minutes: number;
@@ -873,7 +872,6 @@ export interface Database {
           hall_id?: string | null;
           title_ar: string;
           delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
           day_of_week: number;
           start_time: string;
           duration_minutes: number;
@@ -892,7 +890,6 @@ export interface Database {
           hall_id?: string | null;
           title_ar?: string;
           delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
           day_of_week?: number;
           start_time?: string;
           duration_minutes?: number;
@@ -934,6 +931,45 @@ export interface Database {
           },
         ];
       };
+      session_meeting_links: {
+        Row: {
+          session_id: string;
+          school_id: string;
+          meeting_url: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          session_id: string;
+          school_id: string;
+          meeting_url: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          session_id?: string;
+          school_id?: string;
+          meeting_url?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_meeting_links_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: true;
+            referencedRelation: "sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_meeting_links_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       sessions: {
         Row: {
           id: string;
@@ -944,7 +980,6 @@ export interface Database {
           subject_id: string;
           title_ar: string;
           delivery_mode: DeliveryMode;
-          meeting_url: string | null;
           starts_at: string;
           ends_at: string;
           buffer_minutes: number;
@@ -966,7 +1001,6 @@ export interface Database {
           subject_id: string;
           title_ar: string;
           delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
           starts_at: string;
           ends_at: string;
           buffer_minutes?: number;
@@ -987,7 +1021,6 @@ export interface Database {
           subject_id?: string;
           title_ar?: string;
           delivery_mode?: DeliveryMode;
-          meeting_url?: string | null;
           starts_at?: string;
           ends_at?: string;
           buffer_minutes?: number;

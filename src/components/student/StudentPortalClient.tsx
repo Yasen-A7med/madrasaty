@@ -80,6 +80,11 @@ export function StudentPortalClient({
   const { toast } = useToast();
 
   const [portalData, setPortalData] = React.useState<StudentPortalData>(initialData);
+  const [prevInitialData, setPrevInitialData] = React.useState<StudentPortalData>(initialData);
+  if (initialData !== prevInitialData) {
+    setPrevInitialData(initialData);
+    setPortalData(initialData);
+  }
   const [activeTab, setActiveTab] = React.useState<StudentTab>("book");
   const [selectedSubjectId, setSelectedSubjectId] = React.useState<string>("all");
   const [deliveryFilter, setDeliveryFilter] = React.useState<DeliveryFilter>("all");
@@ -142,6 +147,9 @@ export function StudentPortalClient({
   const unreadNotifsCount = portalData.notifications.filter((n) => !n.isRead).length;
 
   const handleBookSeat = async (session: StudentPortalSession) => {
+    if (busySessionId) {
+      return;
+    }
     if (userRole && userRole !== "student") {
       toast({
         title: "الحجز للطلاب فقط",
@@ -282,6 +290,9 @@ export function StudentPortalClient({
         return;
       }
 
+      const seatFreedWithoutPromotion =
+        cancelTarget.status === "confirmed" && !res.data.promotedBookingId;
+
       setPortalData((prev) => ({
         ...prev,
         bookings: prev.bookings.map((b) =>
@@ -290,7 +301,7 @@ export function StudentPortalClient({
             : b
         ),
         sessions: prev.sessions.map((s) =>
-          s.id === cancelTarget.sessionId && cancelTarget.status === "confirmed"
+          s.id === cancelTarget.sessionId && seatFreedWithoutPromotion
             ? {
                 ...s,
                 bookedSeatsCount: Math.max(0, s.bookedSeatsCount - 1),

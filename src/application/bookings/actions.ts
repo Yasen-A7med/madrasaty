@@ -219,7 +219,7 @@ export async function getStudentPortalData(
       .from("sessions")
       .select(`
         id, subject_id, title_ar, starts_at, ends_at, max_capacity, booked_seats_count, status,
-        delivery_mode, meeting_url,
+        delivery_mode,
         halls!sessions_hall_id_fkey ( name_ar ),
         subjects!sessions_subject_id_fkey ( name_ar, grade_id, elective_group_code ),
         teacher_profiles!sessions_teacher_id_fkey ( specialty_ar )
@@ -235,7 +235,7 @@ export async function getStudentPortalData(
           .select(`
             id, session_id, status, attendance_flag, late_minutes, seat_number, waitlist_position, booked_at,
             sessions!bookings_session_id_fkey (
-              title_ar, starts_at, ends_at, delivery_mode, meeting_url,
+              title_ar, starts_at, ends_at, delivery_mode,
               halls!sessions_hall_id_fkey ( name_ar ),
               subjects!sessions_subject_id_fkey ( name_ar, elective_group_code ),
               teacher_profiles!sessions_teacher_id_fkey ( specialty_ar )
@@ -356,6 +356,31 @@ export async function getStudentPortalData(
 
   const baccSubjectIds = new Set((subjectRows ?? []).map((s) => s.id));
 
+  // SEC-12: Fetch protected meeting links strictly from RLS-gated `session_meeting_links`
+  const onlineSessionIdSet = new Set<string>();
+  for (const row of sessionRows ?? []) {
+    if (row.delivery_mode === "online") {
+      onlineSessionIdSet.add(row.id);
+    }
+  }
+  for (const b of bookingRows ?? []) {
+    const sess = b.sessions as unknown as { delivery_mode?: "in_person" | "online" } | null;
+    if (sess?.delivery_mode === "online") {
+      onlineSessionIdSet.add(b.session_id);
+    }
+  }
+
+  const meetingUrlBySessionId = new Map<string, string>();
+  if (onlineSessionIdSet.size > 0) {
+    const { data: linkRows } = await supabase
+      .from("session_meeting_links")
+      .select("session_id, meeting_url")
+      .in("session_id", Array.from(onlineSessionIdSet));
+    for (const link of linkRows ?? []) {
+      meetingUrlBySessionId.set(link.session_id, link.meeting_url);
+    }
+  }
+
   const sessions: StudentPortalSession[] = (sessionRows ?? [])
     .filter((row) => baccSubjectIds.size === 0 || baccSubjectIds.has(row.subject_id))
     .map((row) => {
@@ -380,7 +405,10 @@ export async function getStudentPortalData(
         bookedSeatsCount: row.booked_seats_count,
         status: row.status,
         deliveryMode,
-        meetingUrl: deliveryMode === "online" && canSeeMeetingUrl ? row.meeting_url : null,
+        meetingUrl:
+          deliveryMode === "online" && canSeeMeetingUrl
+            ? (meetingUrlBySessionId.get(row.id) ?? null)
+            : null,
         hallNameAr:
           deliveryMode === "online" ? "بث مباشر أونلاين" : (hall?.name_ar ?? ""),
         subjectNameAr: subject?.name_ar ?? "",
@@ -394,7 +422,6 @@ export async function getStudentPortalData(
       starts_at: string;
       ends_at: string;
       delivery_mode: "in_person" | "online";
-      meeting_url: string | null;
       halls: { name_ar: string } | null;
       subjects: { name_ar: string; elective_group_code: string | null } | null;
       teacher_profiles: { specialty_ar: string } | null;
@@ -415,7 +442,10 @@ export async function getStudentPortalData(
       sessionStartsAt: sess?.starts_at ?? b.booked_at,
       sessionEndsAt: sess?.ends_at ?? b.booked_at,
       deliveryMode,
-      meetingUrl: deliveryMode === "online" && isAdmitted ? (sess?.meeting_url ?? null) : null,
+      meetingUrl:
+        deliveryMode === "online" && isAdmitted
+          ? (meetingUrlBySessionId.get(b.session_id) ?? null)
+          : null,
       hallNameAr:
         deliveryMode === "online"
           ? "بث مباشر أونلاين"

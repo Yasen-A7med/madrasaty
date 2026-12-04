@@ -44,8 +44,8 @@ function isUnsafeNetworkHost(parsed: URL): boolean {
   if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(rawHost)) {
     return true;
   }
-  // Block IPv6 loopback / link-local / unique-local
-  if (/^(::1|::|fe80:|fc|fd)/i.test(rawHost)) {
+  // Block IPv6 loopback / unspecified / IPv4-mapped / link-local / unique-local (strictly IPv6 with ':')
+  if (rawHost.includes(":") && /^(::1?$|::ffff:|fe[89ab][0-9a-f]:|f[cd][0-9a-f]{0,2}:)/i.test(rawHost)) {
     return true;
   }
   return false;

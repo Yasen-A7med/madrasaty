@@ -3,6 +3,7 @@ import { z } from "zod";
 import { canAdministerSchool } from "@/application/auth/guards";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/infrastructure/supabase/server";
+import { buildUtf8BomCsv } from "@/lib/csv";
 import {
   formatCairoDate,
   formatCairoTime,
@@ -10,12 +11,6 @@ import {
 } from "@/lib/formatters";
 
 const uuidSchema = z.string().uuid();
-
-function escapeCsvCell(value: string | number | null | undefined): string {
-  const str = String(value ?? "");
-  const sanitized = /^[\s\u0000-\u001f]*[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-  return `"${sanitized.replace(/"/g, '""')}"`;
-}
 
 /**
  * Exports clean student session attendance CSV records for school coordinators.
@@ -206,11 +201,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const csvContent =
-    "\uFEFF" +
-    [headers, ...rows]
-      .map((line) => line.map((cell) => escapeCsvCell(cell)).join(","))
-      .join("\r\n");
+  const csvContent = buildUtf8BomCsv(headers, rows);
 
   const filename = sessionId
     ? `modarrag-roster-${school.slug}.csv`

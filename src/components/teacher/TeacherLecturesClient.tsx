@@ -532,10 +532,10 @@ export function TeacherLecturesClient({ data }: TeacherLecturesClientProps) {
                     label="كلمة مرور المحاضرة السرية"
                     type="password"
                     required
-                    minLength={4}
+                    minLength={6}
                     maxLength={100}
                     dir="ltr"
-                    placeholder="اكتب كلمة مرور من ٤ أحرف على الأقل..."
+                    placeholder="اكتب كلمة مرور من ٦ أحرف على الأقل..."
                     value={secretPassword}
                     onChange={(e) => setSecretPassword(e.target.value)}
                     startAdornment={<KeyRound className="h-4 w-4" />}

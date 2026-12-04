@@ -46,6 +46,10 @@ import {
 } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
+import {
+  filterGlobalLectures,
+  getSubjectsForSelectedTrack,
+} from "@/domain/lectures/filters";
 import { formatArabicNumber, formatCairoDate } from "@/lib/formatters";
 import { LECTURE_VISIBILITY_META } from "@/lib/lecture-media";
 import { cn } from "@/lib/utils";
@@ -81,9 +85,7 @@ export function GlobalLecturesClient({ data }: GlobalLecturesClientProps) {
     if (selectedTrack === "all") {
       return [{ id: "all", label: "كل المواد" }];
     }
-    const filteredSubjects = data.subjects.filter((s) =>
-      s.trackCodes.includes(selectedTrack)
-    );
+    const filteredSubjects = getSubjectsForSelectedTrack(data.subjects, selectedTrack);
     return [
       { id: "all", label: "كل المواد" },
       ...filteredSubjects.map((s) => ({ id: s.key, label: s.nameAr })),
@@ -96,36 +98,24 @@ export function GlobalLecturesClient({ data }: GlobalLecturesClientProps) {
       setSelectedSubject("all");
       return;
     }
+    const nextTrackSubjects = getSubjectsForSelectedTrack(data.subjects, nextTrack);
     if (
       selectedSubject !== "all" &&
-      !data.subjects.some(
-        (s) => s.key === selectedSubject && s.trackCodes.includes(nextTrack)
-      )
+      !nextTrackSubjects.some((s) => s.key === selectedSubject)
     ) {
       setSelectedSubject("all");
     }
   };
 
-  const visibleLectures = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return data.lectures.filter((l) => {
-      if (selectedTrack !== "all" && !l.trackCodes.includes(selectedTrack)) {
-        return false;
-      }
-      if (selectedSubject !== "all" && l.subjectKey !== selectedSubject) {
-        return false;
-      }
-      if (q) {
-        return (
-          l.titleAr.toLowerCase().includes(q) ||
-          l.schoolNameAr.toLowerCase().includes(q) ||
-          l.subjectNameAr.toLowerCase().includes(q) ||
-          l.teacherCode.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [data.lectures, searchQuery, selectedSubject, selectedTrack]);
+  const visibleLectures = React.useMemo(
+    () =>
+      filterGlobalLectures(data.lectures, {
+        selectedTrack,
+        selectedSubject,
+        searchQuery,
+      }),
+    [data.lectures, searchQuery, selectedSubject, selectedTrack]
+  );
 
   const handleWatch = async (lecture: GlobalLectureCardItem) => {
     setLoadingId(lecture.id);

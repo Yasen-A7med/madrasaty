@@ -16,14 +16,23 @@ export function buildTopNavbarLinks(
   user: NavbarUserIdentity | null | undefined,
   activeHref: string
 ): readonly TopNavbarLink[] {
-  const mark = (items: ReadonlyArray<{ readonly href: string; readonly label: string }>) =>
-    items.map((item) => ({
+  const mark = (items: ReadonlyArray<{ readonly href: string; readonly label: string }>) => {
+    const cleanActive = activeHref.split("?")[0] ?? activeHref;
+    const matches = items.filter((item) => {
+      const cleanHref = item.href.split("?")[0] ?? item.href;
+      if (cleanHref === "/") {
+        return cleanActive === "/";
+      }
+      return cleanActive === cleanHref || cleanActive.startsWith(`${cleanHref}/`);
+    });
+    const bestHref =
+      matches.sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+
+    return items.map((item) => ({
       ...item,
-      active:
-        item.href === "/"
-          ? activeHref === "/"
-          : activeHref === item.href || activeHref.startsWith(`${item.href}/`),
+      active: bestHref !== null && item.href === bestHref,
     }));
+  };
 
   if (!user) {
     return mark([

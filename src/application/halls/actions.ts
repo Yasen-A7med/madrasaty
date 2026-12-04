@@ -6,6 +6,12 @@ import {
   createSupabaseServerClient,
   getAuthenticatedUser,
 } from "@/infrastructure/supabase/server";
+import {
+  HALL_CAPACITY_MAX,
+  HALL_CAPACITY_MIN,
+  isBlockingSessionForHallDeactivation,
+  validateHallReallocation,
+} from "@/domain/halls/rules";
 import { ok, err, type ActionResult } from "@/domain/common/result";
 import type { HallStatus, Json } from "@/infrastructure/supabase/database.types";
 
@@ -31,7 +37,11 @@ const upsertHallSchema = z.object({
   nameAr: z.string().trim().min(1).max(120),
   buildingAr: z.string().trim().min(1).max(80).optional(),
   floorLabelAr: z.string().trim().min(1).max(40).optional(),
-  maxCapacity: z.number().int().min(1).max(2000),
+  maxCapacity: z
+    .number()
+    .int()
+    .min(HALL_CAPACITY_MIN, `الحد الأدنى لسعة القاعة هو ${HALL_CAPACITY_MIN} مقاعد`)
+    .max(HALL_CAPACITY_MAX, `الحد الأقصى لسعة القاعة هو ${HALL_CAPACITY_MAX} مقعد`),
   status: z.enum(["active", "maintenance", "archived"]).default("active"),
   amenities: z.record(z.string(), jsonValueSchema).default({}),
 });
@@ -132,7 +142,7 @@ export async function getHallOccupancyData(
     .from("sessions")
     .select("id, hall_id, title_ar, booked_seats_count")
     .eq("school_id", schoolId)
-    .in("status", ["scheduled", "ongoing"])
+    .in("status", ["scheduled", "full", "ongoing"])
     .lte("starts_at", now)
     .gte("ends_at", now);
 
@@ -267,20 +277,28 @@ export async function updateHallStatusAction(
     return adminResult;
   }
 
-  // If archiving/putting into maintenance, check for upcoming sessions
+  // If archiving/putting into maintenance, check for scheduled, full, or currently ongoing sessions
   if (parsed.data.status !== "active") {
-    const { count } = await supabase
+    const nowMs = Date.now();
+    const { data: hallSessions } = await supabase
       .from("sessions")
-      .select("*", { count: "exact", head: true })
+      .select("status, ends_at")
       .eq("hall_id", parsed.data.hallId)
       .eq("school_id", schoolId)
-      .in("status", ["scheduled"])
-      .gte("starts_at", new Date().toISOString());
+      .in("status", ["scheduled", "full", "ongoing"])
+      .gt("ends_at", new Date(nowMs).toISOString());
 
-    if ((count ?? 0) > 0) {
+    const blockingCount = (hallSessions ?? []).filter((s) =>
+      isBlockingSessionForHallDeactivation(
+        { status: s.status, endsAt: s.ends_at },
+        nowMs
+      )
+    ).length;
+
+    if (blockingCount > 0) {
       return err(
         "CONFLICT",
-        `يوجد ${count} حصص مجدولة في هذه القاعة. يرجى إعادة تخصيص أو إلغاء الحصص أولاً.`
+        `يوجد ${blockingCount} حصص مجدولة أو جارية في هذه القاعة. يرجى إعادة تخصيص أو إلغاء الحصص أولاً.`
       );
     }
   }
@@ -329,17 +347,13 @@ export async function reallocateSessionHallAction(
   // Verify session exists and belongs to this school
   const { data: session } = await supabase
     .from("sessions")
-    .select("id, status, hall_id, starts_at, ends_at, buffer_minutes")
+    .select("id, status, delivery_mode, hall_id, max_capacity, booked_seats_count, starts_at, ends_at, buffer_minutes")
     .eq("id", parsed.data.sessionId)
     .eq("school_id", schoolId)
-    .single();
+    .maybeSingle();
 
   if (!session) {
-    return err("NOT_FOUND", "Session not found");
-  }
-
-  if (session.status === "cancelled" || session.status === "completed") {
-    return err("CONFLICT", "Cannot reallocate a cancelled or completed session");
+    return err("NOT_FOUND", "الحصة غير موجودة.");
   }
 
   // Verify new hall is active and belongs to this school
@@ -348,17 +362,39 @@ export async function reallocateSessionHallAction(
     .select("id, max_capacity, status")
     .eq("id", parsed.data.newHallId)
     .eq("school_id", schoolId)
-    .single();
+    .maybeSingle();
 
-  if (!newHall || newHall.status !== "active") {
-    return err("NOT_FOUND", "Target hall is not available");
+  if (!newHall) {
+    return err("NOT_FOUND", "القاعة البديلة غير موجودة.");
   }
 
-  // Update session hall
+  const decision = validateHallReallocation(
+    {
+      status: session.status,
+      deliveryMode: session.delivery_mode,
+      maxCapacity: session.max_capacity,
+      bookedSeatsCount: session.booked_seats_count,
+    },
+    {
+      status: newHall.status,
+      maxCapacity: newHall.max_capacity,
+    }
+  );
+
+  if (!decision.ok) {
+    return err(decision.code, decision.messageAr);
+  }
+
+  // Update session hall, clamped capacity, and full/scheduled status atomically
   const { error } = await supabase
     .from("sessions")
-    .update({ hall_id: parsed.data.newHallId })
-    .eq("id", parsed.data.sessionId);
+    .update({
+      hall_id: parsed.data.newHallId,
+      max_capacity: decision.nextMaxCapacity,
+      status: decision.nextStatus,
+    })
+    .eq("id", parsed.data.sessionId)
+    .eq("school_id", schoolId);
 
   if (error) {
     if (error.code === "23P01") {

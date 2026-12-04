@@ -42,7 +42,7 @@ export const SUBJECT_TYPE_LABELS: Readonly<
 > = {
   common: { ar: "مادة مشتركة", en: "Common Subject" },
   track_core: { ar: "مادة تخصص", en: "Track Core" },
-  track_elective: { ar: "لغة ثانية", en: "Elective" },
+  track_elective: { ar: "مادة تخصص اختيارية", en: "Track Elective" },
 };
 
 function toValidDate(input: Date | string): Date {
