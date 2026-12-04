@@ -18,20 +18,3 @@ export function err<T = never>(
     error: createAppError(code, message, options),
   };
 }
-
-export function isOk<T>(result: ActionResult<T>): result is { readonly ok: true; readonly data: T } {
-  return result.ok;
-}
-
-export function isErr<T>(
-  result: ActionResult<T>
-): result is { readonly ok: false; readonly error: AppError } {
-  return !result.ok;
-}
-
-export function mapResult<T, U>(
-  result: ActionResult<T>,
-  mapper: (value: T) => U
-): ActionResult<U> {
-  return result.ok ? ok(mapper(result.data)) : result;
-}

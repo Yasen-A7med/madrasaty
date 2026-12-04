@@ -61,31 +61,3 @@ export class DomainError extends Error {
     });
   }
 }
-
-export function toHttpStatus(code: DomainErrorCode): number {
-  switch (code) {
-    case "VALIDATION_ERROR":
-      return 400;
-    case "UNAUTHORIZED":
-      return 401;
-    case "FORBIDDEN":
-    case "ELIGIBILITY_DENIED":
-    case "BOT_CHECK_FAILED":
-      return 403;
-    case "NOT_FOUND":
-      return 404;
-    case "CONFLICT":
-    case "CAPACITY_FULL":
-    case "SCHEDULE_CONFLICT":
-    case "TIME_OVERLAP":
-    case "ALREADY_CHECKED_IN":
-      return 409;
-    case "INVALID_QR_TOKEN":
-    case "QR_EXPIRED":
-      return 422;
-    case "RATE_LIMITED":
-      return 429;
-    case "INTERNAL_ERROR":
-      return 500;
-  }
-}

@@ -22,7 +22,7 @@ const TRACK_ARTWORK_MAP = {
   },
 } as const;
 
-export function getTrackArtwork(codeOrIcon?: string | null): {
+function getTrackArtwork(codeOrIcon?: string | null): {
   readonly src: string;
   readonly alt: string;
 } {

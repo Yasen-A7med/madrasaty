@@ -30,7 +30,7 @@ export interface SchoolShellProps {
   readonly children: React.ReactNode;
 }
 
-export function buildDefaultSchoolNavItems(
+function buildDefaultSchoolNavItems(
   schoolSlug: string,
   role?: UserRole | null
 ): readonly SchoolShellNavItem[] {

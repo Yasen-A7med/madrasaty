@@ -3,15 +3,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export const SPRING_EASE = [0.22, 1, 0.36, 1] as const;
-
-export const TACTILE_SPRING = {
-  type: "spring",
-  stiffness: 420,
-  damping: 32,
-  mass: 0.8,
-} as const;
-
 export interface MotionRevealProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly delay?: number;
   readonly distance?: number;
@@ -72,41 +63,6 @@ export function MotionStaggerCard({
       {...props}
     >
       {children}
-    </div>
-  );
-}
-
-export interface MotionMetricBarProps {
-  readonly percentage: number;
-  readonly barClassName?: string;
-  readonly trackClassName?: string;
-}
-
-/**
- * Compositor-only (`scaleX`) fill bar anchored to RTL inline-start (`right center`).
- */
-export function MotionMetricBar({
-  percentage,
-  barClassName,
-  trackClassName,
-}: MotionMetricBarProps) {
-  const clamped = Math.max(0, Math.min(100, percentage)) / 100;
-
-  return (
-    <div
-      className={cn(
-        "h-2.5 w-full overflow-hidden rounded-full bg-slate-200/85 dark:bg-slate-800",
-        trackClassName
-      )}
-    >
-      <div
-        style={{
-          transform: `scaleX(${clamped})`,
-          transformOrigin: "right center",
-          transition: "transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)",
-        }}
-        className={cn("h-full w-full rounded-full", barClassName)}
-      />
     </div>
   );
 }

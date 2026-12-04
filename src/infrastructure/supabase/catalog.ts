@@ -18,7 +18,7 @@ export interface SchoolCatalogBundle {
   readonly trackSubjects: readonly TrackSubjectRow[];
 }
 
-export const CATALOG_REVALIDATE_SECONDS = 300;
+const CATALOG_REVALIDATE_SECONDS = 300;
 
 function createStatelessCatalogClient(): SupabaseClient<Database> {
   const env = getPublicEnv();
@@ -35,7 +35,7 @@ function createStatelessCatalogClient(): SupabaseClient<Database> {
 }
 
 /** Fetches all active schools ordered alphabetically by Arabic name. */
-export async function fetchActiveSchools(
+async function fetchActiveSchools(
   client: SupabaseClient<Database>
 ): Promise<readonly SchoolRow[]> {
   const { data, error } = await client
@@ -76,7 +76,7 @@ export async function fetchSchoolBySlug(
 }
 
 /** Fetches active 2nd Secondary Baccalaureate grade(s) for a school. */
-export async function fetchAcademicGradesBySchool(
+async function fetchAcademicGradesBySchool(
   client: SupabaseClient<Database>,
   schoolId: string
 ): Promise<readonly AcademicGradeRow[]> {
@@ -96,7 +96,7 @@ export async function fetchAcademicGradesBySchool(
 }
 
 /** Fetches active academic tracks for a school (optionally scoped to a specific grade). */
-export async function fetchAcademicTracks(
+async function fetchAcademicTracks(
   client: SupabaseClient<Database>,
   schoolId: string,
   gradeId?: string
@@ -121,7 +121,7 @@ export async function fetchAcademicTracks(
 }
 
 /** Fetches active subjects for a school (optionally scoped to a specific grade). */
-export async function fetchSubjects(
+async function fetchSubjects(
   client: SupabaseClient<Database>,
   schoolId: string,
   gradeId?: string
@@ -146,7 +146,7 @@ export async function fetchSubjects(
 }
 
 /** Fetches track-to-subject mapping rows for a school. */
-export async function fetchTrackSubjectsBySchool(
+async function fetchTrackSubjectsBySchool(
   client: SupabaseClient<Database>,
   schoolId: string
 ): Promise<readonly TrackSubjectRow[]> {
@@ -163,7 +163,7 @@ export async function fetchTrackSubjectsBySchool(
 }
 
 /** Fetches a complete public catalog bundle for a school slug in parallel. */
-export async function fetchSchoolCatalogBySlug(
+async function fetchSchoolCatalogBySlug(
   client: SupabaseClient<Database>,
   slug: string
 ): Promise<SchoolCatalogBundle | null> {
@@ -200,34 +200,6 @@ const getSchoolBySlugCached = unstable_cache(
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "schools"] }
 );
 
-const getAcademicGradesCached = unstable_cache(
-  async (schoolId: string) =>
-    fetchAcademicGradesBySchool(createStatelessCatalogClient(), schoolId),
-  ["catalog:v2:academic-grades:by-school"],
-  { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "academic_grades"] }
-);
-
-const getAcademicTracksCached = unstable_cache(
-  async (schoolId: string, gradeId?: string) =>
-    fetchAcademicTracks(createStatelessCatalogClient(), schoolId, gradeId),
-  ["catalog:v2:academic-tracks:by-school"],
-  { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "academic_tracks"] }
-);
-
-const getSubjectsCached = unstable_cache(
-  async (schoolId: string, gradeId?: string) =>
-    fetchSubjects(createStatelessCatalogClient(), schoolId, gradeId),
-  ["catalog:v2:subjects:by-school"],
-  { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "subjects"] }
-);
-
-const getTrackSubjectsCached = unstable_cache(
-  async (schoolId: string) =>
-    fetchTrackSubjectsBySchool(createStatelessCatalogClient(), schoolId),
-  ["catalog:v2:track-subjects:by-school"],
-  { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "track_subjects"] }
-);
-
 const getSchoolCatalogBySlugCached = unstable_cache(
   async (slug: string) => fetchSchoolCatalogBySlug(createStatelessCatalogClient(), slug),
   ["catalog:v2:bundle:by-slug"],
@@ -246,18 +218,6 @@ const getSchoolCatalogBySlugCached = unstable_cache(
 
 export const getActiveSchools = cache(async () => getActiveSchoolsCached());
 export const getSchoolBySlug = cache(async (slug: string) => getSchoolBySlugCached(slug));
-export const getAcademicGradesBySchool = cache(async (schoolId: string) =>
-  getAcademicGradesCached(schoolId)
-);
-export const getAcademicTracks = cache(async (schoolId: string, gradeId?: string) =>
-  getAcademicTracksCached(schoolId, gradeId)
-);
-export const getSubjects = cache(async (schoolId: string, gradeId?: string) =>
-  getSubjectsCached(schoolId, gradeId)
-);
-export const getTrackSubjectsBySchool = cache(async (schoolId: string) =>
-  getTrackSubjectsCached(schoolId)
-);
 export const getSchoolCatalogBySlug = cache(async (slug: string) =>
   getSchoolCatalogBySlugCached(slug)
 );
