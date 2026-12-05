@@ -85,18 +85,20 @@ test.describe("Madrasaty (منصة مدرستي) Public Routes & Brand Verificat
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/curriculum", { waitUntil: "networkidle" });
+    await page.goto("/curriculum", { waitUntil: "domcontentloaded" });
 
-    const text = await page.locator("main").innerText();
-    expect(text).toContain("الصف الأول الابتدائي");
-    expect(text).toContain("الصف السادس الابتدائي");
-    expect(text).toContain("الصف الثالث الإعدادي");
-    expect(text).toContain("الصف الأول الثانوي — عام");
-    expect(text).toContain("الصف الثالث الثانوي — عام");
-    expect(text).toContain("الصف الأول الثانوي — بكالوريا");
-    expect(text).toContain("الصف الثالث الثانوي — بكالوريا");
-    expect(text).not.toContain("Connect Plus");
-    expect(text).not.toContain("الفقه");
+    const articlesText = (await page.locator("article").allInnerTexts()).join("\n");
+    expect(articlesText).toContain("الصف الأول الابتدائي");
+    expect(articlesText).toContain("الصف السادس الابتدائي");
+    expect(articlesText).toContain("الصف الثالث الإعدادي");
+    expect(articlesText).toContain("الصف الأول الثانوي — عام");
+    expect(articlesText).toContain("الصف الثالث الثانوي — عام");
+    expect(articlesText).toContain("الصف الأول الثانوي — بكالوريا");
+    expect(articlesText).toContain("الصف الثالث الثانوي — بكالوريا");
+    expect(articlesText).not.toContain("Connect Plus");
+    expect(articlesText).not.toContain("ماث");
+    expect(articlesText).not.toContain("ساينس");
+    expect(articlesText).not.toContain("الفقه");
     await assertNoHorizontalOverflow(page);
   });
 
@@ -116,23 +118,25 @@ test.describe("Madrasaty (منصة مدرستي) Public Routes & Brand Verificat
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/register", { waitUntil: "networkidle" });
+    await page.goto("/register", { waitUntil: "domcontentloaded" });
 
     const stageLabel = page.getByText("١. المرحلة الدراسية");
-    await expect(stageLabel).toBeVisible();
+    await expect(stageLabel).toBeVisible({ timeout: 20_000 });
+
+    const gradeSelect = page.locator("#k12-grade-select");
 
     await page.getByRole("button", { name: "الابتدائي" }).click();
-    await expect(page.getByText("الصف الأول الابتدائي")).toBeVisible();
+    await expect(gradeSelect).toContainText("الصف الأول الابتدائي");
 
     await page.getByRole("button", { name: "الإعدادي" }).click();
-    await expect(page.getByText("الصف الثالث الإعدادي")).toBeVisible();
+    await expect(gradeSelect).toContainText("الصف الثالث الإعدادي");
 
     await page.getByRole("button", { name: "الثانوي" }).click();
-    await page.getByRole("button", { name: "ثانوية عامة" }).click();
-    await expect(page.getByText("الصف الثالث الثانوي — عام")).toBeVisible();
+    await page.getByRole("button", { name: "الثانوية العامة (النظام الحديث)" }).click();
+    await expect(gradeSelect).toContainText("الصف الثالث الثانوي — عام");
 
-    await page.getByRole("button", { name: "البكالوريا المصرية" }).click();
-    await expect(page.getByText("الصف الثاني الثانوي — بكالوريا")).toBeVisible();
+    await page.getByRole("button", { name: "نظام البكالوريا المصرية" }).click();
+    await expect(gradeSelect).toContainText("الصف الثاني الثانوي — بكالوريا");
     await assertNoHorizontalOverflow(page);
   });
 

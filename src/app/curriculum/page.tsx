@@ -73,6 +73,10 @@ function SubjectPill({ subject }: { readonly subject: OfficialSubjectMeta }) {
         <span className="shrink-0 rounded-md bg-amber-50 px-2 py-0.5 font-bold tabular-nums text-[#7A4B02] dark:bg-[#E6A82A]/15 dark:text-[#F8C647]">
           نجاح {formatArabicNumber(subject.passThresholdPct)}٪
         </span>
+      ) : subject.isGraded ? (
+        <span className="shrink-0 rounded-md bg-[#E9F1FD] px-2 py-0.5 text-[11px] font-bold text-[#012B65] dark:bg-[#023577]/60 dark:text-[#F8C647]">
+          مادة أساسية
+        </span>
       ) : (
         <span className="shrink-0 text-[11px] font-semibold text-[var(--text-muted)]">
           خارج المجموع
@@ -240,7 +244,7 @@ export default function CurriculumPage() {
             <p className="max-w-3xl text-sm leading-relaxed text-[#E9F1FD]/90 sm:text-base">
               هيكلة أكاديمية دقيقة مطابقة للقرارات الوزارية السارية في التعليم العام العربي فقط
               (من الصف الأول الابتدائي وحتى الصف الثالث الثانوي في الثانوية العامة ونظام
-              البكالوريا المصرية) — ولا تشمل مدارس اللغات (Connect Plus) أو المعاهد الأزهرية.
+              البكالوريا المصرية) — ولا تشمل مدارس اللغات أو المعاهد الأزهرية.
             </p>
 
             {/* Quick Section Anchors */}
