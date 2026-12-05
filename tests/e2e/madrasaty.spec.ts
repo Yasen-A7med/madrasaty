@@ -136,7 +136,7 @@ test.describe("Madrasaty (منصة مدرستي) Public Routes & Brand Verificat
     await expect(gradeSelect).toContainText("الصف الثالث الثانوي — عام");
 
     await page.getByRole("button", { name: "نظام البكالوريا المصرية" }).click();
-    await expect(gradeSelect).toContainText("الصف الثاني الثانوي — بكالوريا");
+    await expect(gradeSelect).toContainText("الصف الثاني الثانوي (نظام البكالوريا)");
     await assertNoHorizontalOverflow(page);
   });
 
