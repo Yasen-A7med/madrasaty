@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { Home, School } from "lucide-react";
-import { ModarragLogo } from "@/components/brand/ModarragLogo";
+import { MadrasatyLogo } from "@/components/brand/MadrasatyLogo";
 import { buttonVariants } from "@/components/ui/Button";
 
 export default function NotFound() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg-hero)] px-4 py-12 text-center">
       <Link href="/" className="mb-8 inline-flex">
-        <ModarragLogo size="lg" showWordmark />
+        <MadrasatyLogo size="lg" showWordmark showSubtitle />
       </Link>
 
       <div className="w-full max-w-md rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8 hairline-lift">
-        <p className="text-4xl font-bold text-[#0B63CE] dark:text-blue-400 tabular-nums">
+        <p className="text-4xl font-bold text-[#012B65] dark:text-[#F8C647] tabular-nums">
           404
         </p>
         <h1 className="mt-2 text-2xl font-bold text-[var(--text-primary)]">

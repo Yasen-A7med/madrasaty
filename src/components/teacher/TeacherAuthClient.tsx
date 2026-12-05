@@ -21,7 +21,7 @@ import {
   School,
   User,
 } from "lucide-react";
-import type { AccountSchoolCatalogItem } from "@/application/account/actions";
+import type { K12SchoolCatalogItem } from "@/application/account/k12-catalog";
 import {
   resendSignupOtpAction,
   signInWithPasswordAction,
@@ -42,7 +42,7 @@ export interface TeacherAuthClientProps {
   readonly initialGoogleEnabled?: boolean;
   readonly googleClientId?: string;
   readonly directRedirectReady?: boolean;
-  readonly schoolsCatalog?: readonly AccountSchoolCatalogItem[];
+  readonly schoolsCatalog?: readonly K12SchoolCatalogItem[];
 }
 
 /**

@@ -37,10 +37,10 @@ export function SupportFooter() {
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <div className="flex flex-col gap-1">
           <p className="text-sm font-extrabold text-[var(--text-primary)]">
-            الدعم الفني والتواصل المباشر — منصة مُدَرَّج
+            الدعم الفني والتواصل المباشر — منصة مدرستي
           </p>
           <p className="text-xs text-[var(--text-muted)]">
-            إذا واجهت أي مشكلة في التسجيل أو الحجز أو البوابات، تواصل معنا مباشرة:
+            تعلم .. تطور .. تحقق مستقبلك · تواصل معنا مباشرة لأي استفسار في التسجيل أو الحجز أو البوابات:
           </p>
         </div>
 

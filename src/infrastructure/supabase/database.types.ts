@@ -331,6 +331,8 @@ export interface Database {
           code: string;
           name_ar: string;
           name_en: string | null;
+          stage_code: "primary" | "preparatory" | "secondary";
+          education_system: "general" | "baccalaureate" | null;
           sort_order: number;
           is_active: boolean;
           created_at: string;
@@ -342,6 +344,8 @@ export interface Database {
           code: string;
           name_ar: string;
           name_en?: string | null;
+          stage_code?: "primary" | "preparatory" | "secondary";
+          education_system?: "general" | "baccalaureate" | null;
           sort_order?: number;
           is_active?: boolean;
           created_at?: string;
@@ -353,6 +357,8 @@ export interface Database {
           code?: string;
           name_ar?: string;
           name_en?: string | null;
+          stage_code?: "primary" | "preparatory" | "secondary";
+          education_system?: "general" | "baccalaureate" | null;
           sort_order?: number;
           is_active?: boolean;
           created_at?: string;
@@ -438,6 +444,8 @@ export interface Database {
           name_en: string | null;
           subject_type: SubjectType;
           elective_group_code: string | null;
+          is_graded: boolean;
+          pass_threshold_pct: number | null;
           color_hex: string;
           is_active: boolean;
           created_at: string;
@@ -452,6 +460,8 @@ export interface Database {
           name_en?: string | null;
           subject_type: SubjectType;
           elective_group_code?: string | null;
+          is_graded?: boolean;
+          pass_threshold_pct?: number | null;
           color_hex?: string;
           is_active?: boolean;
           created_at?: string;
@@ -466,6 +476,8 @@ export interface Database {
           name_en?: string | null;
           subject_type?: SubjectType;
           elective_group_code?: string | null;
+          is_graded?: boolean;
+          pass_threshold_pct?: number | null;
           color_hex?: string;
           is_active?: boolean;
           created_at?: string;
@@ -794,6 +806,33 @@ export interface Database {
             referencedColumns: ["id"];
           },
         ];
+      };
+      teacher_subject_assignments: {
+        Row: {
+          id: string;
+          school_id: string;
+          teacher_id: string;
+          grade_id: string;
+          subject_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          school_id: string;
+          teacher_id: string;
+          grade_id: string;
+          subject_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          school_id?: string;
+          teacher_id?: string;
+          grade_id?: string;
+          subject_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
       };
       halls: {
         Row: {
@@ -1530,6 +1569,12 @@ export interface Database {
           readonly message_ar?: string;
         };
       };
+      seed_school_k12_curriculum: {
+        Args: {
+          p_school_id: string;
+        };
+        Returns: undefined;
+      };
       super_admin_update_user_role: {
         Args: {
           p_user_id: string;
@@ -1539,6 +1584,7 @@ export interface Database {
           p_specialty_ar?: string | null;
           p_track_id?: string | null;
           p_selected_elective_subject_id?: string | null;
+          p_grade_id?: string | null;
         };
         Returns: {
           readonly ok: boolean;

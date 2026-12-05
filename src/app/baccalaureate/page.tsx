@@ -29,9 +29,9 @@ export const metadata: Metadata = {
     canonical: "/baccalaureate",
   },
   openGraph: {
-    title: "الدليل الشامل لنظام البكالوريا المصرية ٢٠٢٦ / ٢٠٢٧ | مُدَرَّج",
+    title: "الدليل الشامل لنظام البكالوريا المصرية ٢٠٢٦ / ٢٠٢٧ | منصة مدرستي",
     description:
-      "كل ما يحتاجه الطالب وولي الأمر عن ٤٠٠ درجة الصف الثاني الثانوي، المسارات الأربعة، والمواد المضافة وخارج المجموع.",
+      "كل ما يحتاجه الطالب وولي الأمر عن نظام البكالوريا المصرية (الأول والثاني والثالث الثانوي — ٦٠٠ درجة)، المسارات الأربعة، والمواد المضافة وخارج المجموع.",
     url: "/baccalaureate",
     type: "article",
   },
@@ -314,21 +314,27 @@ export default function BaccalaureateGuidePage() {
               هل لديك أسئلة حول التحسين أو اختيار المادة التخصصية؟
             </h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              اطلع على صفحة الأسئلة الشائعة المحدثة أو ابدأ بحجز حصص مدرستك عبر مُدَرَّج.
+              اطلع على خريطة المناهج الكاملة أو ابدأ بحجز حصص مدرستك عبر منصة مدرستي.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Link
+              href="/curriculum"
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-[#011738] px-4 py-2 text-sm font-bold text-[#F8C647] hover:bg-[#012B65]"
+            >
+              خريطة المناهج الكاملة
+            </Link>
+            <Link
               href="/faq"
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] hover:border-[#0A66C2]"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] hover:border-[#C98718]"
             >
               الأسئلة الشائعة
             </Link>
             <Link
               href="/about"
-              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] hover:border-[#0A66C2]"
+              className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] hover:border-[#C98718]"
             >
-              عن منصة مُدَرَّج
+              عن منصة مدرستي
             </Link>
           </div>
         </section>

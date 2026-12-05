@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
-import { GRADE_CODES } from "@/domain/academic/schemas";
+import type { EducationSystem, StageCode } from "@/domain/academic/schemas";
 import {
   computeCairoRecurringSchedule,
   doBufferedSessionsOverlap,
@@ -147,6 +147,11 @@ export interface TeacherConsoleData {
     readonly id: string;
     readonly nameAr: string;
     readonly code: string;
+    readonly gradeId: string;
+    readonly gradeCode: string;
+    readonly gradeNameAr: string;
+    readonly stageCode: StageCode;
+    readonly educationSystem: EducationSystem | null;
   }[];
   readonly halls: readonly {
     readonly id: string;
@@ -177,11 +182,12 @@ export interface TeacherConsoleData {
     readonly hallNameAr: string;
     readonly subjectCode: string;
     readonly subjectNameAr: string;
+    readonly gradeNameAr: string;
   }[];
 }
 
 /**
- * Loads active SEC_2_BACC subjects, active halls, and upcoming + recent sessions
+ * Loads all active K-12 subjects, active halls, and upcoming + recent sessions
  * with NO 14-day schedule cap and multi-school teacher authorization.
  */
 export async function getTeacherConsoleData(
@@ -213,7 +219,7 @@ export async function getTeacherConsoleData(
     return teacherResult;
   }
 
-  const [{ data: teacherProfile }, { data: baccGrade }] = await Promise.all([
+  const [{ data: teacherProfile }, { data: activeGrades }] = await Promise.all([
     supabase
       .from("teacher_profiles")
       .select("teacher_code, specialty_ar")
@@ -221,14 +227,15 @@ export async function getTeacherConsoleData(
       .maybeSingle(),
     supabase
       .from("academic_grades")
-      .select("id")
+      .select("id, code, name_ar, stage_code, education_system, sort_order")
       .eq("school_id", school.id)
-      .eq("code", GRADE_CODES.SEC_2_BACC)
       .eq("is_active", true)
-      .maybeSingle(),
+      .order("sort_order", { ascending: true }),
   ]);
 
-  const [teacherSubjectsRes, allBaccSubjectsRes, hallsRes] = await Promise.all([
+  const gradeMetaMap = new Map((activeGrades ?? []).map((g) => [g.id, g]));
+
+  const [teacherSubjectsRes, allK12SubjectsRes, hallsRes] = await Promise.all([
     supabase
       .from("teacher_subjects")
       .select(
@@ -236,15 +243,12 @@ export async function getTeacherConsoleData(
       )
       .eq("teacher_id", user.id)
       .eq("school_id", school.id),
-    baccGrade
-      ? supabase
-          .from("subjects")
-          .select("id, name_ar, code")
-          .eq("school_id", school.id)
-          .eq("grade_id", baccGrade.id)
-          .eq("is_active", true)
-          .order("name_ar", { ascending: true })
-      : Promise.resolve({ data: [] }),
+    supabase
+      .from("subjects")
+      .select("id, name_ar, code, grade_id")
+      .eq("school_id", school.id)
+      .eq("is_active", true)
+      .order("name_ar", { ascending: true }),
     supabase
       .from("halls")
       .select("id, name_ar, code, max_capacity, status")
@@ -266,15 +270,61 @@ export async function getTeacherConsoleData(
     )
     .filter(
       (s): s is { id: string; name_ar: string; code: string; grade_id: string; is_active: boolean } =>
-        Boolean(s && s.is_active && (!baccGrade || s.grade_id === baccGrade.id))
+        Boolean(s && s.is_active && gradeMetaMap.has(s.grade_id))
     )
-    .map((s) => ({ id: s.id, nameAr: s.name_ar, code: s.code }));
+    .map((s) => {
+      const g = gradeMetaMap.get(s.grade_id)!;
+      return {
+        id: s.id,
+        nameAr: s.name_ar,
+        code: s.code,
+        gradeId: g.id,
+        gradeCode: g.code,
+        gradeNameAr: g.name_ar,
+        stageCode: g.stage_code,
+        educationSystem: g.education_system,
+        sortOrder: g.sort_order,
+      };
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.nameAr.localeCompare(b.nameAr, "ar"))
+    .map((item) => ({
+      id: item.id,
+      nameAr: item.nameAr,
+      code: item.code,
+      gradeId: item.gradeId,
+      gradeCode: item.gradeCode,
+      gradeNameAr: item.gradeNameAr,
+      stageCode: item.stageCode,
+      educationSystem: item.educationSystem,
+    }));
 
-  const fallbackSubjects = (allBaccSubjectsRes.data ?? []).map((s) => ({
-    id: s.id,
-    nameAr: s.name_ar,
-    code: s.code,
-  }));
+  const fallbackSubjects = (allK12SubjectsRes.data ?? [])
+    .filter((s) => gradeMetaMap.has(s.grade_id))
+    .map((s) => {
+      const g = gradeMetaMap.get(s.grade_id)!;
+      return {
+        id: s.id,
+        nameAr: s.name_ar,
+        code: s.code,
+        gradeId: g.id,
+        gradeCode: g.code,
+        gradeNameAr: g.name_ar,
+        stageCode: g.stage_code,
+        educationSystem: g.education_system,
+        sortOrder: g.sort_order,
+      };
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.nameAr.localeCompare(b.nameAr, "ar"))
+    .map((item) => ({
+      id: item.id,
+      nameAr: item.nameAr,
+      code: item.code,
+      gradeId: item.gradeId,
+      gradeCode: item.gradeCode,
+      gradeNameAr: item.gradeNameAr,
+      stageCode: item.stageCode,
+      educationSystem: item.educationSystem,
+    }));
 
   const subjects =
     assignedSubjects.length > 0 ? assignedSubjects : fallbackSubjects;
@@ -295,7 +345,7 @@ export async function getTeacherConsoleData(
       id, hall_id, subject_id, teacher_id, title_ar, starts_at, ends_at, buffer_minutes, max_capacity, booked_seats_count, status,
       delivery_mode,
       halls!sessions_hall_id_fkey ( code, name_ar ),
-      subjects!sessions_subject_id_fkey ( code, name_ar ),
+      subjects!sessions_subject_id_fkey ( code, name_ar, grade_id ),
       teacher_profiles!sessions_teacher_id_fkey ( teacher_code, specialty_ar )
     `)
     .eq("school_id", school.id)
@@ -339,12 +389,13 @@ export async function getTeacherConsoleData(
 
   const sessions = (sessionsData ?? []).map((s) => {
     const hall = s.halls as unknown as { code: string; name_ar: string } | null;
-    const subject = s.subjects as unknown as { code: string; name_ar: string } | null;
+    const subject = s.subjects as unknown as { code: string; name_ar: string; grade_id: string } | null;
     const teacher = s.teacher_profiles as unknown as {
       teacher_code: string;
       specialty_ar: string;
     } | null;
     const deliveryMode = s.delivery_mode ?? "in_person";
+    const gradeMeta = subject?.grade_id ? gradeMetaMap.get(subject.grade_id) : undefined;
     return {
       id: s.id,
       hallId: s.hall_id,
@@ -367,6 +418,7 @@ export async function getTeacherConsoleData(
       hallNameAr: deliveryMode === "online" ? "بث مباشر أونلاين" : (hall?.name_ar ?? ""),
       subjectCode: subject?.code ?? "",
       subjectNameAr: subject?.name_ar ?? "",
+      gradeNameAr: gradeMeta?.name_ar ?? "",
     };
   });
 
@@ -374,7 +426,7 @@ export async function getTeacherConsoleData(
     schoolNameAr: school.name_ar,
     teacherCode: teacherProfile?.teacher_code ?? "T-MEMBER",
     teacherFullName: teacherResult.data.fullName,
-    specialtyAr: teacherProfile?.specialty_ar ?? "معلم البكالوريا",
+    specialtyAr: teacherProfile?.specialty_ar ?? "معلم بـ منصة مدرستي",
     isApproved: true,
     subjects,
     halls,
@@ -567,16 +619,16 @@ export async function createSessionAction(input: {
           minute: "2-digit",
           timeZone: "Africa/Cairo",
         }).format(new Date(nextFreeSlotIso));
-        suggestions.push(`أقرب موعد متاح بنفس المدرج: ${timeText}`);
+        suggestions.push(`أقرب موعد متاح بنفس القاعة: ${timeText}`);
       }
       if (alternativeHall) {
-        suggestions.push(`أو المدرج البديل المتاح: ${alternativeHall.name_ar} (${alternativeHall.code})`);
+        suggestions.push(`أو القاعة البديلة المتاحة: ${alternativeHall.name_ar} (${alternativeHall.code})`);
       }
 
       const suffix = suggestions.length > 0 ? ` (${suggestions.join(" · ")})` : "";
       return err(
         "SCHEDULE_CONFLICT",
-        `يوجد تعارض في الجدول أو فاصل الانتقال (${bufferMinutes} دقيقة) لهذا المدرج أو المعلم.${suffix}`,
+        `يوجد تعارض في الجدول أو فاصل الانتقال (${bufferMinutes} دقيقة) لهذه القاعة أو المعلم.${suffix}`,
         {
           details: {
             nextFreeSlotIso,

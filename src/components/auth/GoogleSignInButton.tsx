@@ -40,7 +40,7 @@ export interface GoogleSignInButtonProps {
 /**
  * Progressive Google OAuth button supporting:
  * 1) Direct redirect flow (/api/auth/google-login -> /api/auth/google-callback) when GOOGLE_CLIENT_SECRET is set.
- * 2) Direct GIS Popup flow when NEXT_PUBLIC_GOOGLE_GIS_READY=true (displays modarrag.vercel.app directly).
+ * 2) Direct GIS Popup flow when NEXT_PUBLIC_GOOGLE_GIS_READY=true (displays madrasaty-eg.vercel.app directly).
  * 3) Immediate working Supabase OAuth PKCE fallback while Google Cloud redirects are pending update.
  */
 export function GoogleSignInButton({

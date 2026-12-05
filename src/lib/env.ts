@@ -12,7 +12,7 @@ const optionalNonEmptyString = z.preprocess(emptyToUndefined, z.string().min(1).
 const optionalUrl = z.preprocess(emptyToUndefined, z.string().url().optional());
 
 export const DEV_QR_SIGNING_SECRET_FALLBACK =
-  "dev-only-modarrag-qr-signing-secret-do-not-use-in-prod-32bytes";
+  "dev-only-madrasaty-qr-signing-secret-do-not-use-in-prod-32bytes";
 
 export const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url("NEXT_PUBLIC_SUPABASE_URL must be a valid URL"),
@@ -67,7 +67,7 @@ function warnOnce(key: string, message: string): void {
     return;
   }
   loggedWarnings.add(key);
-  console.warn(`[modarrag:env] ${message}`);
+  console.warn(`[madrasaty:env] ${message}`);
 }
 
 export function parsePublicEnv(raw: Record<string, string | undefined>): PublicEnv {
@@ -198,7 +198,7 @@ export function resolveSigningSecret(purpose: "otp" | "oauth" | "qr"): string {
 
   if (process.env.VERCEL === "1" || (process.env.NODE_ENV === "production" && !process.env.PLAYWRIGHT_TEST)) {
     throw new Error(
-      `[modarrag:security] Missing cryptographic signing secret (${purpose.toUpperCase()}_SIGNING_SECRET or QR_SIGNING_SECRET).`
+      `[madrasaty:security] Missing cryptographic signing secret (${purpose.toUpperCase()}_SIGNING_SECRET or QR_SIGNING_SECRET).`
     );
   }
 

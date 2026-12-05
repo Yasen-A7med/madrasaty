@@ -5,7 +5,7 @@ import { z } from "zod";
 import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { ok, err, type ActionResult } from "@/domain/common/result";
 import { evaluateStudentSubjectEligibility } from "@/domain/academic/eligibility";
-import { GRADE_CODES, type SubjectCategory } from "@/domain/academic/schemas";
+import type { EducationSystem, StageCode, SubjectCategory } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import { verifyTurnstileToken } from "@/infrastructure/security/turnstile";
@@ -43,7 +43,11 @@ const cancelBookingInputSchema = z.object({
 export interface StudentPortalEnrollment {
   readonly id: string;
   readonly gradeId: string;
+  readonly gradeCode: string;
+  readonly stageCode: StageCode;
+  readonly educationSystem: EducationSystem | null;
   readonly trackId: string;
+  readonly trackCode: string;
   readonly trackNameAr: string;
   readonly gradeNameAr: string;
   readonly selectedElectiveSubjectId: string | null;
@@ -182,16 +186,6 @@ export async function getStudentPortalData(
     return err("FORBIDDEN", "حسابك مسجل في مدرسة أخرى. يمكنك تعديل المدرسة من إعدادات الحساب.");
   }
 
-  const baccGrade =
-    catalog?.grades.find((g) => g.code === GRADE_CODES.SEC_2_BACC) ?? null;
-  const subjectRows = catalog
-    ? catalog.subjects.filter((s) => !baccGrade || s.grade_id === baccGrade.id)
-    : [];
-  const trackSubjectRows = catalog?.trackSubjects ?? [];
-  const trackRows = catalog
-    ? catalog.tracks.filter((t) => !baccGrade || t.grade_id === baccGrade.id)
-    : [];
-
   const cutoffIso = new Date(Date.now() - 2 * 3_600_000).toISOString();
 
   const [
@@ -200,17 +194,16 @@ export async function getStudentPortalData(
     { data: bookingRows },
     { data: notificationRows },
   ] = await Promise.all([
-    profile.role === "student" && baccGrade
+    profile.role === "student"
       ? supabase
           .from("student_enrollments")
           .select(`
             id, grade_id, track_id, selected_elective_subject_id, is_active,
-            academic_grades!student_enrollments_grade_id_fkey ( name_ar ),
-            academic_tracks!student_enrollments_track_id_fkey ( name_ar )
+            academic_grades!student_enrollments_grade_id_fkey ( code, name_ar, stage_code, education_system ),
+            academic_tracks!student_enrollments_track_id_fkey ( code, name_ar )
           `)
           .eq("student_id", user.id)
           .eq("school_id", school.id)
-          .eq("grade_id", baccGrade.id)
           .eq("is_active", true)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -262,12 +255,29 @@ export async function getStudentPortalData(
     return err("INTERNAL_ERROR", sessionsError.message);
   }
 
+  const activeGradeId = enrollmentRow?.grade_id ?? null;
+  const subjectRows = catalog
+    ? catalog.subjects.filter((s) => !activeGradeId || s.grade_id === activeGradeId)
+    : [];
+  const trackSubjectRows = catalog?.trackSubjects ?? [];
+  const trackRows = catalog
+    ? catalog.tracks.filter((t) => !activeGradeId || t.grade_id === activeGradeId)
+    : [];
+
   let enrollment: StudentPortalEnrollment | null = null;
   let eligibleSet = new Set<string>();
 
   if (enrollmentRow) {
-    const gradeMeta = enrollmentRow.academic_grades as unknown as { name_ar: string } | null;
-    const trackMeta = enrollmentRow.academic_tracks as unknown as { name_ar: string } | null;
+    const gradeMeta = enrollmentRow.academic_grades as unknown as {
+      code: string;
+      name_ar: string;
+      stage_code: StageCode;
+      education_system: EducationSystem | null;
+    } | null;
+    const trackMeta = enrollmentRow.academic_tracks as unknown as {
+      code: string;
+      name_ar: string;
+    } | null;
     const chosenSpec = (subjectRows ?? []).find(
       (s) => s.id === enrollmentRow.selected_elective_subject_id
     );
@@ -275,7 +285,11 @@ export async function getStudentPortalData(
     enrollment = {
       id: enrollmentRow.id,
       gradeId: enrollmentRow.grade_id,
+      gradeCode: gradeMeta?.code ?? "",
+      stageCode: gradeMeta?.stage_code ?? "secondary",
+      educationSystem: gradeMeta?.education_system ?? null,
       trackId: enrollmentRow.track_id,
+      trackCode: trackMeta?.code ?? "",
       trackNameAr: trackMeta?.name_ar ?? "",
       gradeNameAr: gradeMeta?.name_ar ?? "",
       selectedElectiveSubjectId: enrollmentRow.selected_elective_subject_id,
@@ -355,7 +369,7 @@ export async function getStudentPortalData(
       .map((b) => b.session_id)
   );
 
-  const baccSubjectIds = new Set((subjectRows ?? []).map((s) => s.id));
+  const allowedGradeSubjectIds = new Set((subjectRows ?? []).map((s) => s.id));
 
   // SEC-12: Fetch protected meeting links strictly from RLS-gated `session_meeting_links`
   const onlineSessionIdSet = new Set<string>();
@@ -383,7 +397,7 @@ export async function getStudentPortalData(
   }
 
   const sessions: StudentPortalSession[] = (sessionRows ?? [])
-    .filter((row) => baccSubjectIds.size === 0 || baccSubjectIds.has(row.subject_id))
+    .filter((row) => allowedGradeSubjectIds.size === 0 || allowedGradeSubjectIds.has(row.subject_id))
     .map((row) => {
       const hall = row.halls as unknown as { name_ar: string } | null;
       const subject = row.subjects as unknown as {

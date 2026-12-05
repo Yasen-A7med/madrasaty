@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 export type ButtonVariant =
   | "primary"
   | "navy"
+  | "gold"
   | "emerald"
   | "secondary"
   | "outline"
@@ -23,13 +24,15 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
   primary:
-    "border border-[#2563EB] bg-gradient-to-l from-[#1D4ED8] to-[#2563EB] text-white hover:from-[#1E40AF] hover:to-[#1D4ED8] hover:border-[#1E40AF] dark:border-blue-500 dark:from-blue-600 dark:to-blue-500 dark:hover:from-blue-500 dark:hover:to-blue-400",
+    "border border-[#012B65] bg-gradient-to-l from-[#011738] to-[#012B65] text-white hover:from-[#011C45] hover:to-[#023577] hover:border-[#023577] dark:border-[#4B8DF8] dark:from-[#023577] dark:to-[#1E5BB8] dark:hover:from-[#1E5BB8] dark:hover:to-[#2B6FD4]",
   navy:
-    "border border-[#0A1F44] bg-[#0A1F44] text-white hover:bg-[#132E5C] dark:border-blue-400/30 dark:bg-slate-900 dark:hover:bg-slate-800",
+    "border border-[#011738] bg-[#011738] text-white hover:bg-[#012657] dark:border-[#E6A82A]/40 dark:bg-[#051633] dark:hover:bg-[#081E42]",
+  gold:
+    "border border-[#C98718] bg-gradient-to-l from-[#D79925] to-[#F8C647] text-[#011738] font-extrabold hover:from-[#C98718] hover:to-[#E6A82A] dark:border-[#F8C647] dark:from-[#E6A82A] dark:to-[#F8C647] dark:text-[#011738]",
   emerald:
-    "border border-[#16A34A] bg-gradient-to-l from-[#15803D] to-[#16A34A] text-white hover:from-[#166534] hover:to-[#15803D] hover:border-[#166534] dark:border-emerald-500 dark:from-emerald-600 dark:to-emerald-500 dark:hover:from-emerald-500 dark:hover:to-emerald-400",
+    "border border-[#15803D] bg-gradient-to-l from-[#15803D] to-[#16A34A] text-white hover:from-[#166534] hover:to-[#15803D] hover:border-[#166534] dark:border-emerald-500 dark:from-emerald-600 dark:to-emerald-500 dark:hover:from-emerald-500 dark:hover:to-emerald-400",
   secondary:
-    "border border-[var(--border-hairline)] bg-[var(--bg-sunken)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-slate-200/70 dark:hover:bg-slate-800/80",
+    "border border-[var(--border-hairline)] bg-[var(--bg-sunken)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[#DAE6FA]/80 dark:hover:bg-[#0A254F]",
   outline:
     "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-sunken)]",
   ghost:
@@ -56,8 +59,9 @@ export function buttonVariants(options?: {
 
   return cn(
     "relative overflow-hidden inline-flex items-center justify-center whitespace-nowrap transition-[transform,background-color,border-color,box-shadow] duration-200 select-none cursor-pointer",
-    (variant === "primary" || variant === "emerald") && "cta-shimmer shadow-sm hover:-translate-y-0.5 hover:shadow-md",
-    "active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B63CE]/40 focus-visible:ring-offset-1",
+    (variant === "primary" || variant === "gold" || variant === "emerald") &&
+      "cta-shimmer shadow-sm hover:-translate-y-0.5 hover:shadow-md",
+    "active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#012B65]/40 dark:focus-visible:ring-[#F8C647]/45 focus-visible:ring-offset-1",
     "disabled:pointer-events-none disabled:opacity-50",
     VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
@@ -67,7 +71,7 @@ export function buttonVariants(options?: {
 }
 
 /**
- * High-contrast, large-touch-target button primitive built for effortless use by all ages.
+ * High-contrast, large-touch-target button primitive built for Madrasaty's Royal Navy & Gold identity.
  */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (

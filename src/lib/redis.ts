@@ -4,7 +4,7 @@ import { getServerEnv } from "@/lib/env";
 let cachedRedisClient: Redis | null = null;
 
 /**
- * Returns the shared Upstash Redis REST client (`modarrag-ratelimit`) when
+ * Returns the shared Upstash Redis REST client (`madrasaty-ratelimit`) when
  * `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are configured,
  * or `null` when running in unconfigured local/test environments.
  */

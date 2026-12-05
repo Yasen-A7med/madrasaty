@@ -17,7 +17,7 @@ export interface RateLimitResult {
 
 const DEFAULT_LIMIT = 30;
 const DEFAULT_WINDOW_MS = 60_000;
-const DEFAULT_PREFIX = "modarrag:rl";
+const DEFAULT_PREFIX = "madrasaty:rl";
 const MAX_MEMORY_KEYS = 5_000;
 
 const memoryStore = new Map<string, number[]>();

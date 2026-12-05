@@ -6,65 +6,71 @@
   --font-sans: var(--font-arabic), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-brand-navy: #0a1f44;
-  --color-brand-primary: #2563eb;
-  --color-brand-cyan: #22d3ee;
+  --color-brand-navy: #011738;
+  --color-brand-primary: #012b65;
+  --color-brand-royal: #023577;
+  --color-brand-gold: #c98718;
+  --color-brand-gold-bright: #e6a82a;
+  --color-brand-gold-highlight: #f8c647;
   --color-brand-emerald: #16a34a;
-  --color-brand-accent: #d97706;
 }
 
 :root {
   color-scheme: light;
-  --bg-hero: oklch(0.968 0.022 246);
-  --bg-canvas: oklch(0.99 0.005 242);
+  --bg-hero: oklch(0.955 0.018 250);
+  --bg-canvas: oklch(0.985 0.008 250);
   --bg-surface: oklch(1 0 0);
-  --bg-sunken: oklch(0.958 0.014 246);
+  --bg-sunken: oklch(0.94 0.022 252);
   --bg-elevated: oklch(1 0 0);
-  --bg-glass: rgb(255 255 255 / 0.82);
-  --border-hairline: rgb(10 31 68 / 0.09);
-  --border-strong: rgb(37 99 235 / 0.24);
-  --text-primary: oklch(0.205 0.04 258);
-  --text-secondary: oklch(0.41 0.028 255);
-  --text-muted: oklch(0.54 0.02 255);
-  --brand-navy: #0a1f44;
-  --brand-primary: oklch(0.55 0.215 262);
-  --brand-primary-hover: oklch(0.48 0.215 262);
-  --brand-cyan: #22d3ee;
-  --brand-emerald: oklch(0.58 0.17 156);
-  --brand-emerald-hover: oklch(0.51 0.17 156);
-  --brand-accent: oklch(0.71 0.16 70);
-  --shadow-lift: 0 1px 2px rgb(10 31 68 / 0.05), 0 8px 24px -6px rgb(10 31 68 / 0.07);
-  --shadow-hairline: 0 1px 2px rgb(10 31 68 / 0.05), 0 8px 24px -6px rgb(10 31 68 / 0.07);
-  --shadow-card: 0 2px 10px rgb(10 31 68 / 0.05), 0 14px 32px -14px rgb(10 31 68 / 0.09);
-  --shadow-glow-hover: 0 6px 16px rgb(10 31 68 / 0.06), 0 22px 44px -14px rgb(37 99 235 / 0.22);
+  --bg-glass: rgb(255 255 255 / 0.86);
+  --border-hairline: rgb(1 23 56 / 0.10);
+  --border-strong: rgb(201 135 24 / 0.36);
+  --text-primary: oklch(0.19 0.055 258);
+  --text-secondary: oklch(0.38 0.042 256);
+  --text-muted: oklch(0.51 0.028 256);
+  --brand-navy: #011738;
+  --brand-primary: oklch(0.32 0.11 258);
+  --brand-primary-hover: oklch(0.37 0.125 258);
+  --brand-gold: oklch(0.68 0.145 78);
+  --brand-gold-bright: #e6a82a;
+  --brand-gold-ink: #8f5b04;
+  --brand-emerald: oklch(0.56 0.165 156);
+  --brand-emerald-hover: oklch(0.49 0.165 156);
+  --brand-accent: #c98718;
+  --shadow-lift: 0 1px 2px rgb(1 23 56 / 0.05), 0 8px 24px -6px rgb(1 23 56 / 0.08);
+  --shadow-hairline: 0 1px 2px rgb(1 23 56 / 0.05), 0 8px 24px -6px rgb(1 23 56 / 0.08);
+  --shadow-card: 0 2px 10px rgb(1 23 56 / 0.05), 0 14px 32px -14px rgb(1 23 56 / 0.10);
+  --shadow-glow-hover: 0 6px 16px rgb(1 23 56 / 0.08), 0 22px 44px -14px rgb(201 135 24 / 0.22);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html.dark,
 .dark {
   color-scheme: dark;
-  --bg-hero: oklch(0.165 0.032 256);
-  --bg-canvas: oklch(0.138 0.024 256);
-  --bg-surface: oklch(0.19 0.028 256);
-  --bg-sunken: oklch(0.122 0.02 256);
-  --bg-elevated: oklch(0.235 0.032 256);
-  --bg-glass: rgb(17 24 39 / 0.78);
-  --border-hairline: rgb(255 255 255 / 0.10);
-  --border-strong: rgb(56 189 248 / 0.32);
-  --text-primary: oklch(0.97 0.005 240);
-  --text-secondary: oklch(0.84 0.014 245);
-  --text-muted: oklch(0.69 0.018 245);
-  --brand-navy: #e2e8f0;
-  --brand-primary: oklch(0.66 0.19 258);
-  --brand-primary-hover: oklch(0.72 0.18 258);
-  --brand-cyan: #22d3ee;
+  --bg-hero: oklch(0.178 0.044 258);
+  --bg-canvas: oklch(0.145 0.036 258);
+  --bg-surface: oklch(0.205 0.046 258);
+  --bg-sunken: oklch(0.125 0.032 258);
+  --bg-elevated: oklch(0.245 0.05 258);
+  --bg-glass: rgb(3 14 34 / 0.82);
+  --border-hairline: rgb(233 241 253 / 0.12);
+  --border-strong: rgb(230 168 42 / 0.42);
+  --text-primary: oklch(0.97 0.008 248);
+  --text-secondary: oklch(0.83 0.022 250);
+  --text-muted: oklch(0.69 0.022 250);
+  --brand-navy: #e9f1fd;
+  --brand-primary: oklch(0.67 0.145 252);
+  --brand-primary-hover: oklch(0.73 0.145 252);
+  --brand-gold: oklch(0.79 0.145 84);
+  --brand-gold-bright: #f8c647;
+  --brand-gold-ink: #f8c647;
   --brand-emerald: oklch(0.67 0.17 156);
   --brand-emerald-hover: oklch(0.72 0.16 156);
-  --brand-accent: oklch(0.76 0.15 72);
-  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.35), 0 14px 32px -10px rgb(0 0 0 / 0.5);
-  --shadow-hairline: 0 2px 6px rgb(0 0 0 / 0.35), 0 14px 32px -10px rgb(0 0 0 / 0.5);
-  --shadow-card: 0 4px 16px rgb(0 0 0 / 0.42), inset 0 1px 0 rgb(255 255 255 / 0.04);
-  --shadow-glow-hover: 0 10px 26px rgb(0 0 0 / 0.52), 0 0 36px -8px rgb(34 211 238 / 0.24);
+  --brand-accent: #e6a82a;
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.38), 0 14px 32px -10px rgb(0 0 0 / 0.54);
+  --shadow-hairline: 0 2px 6px rgb(0 0 0 / 0.38), 0 14px 32px -10px rgb(0 0 0 / 0.54);
+  --shadow-card: 0 4px 16px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-glow-hover: 0 10px 26px rgb(0 0 0 / 0.55), 0 0 36px -10px rgb(248 198 71 / 0.22);
 }
 
 /* Instant synchronized theme switch without element lag */
@@ -100,6 +106,11 @@ html.theme-switching *::after,
 
   body {
     overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: rgb(230 168 42 / 0.28);
+    color: var(--text-primary);
   }
 
   a,
@@ -156,18 +167,18 @@ html.theme-switching *::after,
 .ambient-mesh {
   background-color: var(--bg-hero);
   background-image:
-    radial-gradient(ellipse 68% 54% at 16% 18%, rgb(37 99 235 / 0.15), transparent 66%),
-    radial-gradient(ellipse 56% 48% at 86% 24%, rgb(34 211 238 / 0.15), transparent 66%),
-    radial-gradient(ellipse 46% 38% at 52% 92%, rgb(10 31 68 / 0.05), transparent 72%);
+    radial-gradient(ellipse 68% 54% at 16% 18%, rgb(1 43 101 / 0.11), transparent 66%),
+    radial-gradient(ellipse 52% 46% at 86% 24%, rgb(201 135 24 / 0.12), transparent 66%),
+    radial-gradient(ellipse 46% 38% at 52% 92%, rgb(1 23 56 / 0.05), transparent 72%);
 }
 
 html.dark .ambient-mesh,
 .dark .ambient-mesh {
   background-color: var(--bg-hero);
   background-image:
-    radial-gradient(ellipse 66% 54% at 16% 18%, rgb(37 99 235 / 0.25), transparent 66%),
-    radial-gradient(ellipse 56% 48% at 86% 22%, rgb(34 211 238 / 0.17), transparent 66%),
-    radial-gradient(ellipse 44% 38% at 52% 92%, rgb(14 165 233 / 0.10), transparent 72%);
+    radial-gradient(ellipse 66% 54% at 16% 18%, rgb(2 53 119 / 0.34), transparent 66%),
+    radial-gradient(ellipse 54% 46% at 86% 22%, rgb(230 168 42 / 0.14), transparent 66%),
+    radial-gradient(ellipse 44% 38% at 52% 92%, rgb(1 23 56 / 0.25), transparent 72%);
 }
 
 .glass-bar {
@@ -175,12 +186,12 @@ html.dark .ambient-mesh,
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-hairline);
-  box-shadow: 0 2px 10px rgb(15 23 42 / 0.04), 0 10px 28px -10px rgb(37 78 219 / 0.09);
+  box-shadow: 0 2px 10px rgb(1 23 56 / 0.05), 0 10px 28px -10px rgb(1 43 101 / 0.10);
 }
 
 html.dark .glass-bar,
 .dark .glass-bar {
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.42), 0 16px 36px -12px rgb(0 0 0 / 0.55);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.46), 0 16px 36px -12px rgb(0 0 0 / 0.58);
 }
 
 .hover-lift-card {
@@ -198,18 +209,17 @@ html.dark .glass-bar,
   }
 }
 
-/* Harmonious ceramic pedestal tuned for the transparent 13 3D assets across Light & Dark */
 .art-pedestal {
-  background: linear-gradient(145deg, #f8fafc 0%, #eef2f8 100%);
-  border: 1px solid rgb(15 23 42 / 0.07);
-  box-shadow: 0 4px 14px -4px rgb(15 23 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  background: linear-gradient(145deg, #ffffff 0%, #e9f1fd 100%);
+  border: 1px solid rgb(1 23 56 / 0.10);
+  box-shadow: 0 6px 20px -6px rgb(1 23 56 / 0.10), inset 0 1px 0 rgb(255 255 255 / 0.92);
 }
 
 html.dark .art-pedestal,
 .dark .art-pedestal {
-  background: radial-gradient(circle at 50% 42%, rgb(34 211 238 / 0.16), rgb(15 23 42 / 0.90) 80%);
-  border: 1px solid rgb(255 255 255 / 0.12);
-  box-shadow: 0 10px 26px -8px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  background: radial-gradient(circle at 50% 42%, rgb(230 168 42 / 0.14), rgb(5 22 51 / 0.94) 80%);
+  border: 1px solid rgb(230 168 42 / 0.25);
+  box-shadow: 0 12px 30px -8px rgb(0 0 0 / 0.58), inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
 
 @keyframes cssReveal {
@@ -242,7 +252,7 @@ html.dark .art-pedestal,
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.24), transparent);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.22), transparent);
     transform: translateX(130%) skewX(-20deg);
     pointer-events: none;
   }
@@ -255,8 +265,8 @@ html.dark .art-pedestal,
 .slot-locked-hatch {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgb(148 163 184 / 0.08),
-    rgb(148 163 184 / 0.08) 6px,
+    rgb(1 23 56 / 0.06),
+    rgb(1 23 56 / 0.06) 6px,
     transparent 6px,
     transparent 12px
   );
@@ -332,7 +342,7 @@ dialog:is([open]):where(:not([data-closing])) {
 }
 
 dialog::backdrop {
-  background: rgb(10 15 28 / 0);
+  background: rgb(1 11 39 / 0);
   backdrop-filter: blur(0px);
   overscroll-behavior: contain;
   transition-property: background-color, backdrop-filter, display, overlay;
@@ -342,13 +352,13 @@ dialog::backdrop {
 }
 
 dialog:is([open]):where(:not([data-closing]))::backdrop {
-  background: rgb(10 15 28 / 0.52);
+  background: rgb(1 11 39 / 0.56);
   backdrop-filter: blur(4px);
 }
 
 @starting-style {
   dialog:is([open]):where(:not([data-closing]))::backdrop {
-    background: rgb(10 15 28 / 0);
+    background: rgb(1 11 39 / 0);
     backdrop-filter: blur(0px);
   }
 }

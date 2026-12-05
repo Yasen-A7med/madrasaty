@@ -33,5 +33,5 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
-          NEXT_PUBLIC_APP_URL: https://modarrag.vercel.app
+          NEXT_PUBLIC_APP_URL: https://madrasaty-eg.vercel.app
         run: npm run build

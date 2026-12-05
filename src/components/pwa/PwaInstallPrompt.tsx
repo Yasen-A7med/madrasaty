@@ -10,7 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
 }
 
-const DISMISS_STORAGE_KEY = "modarrag-pwa-dismissed-until";
+const DISMISS_STORAGE_KEY = "madrasaty-pwa-dismissed-until";
 const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isMobileBrowser(): boolean {
@@ -139,32 +139,32 @@ export function PwaInstallPrompt() {
   return (
     <aside
       dir="rtl"
-      aria-label="تثبيت تطبيق مُدَرَّج"
+      aria-label="تثبيت تطبيق منصة مدرستي"
       className="fixed inset-x-3 bottom-20 z-50 mx-auto max-w-md md:hidden"
     >
-      <div className="flex items-center gap-3 rounded-2xl border border-[#2563EB]/25 bg-[var(--bg-surface)]/95 p-3 shadow-[0_18px_40px_-14px_rgba(10,31,68,0.35)] backdrop-blur-xl dark:border-cyan-400/30 dark:shadow-[0_18px_40px_-14px_rgba(0,0,0,0.7)]">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-white p-1">
+      <div className="flex items-center gap-3 rounded-2xl border border-[#C98718]/35 bg-[var(--bg-surface)]/95 p-3 shadow-[0_18px_40px_-14px_rgba(1,23,56,0.35)] backdrop-blur-xl dark:border-[#E6A82A]/35 dark:shadow-[0_18px_40px_-14px_rgba(0,0,0,0.7)]">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#C98718]/40 bg-[#011738] p-0.5">
           <Image
             src="/icons/icon-192x192.png"
-            alt="شعار مُدَرَّج"
+            alt="شعار منصة مدرستي"
             width={40}
             height={40}
-            className="h-full w-full rounded-lg object-contain"
+            className="h-full w-full rounded-full object-contain"
           />
         </div>
 
         <div className="min-w-0 flex-1">
           <p className="text-sm font-extrabold text-[var(--text-primary)]">
-            تثبيت تطبيق مُدَرَّج
+            تثبيت تطبيق منصة مدرستي
           </p>
           {visibleMode === "ios" ? (
             <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
-              <Share className="h-3.5 w-3.5 shrink-0 text-[#2563EB] dark:text-cyan-300" />
+              <Share className="h-3.5 w-3.5 shrink-0 text-[#012B65] dark:text-[#F8C647]" />
               <span>اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»</span>
             </p>
           ) : (
             <p className="mt-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-              وصول سريع لحصصك ومحاضراتك من الشاشة الرئيسية
+              تعلم .. تطور .. تحقق مستقبلك · وصول سريع لحصصك ومحاضراتك
             </p>
           )}
         </div>
@@ -174,7 +174,7 @@ export function PwaInstallPrompt() {
             type="button"
             disabled={installing}
             onClick={handleInstallClick}
-            className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0A1F44] px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-[#132E5C] disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
+            className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#011738] px-3.5 py-2 text-xs font-extrabold text-[#F8C647] transition hover:bg-[#012B65] disabled:opacity-60 dark:bg-[#E6A82A] dark:text-[#011738] dark:hover:bg-[#F8C647]"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{installing ? "جاري..." : "تثبيت"}</span>

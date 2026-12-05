@@ -120,7 +120,7 @@ export interface LiveOccupancyBentoProps {
 export function LiveOccupancyBento({
   schoolSlug,
   halls,
-  title = "الإشغال الحي للقاعات والمدرجات",
+  title = "الإشغال الحي للقاعات الدراسية",
   showManageLink = true,
 }: LiveOccupancyBentoProps) {
   return (

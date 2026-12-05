@@ -277,7 +277,7 @@ export function CalHallBookingGrid({
           <Badge variant="info" size="md">
             حضوري · أونلاين
           </Badge>
-          <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
+          <h1 className="mt-2 text-2xl font-extrabold text-[#011738] dark:text-white">
             جدولة حصة
           </h1>
         </MotionReveal>
@@ -291,11 +291,11 @@ export function CalHallBookingGrid({
               className={cn(
                 "flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all",
                 deliveryMode === "in_person"
-                  ? "bg-[var(--bg-surface)] text-[#0A1F44] shadow-sm dark:text-white"
+                  ? "bg-[var(--bg-surface)] text-[#011738] shadow-sm dark:text-white"
                   : "text-[var(--text-muted)]"
               )}
             >
-              <MapPin className="h-4 w-4 text-[#2563EB]" />
+              <MapPin className="h-4 w-4 text-[#012B65] dark:text-[#F8C647]" />
               <span>داخل قاعة بالمدرسة</span>
             </button>
             <button
@@ -304,11 +304,11 @@ export function CalHallBookingGrid({
               className={cn(
                 "flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all",
                 deliveryMode === "online"
-                  ? "bg-[var(--bg-surface)] text-[#0A1F44] shadow-sm dark:text-cyan-300"
+                  ? "bg-[var(--bg-surface)] text-[#011738] shadow-sm dark:text-[#F8C647]"
                   : "text-[var(--text-muted)]"
               )}
             >
-              <Laptop className="h-4 w-4 text-cyan-500" />
+              <Laptop className="h-4 w-4 text-[#C98718] dark:text-[#F8C647]" />
               <span>بث مباشر أونلاين</span>
             </button>
           </div>
@@ -481,13 +481,13 @@ export function CalHallBookingGrid({
             )}
 
             <SelectInput
-              label="المادة (الصف الثاني الثانوي — بكالوريا)"
+              label="المادة والصف الدراسي"
               value={subjectId}
               onChange={(e) => setSubjectId(e.target.value)}
             >
               {data.subjects.map((sub) => (
                 <option key={sub.id} value={sub.id}>
-                  {sub.nameAr}
+                  {sub.gradeNameAr} — {sub.nameAr}
                 </option>
               ))}
             </SelectInput>

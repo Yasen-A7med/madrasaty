@@ -36,6 +36,7 @@ interface UserDraft {
   readonly role: AssignableRole;
   readonly schoolId: string;
   readonly specialtyAr: string;
+  readonly gradeId: string;
   readonly trackId: string;
   readonly selectedElectiveSubjectId: string;
   readonly isActive: boolean;
@@ -61,6 +62,7 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
       role: safeRole,
       schoolId: u.schoolId ?? "",
       specialtyAr: u.specialtyAr ?? "",
+      gradeId: u.gradeId ?? "",
       trackId: u.trackId ?? "",
       selectedElectiveSubjectId: u.selectedElectiveSubjectId ?? "",
       isActive: u.isActive,
@@ -75,8 +77,21 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
     const prev = getDraft(u);
     const nextSchoolId = patch.schoolId !== undefined ? patch.schoolId : prev.schoolId;
     const schoolObj = data.schools.find((s) => s.id === nextSchoolId);
+    const schoolGrades = schoolObj?.grades ?? [];
+
+    const rawGradeId = patch.gradeId !== undefined ? patch.gradeId : prev.gradeId;
+    const validGrade =
+      schoolGrades.find((g) => g.id === rawGradeId) ??
+      schoolGrades.find((g) => g.code === "SEC_2_BACC") ??
+      schoolGrades[0] ??
+      null;
+
     const rawTrackId = patch.trackId !== undefined ? patch.trackId : prev.trackId;
-    const validTrack = schoolObj?.tracks.find((t) => t.id === rawTrackId) ?? null;
+    const validTrack =
+      validGrade?.tracks.find((t) => t.id === rawTrackId) ??
+      validGrade?.tracks[0] ??
+      null;
+
     const rawElective =
       patch.selectedElectiveSubjectId !== undefined
         ? patch.selectedElectiveSubjectId
@@ -90,6 +105,7 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
       role: patch.role ?? prev.role,
       schoolId: nextSchoolId,
       specialtyAr: patch.specialtyAr !== undefined ? patch.specialtyAr : prev.specialtyAr,
+      gradeId: validGrade?.id ?? "",
       trackId: validTrack?.id ?? "",
       selectedElectiveSubjectId: validElective,
       isActive: patch.isActive !== undefined ? patch.isActive : prev.isActive,
@@ -111,6 +127,7 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
         schoolId: d.schoolId ? d.schoolId : null,
         isActive: d.isActive,
         specialtyAr: d.role === "teacher" ? (d.specialtyAr.trim() || null) : null,
+        gradeId: d.role === "student" ? (d.gradeId || null) : null,
         trackId: d.role === "student" ? (d.trackId || null) : null,
         selectedElectiveSubjectId:
           d.role === "student" ? (d.selectedElectiveSubjectId || null) : null,
@@ -285,53 +302,74 @@ export function SuperAdminUsersClient({ data }: SuperAdminUsersClientProps) {
                       />
                     )}
 
-                    {d.role === "student" && (
-                      <>
-                        <select
-                          value={d.trackId}
-                          onChange={(e) =>
-                            updateDraft(u.id, u, { trackId: e.target.value })
-                          }
-                          disabled={!d.schoolId}
-                          aria-label={`مسار ${u.fullName}`}
-                          className="min-h-[44px] max-w-[190px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base font-medium disabled:opacity-50"
-                        >
-                          <option value="">اختر المسار</option>
-                          {(
-                            data.schools.find((s) => s.id === d.schoolId)?.tracks ??
-                            []
-                          ).map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.nameAr}
-                            </option>
-                          ))}
-                        </select>
+                    {d.role === "student" && (() => {
+                      const schoolGrades =
+                        data.schools.find((s) => s.id === d.schoolId)?.grades ?? [];
+                      const selGrade =
+                        schoolGrades.find((g) => g.id === d.gradeId) ?? null;
+                      const selTrack =
+                        selGrade?.tracks.find((t) => t.id === d.trackId) ?? null;
 
-                        <select
-                          value={d.selectedElectiveSubjectId}
-                          onChange={(e) =>
-                            updateDraft(u.id, u, {
-                              selectedElectiveSubjectId: e.target.value,
-                            })
-                          }
-                          disabled={!d.trackId}
-                          aria-label={`مادة تخصص ${u.fullName}`}
-                          className="min-h-[44px] max-w-[190px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-base font-medium disabled:opacity-50"
-                        >
-                          <option value="">المادة التخصصية</option>
-                          {(
-                            data.schools
-                              .find((s) => s.id === d.schoolId)
-                              ?.tracks.find((t) => t.id === d.trackId)?.electives ??
-                            []
-                          ).map((el) => (
-                            <option key={el.id} value={el.id}>
-                              {el.nameAr}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    )}
+                      return (
+                        <>
+                          <select
+                            value={d.gradeId}
+                            onChange={(e) =>
+                              updateDraft(u.id, u, { gradeId: e.target.value })
+                            }
+                            disabled={!d.schoolId}
+                            aria-label={`صف ${u.fullName}`}
+                            className="min-h-[44px] max-w-[190px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium disabled:opacity-50"
+                          >
+                            <option value="">اختر الصف</option>
+                            {schoolGrades.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.nameAr}
+                              </option>
+                            ))}
+                          </select>
+
+                          {selGrade?.hasBranchSelection && (
+                            <select
+                              value={d.trackId}
+                              onChange={(e) =>
+                                updateDraft(u.id, u, { trackId: e.target.value })
+                              }
+                              disabled={!d.gradeId}
+                              aria-label={`شعبة ${u.fullName}`}
+                              className="min-h-[44px] max-w-[180px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium disabled:opacity-50"
+                            >
+                              <option value="">اختر الشعبة / المسار</option>
+                              {selGrade.tracks.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.nameAr}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+
+                          {selTrack && selTrack.electives.length > 0 && (
+                            <select
+                              value={d.selectedElectiveSubjectId}
+                              onChange={(e) =>
+                                updateDraft(u.id, u, {
+                                  selectedElectiveSubjectId: e.target.value,
+                                })
+                              }
+                              aria-label={`مادة تخصص ${u.fullName}`}
+                              className="min-h-[44px] max-w-[180px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm font-medium"
+                            >
+                              <option value="">المادة التخصصية</option>
+                              {selTrack.electives.map((el) => (
+                                <option key={el.id} value={el.id}>
+                                  {el.nameAr}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </>
+                      );
+                    })()}
 
                     <button
                       type="button"

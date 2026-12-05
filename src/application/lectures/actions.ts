@@ -7,7 +7,7 @@ import { z } from "zod";
 import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { SECRET_LECTURE_MIN_PASSWORD_LENGTH } from "@/domain/lectures/filters";
 import { err, ok, type ActionResult } from "@/domain/common/result";
-import { GRADE_CODES } from "@/domain/academic/schemas";
+import type { EducationSystem, StageCode } from "@/domain/academic/schemas";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getClientIpHint } from "@/infrastructure/security/request-ip";
 import type {
@@ -81,7 +81,15 @@ export interface TeacherLecturesWorkspaceData {
   readonly schoolSlug: string;
   readonly schoolNameAr: string;
   readonly teacherId: string;
-  readonly subjects: readonly { readonly id: string; readonly nameAr: string }[];
+  readonly subjects: readonly {
+    readonly id: string;
+    readonly nameAr: string;
+    readonly gradeId: string;
+    readonly gradeCode: string;
+    readonly gradeNameAr: string;
+    readonly stageCode: StageCode;
+    readonly educationSystem: EducationSystem | null;
+  }[];
   readonly sessions: readonly {
     readonly id: string;
     readonly titleAr: string;
@@ -125,6 +133,10 @@ export interface GlobalLectureCardItem extends StudentLectureCardItem {
   readonly schoolSlug: string;
   readonly schoolNameAr: string;
   readonly subjectKey: string;
+  readonly gradeCode: string;
+  readonly gradeNameAr: string;
+  readonly stageCode: StageCode;
+  readonly educationSystem: EducationSystem | null;
   readonly trackCodes: readonly string[];
   readonly trackNamesAr: readonly string[];
   readonly isCommonSubject: boolean;
@@ -132,10 +144,24 @@ export interface GlobalLectureCardItem extends StudentLectureCardItem {
 
 export interface GlobalLecturesCatalogData {
   readonly isAuthenticated: boolean;
-  readonly tracks: readonly { readonly code: string; readonly nameAr: string }[];
+  readonly grades: readonly {
+    readonly code: string;
+    readonly nameAr: string;
+    readonly stageCode: StageCode;
+    readonly educationSystem: EducationSystem | null;
+    readonly sortOrder: number;
+  }[];
+  readonly tracks: readonly {
+    readonly code: string;
+    readonly nameAr: string;
+    readonly gradeCode: string;
+  }[];
   readonly subjects: readonly {
     readonly key: string;
     readonly nameAr: string;
+    readonly gradeCode: string;
+    readonly stageCode: StageCode;
+    readonly educationSystem: EducationSystem | null;
     readonly trackCodes: readonly string[];
     readonly isCommonSubject: boolean;
   }[];
@@ -241,13 +267,16 @@ export async function getTeacherLecturesData(
 
   const isTeacherOnly = authCheck.data.role === "teacher";
 
-  const { data: baccGrade } = await supabase
+  const { data: activeGrades } = await supabase
     .from("academic_grades")
-    .select("id")
+    .select("id, code, name_ar, stage_code, education_system, sort_order")
     .eq("school_id", school.id)
-    .eq("code", GRADE_CODES.SEC_2_BACC)
     .eq("is_active", true)
-    .maybeSingle();
+    .order("sort_order", { ascending: true });
+
+  const gradeMetaMap = new Map(
+    (activeGrades ?? []).map((g) => [g.id, g])
+  );
 
   const [teacherSubjectsRes, allSubjectsRes, sessionsRes, lecturesRes] =
     await Promise.all([
@@ -258,15 +287,12 @@ export async function getTeacherLecturesData(
             .eq("teacher_id", user.id)
             .eq("school_id", school.id)
         : Promise.resolve({ data: [] }),
-      baccGrade
-        ? supabase
-            .from("subjects")
-            .select("id, name_ar")
-            .eq("school_id", school.id)
-            .eq("grade_id", baccGrade.id)
-            .eq("is_active", true)
-            .order("name_ar")
-        : Promise.resolve({ data: [] }),
+      supabase
+        .from("subjects")
+        .select("id, name_ar, grade_id")
+        .eq("school_id", school.id)
+        .eq("is_active", true)
+        .order("name_ar"),
       supabase
         .from("sessions")
         .select("id, title_ar, subject_id, starts_at, teacher_id, subjects!sessions_subject_id_fkey(name_ar)")
@@ -303,13 +329,37 @@ export async function getTeacherLecturesData(
     .map((r) => r.subjects)
     .filter(
       (s): s is { id: string; name_ar: string; grade_id: string; is_active: boolean } =>
-        Boolean(s && s.is_active && (!baccGrade || s.grade_id === baccGrade.id))
+        Boolean(s && s.is_active && gradeMetaMap.has(s.grade_id))
     )
-    .map((s) => ({ id: s.id, nameAr: s.name_ar }));
+    .map((s) => {
+      const g = gradeMetaMap.get(s.grade_id)!;
+      return {
+        id: s.id,
+        nameAr: s.name_ar,
+        gradeId: g.id,
+        gradeCode: g.code,
+        gradeNameAr: g.name_ar,
+        stageCode: g.stage_code,
+        educationSystem: g.education_system,
+      };
+    });
 
   const fallbackSubjects = (
-    (allSubjectsRes.data ?? []) as Array<{ id: string; name_ar: string }>
-  ).map((s) => ({ id: s.id, nameAr: s.name_ar }));
+    (allSubjectsRes.data ?? []) as Array<{ id: string; name_ar: string; grade_id: string }>
+  )
+    .filter((s) => gradeMetaMap.has(s.grade_id))
+    .map((s) => {
+      const g = gradeMetaMap.get(s.grade_id)!;
+      return {
+        id: s.id,
+        nameAr: s.name_ar,
+        gradeId: g.id,
+        gradeCode: g.code,
+        gradeNameAr: g.name_ar,
+        stageCode: g.stage_code,
+        educationSystem: g.education_system,
+      };
+    });
 
   const subjects =
     isTeacherOnly && assignedSubjects.length > 0 ? assignedSubjects : fallbackSubjects;
@@ -748,24 +798,13 @@ export async function getSchoolLecturesCatalog(
     );
   }
 
-  const { data: baccGrade } = await supabase
-    .from("academic_grades")
-    .select("id")
-    .eq("school_id", school.id)
-    .eq("code", GRADE_CODES.SEC_2_BACC)
-    .eq("is_active", true)
-    .maybeSingle();
-
   const [{ data: subjectsData }, { data: lecturesData }] = await Promise.all([
-    baccGrade
-      ? supabase
-          .from("subjects")
-          .select("id, name_ar")
-          .eq("school_id", school.id)
-          .eq("grade_id", baccGrade.id)
-          .eq("is_active", true)
-          .order("name_ar")
-      : Promise.resolve({ data: [] }),
+    supabase
+      .from("subjects")
+      .select("id, name_ar")
+      .eq("school_id", school.id)
+      .eq("is_active", true)
+      .order("name_ar"),
     supabase
       .from("lectures")
       .select(`
@@ -1038,7 +1077,7 @@ export async function unlockSecretLectureAction(
   const clientIp = await getClientIpHint();
   const rl = await checkRateLimit(
     `secret-lecture:${clientIp}:${parsed.data.schoolSlug}:${parsed.data.shareToken}`,
-    { limit: 10, windowMs: 300_000, prefix: "modarrag:secret" }
+    { limit: 10, windowMs: 300_000, prefix: "madrasaty:secret" }
   );
 
   if (!rl.allowed) {
@@ -1089,34 +1128,27 @@ const getPublicGlobalLecturesSnapshotCached = unstable_cache(
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    const { data: sec2Grades } = await anonSupabase
-      .from("academic_grades")
-      .select("id")
-      .eq("code", GRADE_CODES.SEC_2_BACC)
-      .eq("is_active", true);
-    const sec2GradeIds = (sec2Grades ?? []).map((g) => g.id);
-
-    const tracksQuery = anonSupabase
-      .from("academic_tracks")
-      .select("id, school_id, code, icon_key, name_ar, sort_order")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true });
-    if (sec2GradeIds.length > 0) {
-      tracksQuery.in("grade_id", sec2GradeIds);
-    }
-
-    const [schoolsRes, tracksRes, tsRes, subjectsRes, lecturesRes] =
+    const [schoolsRes, gradesRes, tracksRes, tsRes, subjectsRes, lecturesRes] =
       await Promise.all([
         anonSupabase
           .from("schools")
           .select("id, slug, name_ar")
           .eq("is_active", true)
           .order("created_at", { ascending: true }),
-        tracksQuery,
+        anonSupabase
+          .from("academic_grades")
+          .select("id, school_id, code, name_ar, stage_code, education_system, sort_order")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+        anonSupabase
+          .from("academic_tracks")
+          .select("id, school_id, grade_id, code, icon_key, name_ar, sort_order")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
         anonSupabase.from("track_subjects").select("track_id, subject_id"),
         anonSupabase
           .from("subjects")
-          .select("id, school_id, name_ar, subject_type")
+          .select("id, school_id, grade_id, name_ar, subject_type")
           .eq("is_active", true)
           .order("name_ar"),
         anonSupabase
@@ -1140,7 +1172,7 @@ const getPublicGlobalLecturesSnapshotCached = unstable_cache(
           .eq("is_published", true)
           .in("visibility", ["public", "attendees_only"])
           .order("created_at", { ascending: false })
-          .limit(120),
+          .limit(200),
       ]);
 
     const rawLectures = (lecturesRes.data ?? []) as Array<{
@@ -1188,6 +1220,7 @@ const getPublicGlobalLecturesSnapshotCached = unstable_cache(
 
     return {
       schools: schoolsRes.data ?? [],
+      grades: gradesRes.data ?? [],
       tracks: tracksRes.data ?? [],
       trackSubjects: tsRes.data ?? [],
       subjects: subjectsRes.data ?? [],
@@ -1195,7 +1228,7 @@ const getPublicGlobalLecturesSnapshotCached = unstable_cache(
       teacherEntries,
     };
   },
-  ["lectures:v1:global-snapshot"],
+  ["lectures:v2:global-snapshot"],
   { revalidate: 60, tags: ["lectures", "catalog"] }
 );
 
@@ -1253,14 +1286,46 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
   const snapshot = await snapshotPromise;
 
   const schoolMap = new Map(snapshot.schools.map((s) => [s.id, s]));
+  const gradeById = new Map(snapshot.grades.map((g) => [g.id, g]));
   const trackById = new Map(snapshot.tracks.map((t) => [t.id, t]));
 
-  // Canonicalize tracks across schools into the 4 unified Baccalaureate tracks
-  const uniqueTracksMap = new Map<string, { code: string; nameAr: string }>();
+  const uniqueGradesMap = new Map<
+    string,
+    {
+      readonly code: string;
+      readonly nameAr: string;
+      readonly stageCode: StageCode;
+      readonly educationSystem: EducationSystem | null;
+      readonly sortOrder: number;
+    }
+  >();
+  for (const g of snapshot.grades) {
+    if (!uniqueGradesMap.has(g.code)) {
+      uniqueGradesMap.set(g.code, {
+        code: g.code,
+        nameAr: g.name_ar,
+        stageCode: g.stage_code,
+        educationSystem: g.education_system,
+        sortOrder: g.sort_order,
+      });
+    }
+  }
+
+  const uniqueTracksMap = new Map<
+    string,
+    { code: string; nameAr: string; gradeCode: string }
+  >();
   for (const t of snapshot.tracks) {
+    const g = gradeById.get(t.grade_id);
+    if (!g) continue;
     const canonicalCode = getTrackStyle(t.code || t.icon_key).code;
-    if (!uniqueTracksMap.has(canonicalCode)) {
-      uniqueTracksMap.set(canonicalCode, { code: canonicalCode, nameAr: t.name_ar });
+    const trackKey = `${g.code}:${canonicalCode}`;
+    if (!uniqueTracksMap.has(trackKey)) {
+      uniqueTracksMap.set(trackKey, {
+        code: canonicalCode,
+        nameAr: t.name_ar,
+        gradeCode: g.code,
+      });
     }
   }
 
@@ -1276,18 +1341,31 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
 
   const subjectById = new Map(snapshot.subjects.map((s) => [s.id, s]));
 
-  // Pre-populate all active subjects across schools so track + subject filters always appear
+  // Pre-populate all active K-12 subjects grouped cleanly per grade + subject name
   const uniqueSubjectsMap = new Map<
     string,
-    { key: string; nameAr: string; trackCodes: Set<string>; isCommonSubject: boolean }
+    {
+      key: string;
+      nameAr: string;
+      gradeCode: string;
+      stageCode: StageCode;
+      educationSystem: EducationSystem | null;
+      trackCodes: Set<string>;
+      isCommonSubject: boolean;
+    }
   >();
   for (const s of snapshot.subjects) {
-    const key = s.name_ar.trim();
+    const g = gradeById.get(s.grade_id);
+    if (!g) continue;
+    const key = `${g.code}::${s.name_ar.trim()}`;
     const isCommonSubject = s.subject_type === "common";
     const mapped = trackCodesBySubjectId.get(s.id) ?? new Set<string>();
     const existing = uniqueSubjectsMap.get(key) ?? {
       key,
       nameAr: s.name_ar,
+      gradeCode: g.code,
+      stageCode: g.stage_code,
+      educationSystem: g.education_system,
       trackCodes: new Set<string>(),
       isCommonSubject,
     };
@@ -1307,17 +1385,25 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
     if (!school) continue;
 
     const subj = subjectById.get(l.subject_id);
+    const gradeMeta = subj ? gradeById.get(subj.grade_id) : undefined;
     const subjectNameAr = subj?.name_ar ?? "مادة دراسية";
-    const subjectKey = subjectNameAr.trim();
+    const gradeCode = gradeMeta?.code ?? "SEC_2_BACC";
+    const gradeNameAr = gradeMeta?.name_ar ?? "الصف الثاني الثانوي";
+    const stageCode: StageCode = gradeMeta?.stage_code ?? "secondary";
+    const educationSystem: EducationSystem | null = gradeMeta?.education_system ?? null;
+    const subjectKey = `${gradeCode}::${subjectNameAr.trim()}`;
     const isCommonSubject = subj?.subject_type === "common";
     const mappedTrackCodes = [...(trackCodesBySubjectId.get(l.subject_id) ?? [])];
     const trackNamesAr = mappedTrackCodes
-      .map((code) => uniqueTracksMap.get(code)?.nameAr)
+      .map((code) => uniqueTracksMap.get(`${gradeCode}:${code}`)?.nameAr)
       .filter((v): v is string => Boolean(v));
 
     const existingSubj = uniqueSubjectsMap.get(subjectKey) ?? {
       key: subjectKey,
       nameAr: subjectNameAr,
+      gradeCode,
+      stageCode,
+      educationSystem,
       trackCodes: new Set<string>(),
       isCommonSubject,
     };
@@ -1372,6 +1458,10 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
       subjectId: l.subject_id,
       subjectKey,
       subjectNameAr,
+      gradeCode,
+      gradeNameAr,
+      stageCode,
+      educationSystem,
       trackCodes: mappedTrackCodes,
       trackNamesAr,
       isCommonSubject,
@@ -1390,10 +1480,14 @@ export async function getAllSchoolsLecturesCatalog(): Promise<
 
   return ok({
     isAuthenticated: Boolean(user),
+    grades: [...uniqueGradesMap.values()].sort((a, b) => a.sortOrder - b.sortOrder),
     tracks: [...uniqueTracksMap.values()],
     subjects: [...uniqueSubjectsMap.values()].map((s) => ({
       key: s.key,
       nameAr: s.nameAr,
+      gradeCode: s.gradeCode,
+      stageCode: s.stageCode,
+      educationSystem: s.educationSystem,
       trackCodes: [...s.trackCodes],
       isCommonSubject: s.isCommonSubject,
     })),

@@ -6,6 +6,10 @@ import {
   buildOrganizationJsonLd,
   buildWebSiteJsonLd,
   safeJsonLd,
+  SITE_NAME_AR,
+  SITE_NAME_EN,
+  SITE_TAGLINE_AR,
+  SITE_URL,
 } from "@/lib/seo";
 import "./globals.css";
 
@@ -24,54 +28,55 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://modarrag.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "مُدَرَّج — منصة حصص البكالوريا المصرية",
-    template: "%s | مُدَرَّج",
+    default: `${SITE_NAME_AR} — ${SITE_TAGLINE_AR}`,
+    template: `%s | ${SITE_NAME_AR}`,
   },
   description:
-    "منصة مُدَرَّج لحجز حصص المراجعة بالمدرجات المدرسية ومتابعة المحاضرات المسجلة لطلاب الصف الثاني الثانوي في نظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧ (٤٠٠ درجة).",
+    "منصة مدرستي (Madrasaty) للتعليم العام العربي في مصر ٢٠٢٦/٢٠٢٧ — حجز الحصص المدرسية ومكتبة المحاضرات المسجلة من الصف الأول الابتدائي وحتى الثالث الثانوي (الثانوية العامة النظام الحديث ونظام البكالوريا المصرية).",
   keywords: [
-    "مُدَرَّج",
-    "منصة مدرج",
-    "Modarrag",
+    "منصة مدرستي",
+    "مدرستي",
+    "Madrasaty",
+    "تعلم تطور تحقق مستقبلك",
+    "التعليم العام المصري",
     "البكالوريا المصرية",
-    "نظام البكالوريا المصرية ٢٠٢٦",
-    "الصف الثاني الثانوي بكالوريا",
+    "الثانوية العامة النظام الحديث",
+    "المرحلة الابتدائية",
+    "المرحلة الإعدادية",
     "حجز حصص المدرسة",
-    "محاضرات مسجلة تانية ثانوي",
-    "البرمجة والذكاء الاصطناعي تانية ثانوي",
-    "توزيع درجات البكالوريا المصرية",
+    "محاضرات مسجلة",
   ],
-  authors: [{ name: "Yasen Ahmed Saleh", url: "https://modarrag.vercel.app/about" }],
-  creator: "مُدَرَّج — Modarrag",
-  publisher: "مُدَرَّج — Modarrag",
+  authors: [{ name: "Yasen Ahmed Saleh", url: `${SITE_URL}/about` }],
+  creator: `${SITE_NAME_AR} — ${SITE_NAME_EN}`,
+  publisher: `${SITE_NAME_AR} — ${SITE_NAME_EN}`,
   alternates: {
     canonical: "./",
   },
   openGraph: {
     type: "website",
     locale: "ar_EG",
-    url: "https://modarrag.vercel.app",
-    siteName: "مُدَرَّج — Modarrag",
-    title: "مُدَرَّج — منصة حصص البكالوريا المصرية",
+    url: SITE_URL,
+    siteName: `${SITE_NAME_AR} — ${SITE_NAME_EN}`,
+    title: `${SITE_NAME_AR} — ${SITE_TAGLINE_AR}`,
     description:
-      "احجز مقعدك في حصص المدرسة وتابع المحاضرات المسجلة للصف الثاني الثانوي — نظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧.",
+      "احجز مقعدك في الحصص المدرسية وتابع المحاضرات المسجلة لجميع صفوف التعليم العام العربي في مصر ٢٠٢٦/٢٠٢٧.",
     images: [
       {
-        url: "/icons/icon-512x512.png",
-        width: 512,
-        height: 512,
-        alt: "شعار منصة مُدَرَّج لحصص البكالوريا المصرية",
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "شعار منصة مدرستي — تعلم .. تطور .. تحقق مستقبلك",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "مُدَرَّج — منصة حصص البكالوريا المصرية",
+    title: `${SITE_NAME_AR} — ${SITE_TAGLINE_AR}`,
     description:
-      "احجز حصتك المدرسية وتابع المحاضرات المسجلة للصف الثاني الثانوي — نظام البكالوريا المصرية.",
-    images: ["/icons/icon-512x512.png"],
+      "منصة مدرستي للتعليم العام العربي المصري: ابتدائي · إعدادي · ثانوية عامة · البكالوريا المصرية.",
+    images: ["/opengraph-image"],
   },
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
@@ -82,7 +87,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "مُدَرَّج",
+    title: SITE_NAME_AR,
     statusBarStyle: "default",
   },
   icons: {
@@ -99,13 +104,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0A1F44" },
-    { media: "(prefers-color-scheme: dark)", color: "#090D16" },
+    { media: "(prefers-color-scheme: light)", color: "#011738" },
+    { media: "(prefers-color-scheme: dark)", color: "#030E22" },
   ],
 };
 
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
-const THEME_PREFLIGHT_SCRIPT = `(function(){try{var k='modarrag-theme';var s=localStorage.getItem(k);var d=s==='dark'||(!s&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d){r.classList.add('dark');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.style.colorScheme='light';}}catch(e){}})();`;
+const THEME_PREFLIGHT_SCRIPT = `(function(){try{var k='madrasaty-theme';var s=localStorage.getItem(k);var d=s==='dark'||(!s&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d){r.classList.add('dark');r.style.colorScheme='dark';}else{r.classList.remove('dark');r.style.colorScheme='light';}}catch(e){}})();`;
 const DEFERRED_GA_AND_RUM_SCRIPT = GA_MEASUREMENT_ID
   ? `(function(){var id=${JSON.stringify(GA_MEASUREMENT_ID)},loaded=false;window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config',id);function load(){if(loaded)return;loaded=true;var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+encodeURIComponent(id);document.head.appendChild(s);}if(typeof window!=='undefined'){var sched=function(){if('requestIdleCallback' in window){window.requestIdleCallback(load,{timeout:3500});}else{window.setTimeout(load,1800);}};if(document.readyState==='complete'){sched();}else{window.addEventListener('load',sched,{once:true});}window.addEventListener('pointerdown',load,{once:true,passive:true});window.addEventListener('keydown',load,{once:true,passive:true});}})();`
   : null;

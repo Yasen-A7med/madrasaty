@@ -24,7 +24,7 @@ import {
   updateAccountSettingsAction,
   type AccountSettingsData,
 } from "@/application/account/actions";
-import { TrackSpecializationPicker } from "@/components/academic/TrackSpecializationPicker";
+import { AcademicCascadePicker } from "@/components/academic/AcademicCascadePicker";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonVariants } from "@/components/ui/Button";
@@ -63,16 +63,34 @@ export function AccountSettingsClient({
     [data.schoolsCatalog, schoolId]
   );
 
+  const initialGrade =
+    activeSchool?.grades.find((g) => g.id === data.gradeId) ??
+    activeSchool?.grades.find((g) => g.tracks.some((t) => t.id === data.trackId)) ??
+    activeSchool?.grades.find((g) => g.code === "SEC_2_BACC") ??
+    activeSchool?.grades[0] ??
+    null;
+
+  const [selectedGradeId, setGradeId] = React.useState(initialGrade?.id ?? "");
+  const activeGrade = React.useMemo(
+    () =>
+      activeSchool?.grades.find((g) => g.id === selectedGradeId) ??
+      activeSchool?.grades.find((g) => g.code === "SEC_2_BACC") ??
+      activeSchool?.grades[0] ??
+      null,
+    [activeSchool, selectedGradeId]
+  );
+  const gradeId = activeGrade?.id ?? "";
+
   const [selectedTrackId, setTrackId] = React.useState(
-    data.trackId ?? activeSchool?.tracks[0]?.id ?? ""
+    data.trackId ?? initialGrade?.tracks[0]?.id ?? ""
   );
 
   const activeTrack = React.useMemo(
     () =>
-      activeSchool?.tracks.find((t) => t.id === selectedTrackId) ??
-      activeSchool?.tracks[0] ??
+      activeGrade?.tracks.find((t) => t.id === selectedTrackId) ??
+      activeGrade?.tracks[0] ??
       null,
-    [activeSchool, selectedTrackId]
+    [activeGrade, selectedTrackId]
   );
   const trackId = activeTrack?.id ?? "";
 
@@ -126,6 +144,7 @@ export function AccountSettingsClient({
         fullName,
         phone: phone.trim() || null,
         schoolId: data.role === "student" ? schoolId : data.schoolId,
+        gradeId: data.role === "student" ? gradeId : null,
         trackId: data.role === "student" ? trackId : null,
         selectedElectiveSubjectId:
           data.role === "student" && activeTrack && activeTrack.electives.length > 0
@@ -191,12 +210,12 @@ export function AccountSettingsClient({
             <Badge variant="primary" size="md">
               {getUserRoleLabel(data.role, "ar")}
             </Badge>
-            <Badge variant="info" size="md">
+            <Badge variant="gold" size="md">
               <GraduationCap className="h-3.5 w-3.5" />
-              <span>الصف الثاني الثانوي — البكالوريا المصرية</span>
+              <span>{activeGrade?.nameAr ?? "التعليم العام المصري"}</span>
             </Badge>
           </div>
-          <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white sm:text-3xl">
+          <h1 className="mt-2 text-2xl font-extrabold text-[#011738] dark:text-white sm:text-3xl">
             إعدادات الحساب
           </h1>
         </div>
@@ -211,10 +230,10 @@ export function AccountSettingsClient({
       </MotionReveal>
 
       {isInitialSetup && (
-        <div className="flex items-start gap-3 rounded-2xl border border-[#2563EB]/30 bg-[#EEF5FF] p-4 text-sm font-semibold text-[#0A1F44] dark:border-cyan-400/35 dark:bg-blue-500/15 dark:text-cyan-100">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#2563EB] dark:text-cyan-300" />
+        <div className="flex items-start gap-3 rounded-2xl border border-[#C98718]/40 bg-[#E9F1FD] p-4 text-sm font-semibold text-[#011738] dark:border-[#E6A82A]/40 dark:bg-[#081E42] dark:text-[#F8C647]">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#C98718] dark:text-[#F8C647]" />
           <span>
-            خطوة واحدة قبل حجز حصصك: تأكد من اختيار المدرسة ومسار البكالوريا ثم اضغط «حفظ التعديلات».
+            خطوة واحدة قبل حجز حصصك: اختر المدرسة والمرحلة والصف الدراسي ثم اضغط «حفظ التعديلات».
           </span>
         </div>
       )}
@@ -290,16 +309,16 @@ export function AccountSettingsClient({
               </div>
 
               {activeSchool && (
-                <TrackSpecializationPicker
-                  tracks={activeSchool.tracks}
-                  trackId={trackId}
-                  electiveId={electiveId}
-                  onTrackChange={(nextId) => {
-                    setTrackId(nextId);
-                    const nextTrack = activeSchool.tracks.find((t) => t.id === nextId);
-                    setElectiveId(nextTrack?.electives[0]?.id ?? "");
+                <AcademicCascadePicker
+                  grades={activeSchool.grades}
+                  selectedGradeId={gradeId}
+                  selectedTrackId={trackId}
+                  selectedElectiveSubjectId={electiveId}
+                  onChange={(next) => {
+                    setGradeId(next.gradeId);
+                    setTrackId(next.trackId);
+                    setElectiveId(next.selectedElectiveSubjectId);
                   }}
-                  onElectiveChange={setElectiveId}
                 />
               )}
             </>

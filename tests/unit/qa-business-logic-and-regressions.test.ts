@@ -49,6 +49,7 @@ import {
   formatSeatOccupancyAr,
   getSubjectTypeLabel,
 } from "@/lib/formatters";
+import { resolveServerRequestOrigin } from "@/lib/auth-origin";
 import { formatLectureDurationAr, resolveExternalVideoEmbed } from "@/lib/lecture-media";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 
@@ -375,7 +376,7 @@ describe("Workstream 1 & 3 — BR-08 & QA-BUG-01: Video Embed URL Allowlist & SS
 
     // QA-BUG-01 regression: legitimate public hostnames starting with "fc" or "fd" MUST NOT be mistaken for IPv6 ULA!
     expect(resolveExternalVideoEmbed("https://fcdn.example.com/physics-lesson.mp4")?.kind).toBe("video");
-    expect(resolveExternalVideoEmbed("https://fd-media.modarrag.edu/arabic.webm")?.kind).toBe("video");
+    expect(resolveExternalVideoEmbed("https://fd-media.madrasaty.edu/arabic.webm")?.kind).toBe("video");
 
     // True IPv6 loopback / link-local / ULA & private IPv4 MUST remain blocked
     expect(resolveExternalVideoEmbed("https://[::1]/secret.mp4")).toBeNull();
@@ -659,7 +660,7 @@ describe("QA-BUG-05, QA-BUG-07, QA-BUG-09 & BR-11 — Secret Password Contract, 
   });
 
   it("matches Arabic orthography variants, Tashkeel diacritics, and Eastern numerals seamlessly", () => {
-    expect(normalizeArabicSearchText("مُدَرَّج القاهرة")).toBe("مدرج القاهره");
+    expect(normalizeArabicSearchText("مَدْرَسَتِي القاهرة")).toBe("مدرستي القاهره");
     expect(matchesArabicQuery("مدرسة القاهرة الرسمية للبكالوريا", "القاهره")).toBe(true);
     expect(matchesArabicQuery("مسار الآداب والفنون", "الاداب")).toBe(true);
     expect(matchesArabicQuery("إدارة الأعمال", "اداره الاعمال")).toBe(true);
@@ -739,5 +740,23 @@ describe("QA-BUG-05, QA-BUG-07, QA-BUG-09 & BR-11 — Secret Password Contract, 
     expect(doc.startsWith("\uFEFF")).toBe(true);
     expect(doc).toContain('"أحمد, علي"');
     expect(doc).toContain("'=1+1");
+  });
+
+  it("allowlists madrasaty-eg.vercel.app in resolveServerRequestOrigin and rejects legacy modarrag.vercel.app host header poisoning", () => {
+    const validReq = new Request("https://madrasaty-eg.vercel.app/auth/callback", {
+      headers: {
+        "x-forwarded-host": "madrasaty-eg.vercel.app",
+        "x-forwarded-proto": "https",
+      },
+    });
+    expect(resolveServerRequestOrigin(validReq)).toBe("https://madrasaty-eg.vercel.app");
+
+    const legacyReq = new Request("https://modarrag.vercel.app/auth/callback", {
+      headers: {
+        "x-forwarded-host": "modarrag.vercel.app",
+        "x-forwarded-proto": "https",
+      },
+    });
+    expect(resolveServerRequestOrigin(legacyReq)).toBe("https://madrasaty-eg.vercel.app");
   });
 });

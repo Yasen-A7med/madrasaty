@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { listBaccalaureateRegistrationCatalog } from "@/application/account/actions";
+import { listK12RegistrationCatalog } from "@/application/account/k12-catalog";
 import { RegisterClient } from "@/components/auth/RegisterClient";
 import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
@@ -7,7 +7,7 @@ import { getGoogleAuthStatus } from "@/lib/auth-providers";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
-  title: "إنشاء حساب طالب جديد — تانية ثانوي بكالوريا",
+  title: "إنشاء حساب طالب جديد — منصة مدرستي",
   robots: { index: false, follow: true },
 };
 
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function RegisterPage() {
   const [googleAuth, schoolsCatalog] = await Promise.all([
     getGoogleAuthStatus(),
-    listBaccalaureateRegistrationCatalog(),
+    listK12RegistrationCatalog(),
   ]);
 
   return (

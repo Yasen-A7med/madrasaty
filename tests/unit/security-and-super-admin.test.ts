@@ -80,7 +80,7 @@ describe("custom OTP generator & HIBP k-anonymity check", () => {
   });
 
   it("detects leaked passwords matching HIBP SHA-1 suffix without sending plaintext", async () => {
-    const sample = "ModarragTestBreach123";
+    const sample = "MadrasatyTestBreach123";
     const sha1 = crypto.createHash("sha1").update(sample).digest("hex").toUpperCase();
     const suffix = sha1.slice(5);
 
@@ -98,7 +98,7 @@ describe("custom OTP generator & HIBP k-anonymity check", () => {
       new Response("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:99\r\n", { status: 200 })
     );
 
-    const safe = await checkLeakedPassword("Unique!Modarrag#991827");
+    const safe = await checkLeakedPassword("Unique!Madrasaty#991827");
     expect(safe.compromised).toBe(false);
     expect(safe.breachCount).toBe(0);
   });
@@ -117,10 +117,10 @@ describe("adversarial security defenses (SSRF, Host Spoofing, Fail-Closed Signin
   });
 
   it("neutralizes X-Forwarded-Host header poisoning against OAuth redirect origins", () => {
-    const req = new Request("https://modarrag.vercel.app/api/auth/google-login", {
+    const req = new Request("https://madrasaty-eg.vercel.app/api/auth/google-login", {
       headers: { "x-forwarded-host": "evil-phishing.attacker.com" },
     });
-    expect(resolveServerRequestOrigin(req)).toBe("https://modarrag.vercel.app");
+    expect(resolveServerRequestOrigin(req)).toBe("https://madrasaty-eg.vercel.app");
   });
 
   it("fails closed in deployed production when signing secrets are absent", () => {

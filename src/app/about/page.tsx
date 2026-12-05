@@ -12,16 +12,16 @@ import {
 } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "عن منصة مُدَرَّج — الهوية المؤسسية والدعم الرسمي",
+  title: "عن منصة مدرستي — الهوية المؤسسية والدعم الرسمي",
   description:
-    "تعرف على منصة مُدَرَّج التعليمية لتنظيم حجز المدرجات المدرسية والمحاضرات المسجلة لنظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧، والمدارس الشريكة، وقنوات التواصل الرسمية.",
+    "تعرف على منصة مدرستي (تعلم .. تطور .. تحقق مستقبلك) لتنظيم حجز القاعات الدراسية والمحاضرات المسجلة لجميع صفوف التعليم العام العربي في مصر ٢٠٢٦/٢٠٢٧.",
   alternates: {
     canonical: "/about",
   },
   openGraph: {
-    title: "عن منصة مُدَرَّج — Modarrag",
+    title: "عن منصة مدرستي — Madrasaty",
     description:
-      "منصة تعليمية مصرية تربط المدارس والمعلمين وطلاب الصف الثاني الثانوي في نظام البكالوريا المصرية.",
+      "منصة تعليمية مصرية تربط المدارس والمعلمين والطلاب من الصف الأول الابتدائي وحتى الثالث الثانوي (عام وبكالوريا).",
     url: "/about",
     type: "website",
   },
@@ -35,7 +35,7 @@ export default function AboutPage() {
   const aboutJsonLd = {
     "@context": "https://schema.org",
     "@type": "AboutPage",
-    name: "عن منصة مُدَرَّج — Modarrag",
+    name: "عن منصة مدرستي — Madrasaty",
     url: `${SITE_URL}/about`,
     mainEntity: {
       "@id": `${SITE_URL}/#organization`,
@@ -44,7 +44,7 @@ export default function AboutPage() {
 
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "الرئيسية", path: "/" },
-    { name: "عن منصة مُدَرَّج", path: "/about" },
+    { name: "عن منصة مدرستي", path: "/about" },
   ]);
 
   return (
@@ -64,19 +64,19 @@ export default function AboutPage() {
             الرئيسية
           </Link>
           <span>/</span>
-          <span className="font-semibold text-[var(--text-primary)]">عن منصة مُدَرَّج</span>
+          <span className="font-semibold text-[var(--text-primary)]">عن منصة مدرستي</span>
         </nav>
 
         <header className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
-          <div className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-sunken)] px-3.5 py-1.5 text-xs font-bold text-[#0A66C2] dark:text-cyan-300">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-sunken)] px-3.5 py-1.5 text-xs font-bold text-[#012B65] dark:text-[#F8C647]">
             <Building2 className="h-4 w-4" />
-            <span>الهوية المؤسسية — Modarrag Egypt</span>
+            <span>الهوية المؤسسية — Madrasaty Egypt</span>
           </div>
           <h1 className="mt-4 text-3xl font-extrabold text-[var(--text-primary)] sm:text-4xl">
-            عن منصة مُدَرَّج لحصص البكالوريا المصرية
+            عن منصة مدرستي للتعليم العام المصري
           </h1>
           <p className="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
-            تأسست <strong>منصة مُدَرَّج (Modarrag)</strong> لتنظيم حصص المراجعة بالمدرجات المدرسية والمحاضرات الرقمية المسجلة لطلاب ومعلمي الصف الثاني الثانوي في نظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧، بما يضمن سعة مقاعد منضبطة، تسجيلاً دقيقاً للحضور، ومكتبة دروس مصنفة طبقاً للمسار والمادة التخصصية.
+            تأسست <strong>منصة مدرستي (Madrasaty)</strong> تحت شعار «تعلم .. تطور .. تحقق مستقبلك» لتنظيم حصص المراجعة بالمدارس والمحاضرات الرقمية المسجلة لجميع صفوف التعليم العام العربي ٢٠٢٦/٢٠٢٧ (الابتدائي والإعدادي والثانوية العامة والبكالوريا المصرية)، بما يضمن سعة مقاعد منضبطة، تسجيلاً دقيقاً للحضور، ومكتبة دروس مصنفة بدقة.
           </p>
         </header>
 
@@ -87,7 +87,7 @@ export default function AboutPage() {
               <span>الالتزام الأكاديمي والمنهجي</span>
             </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-              جميع البيانات الدراسية والمسارات داخل منصة مُدَرَّج مطابقة حرفياً للقرارين الوزاريين رقم ٢١٣ لسنة ٢٠٢٥ ورقم ١٥٠ لسنة ٢٠٢٦ (٣ مواد مشتركة + مادة تخصصية واحدة بإجمالي ٤٠٠ درجة، مع فصل الثقافة المالية والتربية الرياضية خارج المجموع).
+              جميع المناهج والصفوف داخل منصة مدرستي مطابقة حرفياً لقرارات وزارة التربية والتعليم المصرية للعام ٢٠٢٦/٢٠٢٧ (١٣٦ و١٣٧ و١٣٨ و٢١٣ و٢٣٤ و١٥٠) في التعليم العام العربي فقط.
             </p>
           </div>
 
@@ -101,14 +101,14 @@ export default function AboutPage() {
             <div className="mt-3 space-y-2 text-sm">
               <a
                 href={`mailto:${ENTITY_CONTACT.email}`}
-                className="flex items-center gap-2 text-[#0A66C2] hover:underline dark:text-cyan-300"
+                className="flex items-center gap-2 text-[#012B65] hover:underline dark:text-[#F8C647]"
               >
                 <Mail className="h-4 w-4" />
                 <span dir="ltr">{ENTITY_CONTACT.email}</span>
               </a>
               <a
                 href={`tel:${ENTITY_CONTACT.telephone}`}
-                className="flex items-center gap-2 text-[#0A66C2] hover:underline dark:text-cyan-300"
+                className="flex items-center gap-2 text-[#012B65] hover:underline dark:text-[#F8C647]"
               >
                 <Phone className="h-4 w-4" />
                 <span dir="ltr">{ENTITY_CONTACT.telephone}</span>
@@ -119,20 +119,26 @@ export default function AboutPage() {
 
         <section className="flex flex-wrap gap-3 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
           <Link
-            href="/baccalaureate"
-            className="inline-flex min-h-[44px] items-center rounded-xl bg-[#0A66C2] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#08529E]"
+            href="/curriculum"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-[#011738] px-5 py-2.5 text-sm font-bold text-[#F8C647] hover:bg-[#012B65]"
           >
-            دليل البكالوريا المصرية ٢٠٢٦/٢٠٢٧
+            خريطة مناهج ٢٠٢٦/٢٠٢٧
+          </Link>
+          <Link
+            href="/baccalaureate"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-5 py-2.5 text-sm font-bold text-[var(--text-primary)] hover:border-[#C98718]"
+          >
+            دليل البكالوريا المصرية
           </Link>
           <Link
             href="/lectures"
-            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-5 py-2.5 text-sm font-bold text-[var(--text-primary)] hover:border-[#0A66C2]"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-5 py-2.5 text-sm font-bold text-[var(--text-primary)] hover:border-[#C98718]"
           >
             مكتبة المحاضرات المسجلة
           </Link>
           <Link
             href="/faq"
-            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-5 py-2.5 text-sm font-bold text-[var(--text-primary)] hover:border-[#0A66C2]"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-5 py-2.5 text-sm font-bold text-[var(--text-primary)] hover:border-[#C98718]"
           >
             الأسئلة الشائعة
           </Link>

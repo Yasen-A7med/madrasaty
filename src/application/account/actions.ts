@@ -1,36 +1,13 @@
 "use server";
 
-import { revalidatePath, unstable_cache } from "next/cache";
-import { createClient } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { listK12RegistrationCatalog, type K12SchoolCatalogItem } from "@/application/account/k12-catalog";
 import { err, ok, type ActionResult } from "@/domain/common/result";
-import { GRADE_CODES } from "@/domain/academic/schemas";
-import type { Database, UserRole } from "@/infrastructure/supabase/database.types";
+import type { UserRole } from "@/infrastructure/supabase/database.types";
 import { getAuthenticatedUser } from "@/infrastructure/supabase/server";
 import { checkLeakedPassword } from "@/infrastructure/security/hibp";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
-import { getPublicEnv } from "@/lib/env";
-
-export interface AccountTrackElectiveItem {
-  readonly id: string;
-  readonly code: string;
-  readonly nameAr: string;
-  readonly electiveGroupCode: string | null;
-}
-
-export interface AccountSchoolCatalogItem {
-  readonly id: string;
-  readonly slug: string;
-  readonly nameAr: string;
-  readonly governorate: string;
-  readonly baccGradeId: string;
-  readonly tracks: readonly {
-    readonly id: string;
-    readonly code: string;
-    readonly nameAr: string;
-    readonly electives: readonly AccountTrackElectiveItem[];
-  }[];
-}
 
 export interface AccountSettingsData {
   readonly userId: string;
@@ -41,6 +18,7 @@ export interface AccountSettingsData {
   readonly schoolId: string | null;
   readonly schoolSlug: string | null;
   readonly schoolNameAr: string | null;
+  readonly gradeId: string | null;
   readonly trackId: string | null;
   readonly selectedElectiveSubjectId: string | null;
   readonly teacherProfile: {
@@ -49,7 +27,7 @@ export interface AccountSettingsData {
     readonly qualificationsAr: string | null;
     readonly experienceYears: number;
   } | null;
-  readonly schoolsCatalog: readonly AccountSchoolCatalogItem[];
+  readonly schoolsCatalog: readonly K12SchoolCatalogItem[];
 }
 
 const updateAccountSchema = z.object({
@@ -61,6 +39,7 @@ const updateAccountSchema = z.object({
     .nullable()
     .optional(),
   schoolId: z.string().uuid().optional().nullable(),
+  gradeId: z.string().uuid().optional().nullable(),
   trackId: z.string().uuid().optional().nullable(),
   selectedElectiveSubjectId: z.string().uuid().optional().nullable(),
   specialtyAr: z.string().trim().min(2).max(120).optional().nullable(),
@@ -78,113 +57,8 @@ const updatePasswordSchema = z
     path: ["confirmPassword"],
   });
 
-const fetchBaccalaureateRegistrationCatalogCached = unstable_cache(
-  async (): Promise<readonly AccountSchoolCatalogItem[]> => {
-    const env = getPublicEnv();
-    const supabase = createClient<Database>(
-      env.NEXT_PUBLIC_SUPABASE_URL,
-      env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-      { auth: { autoRefreshToken: false, persistSession: false } }
-    );
-
-    const [schoolsRes, gradesRes, tracksRes, tsRes] = await Promise.all([
-      supabase
-        .from("schools")
-        .select("id, slug, name_ar, governorate")
-        .eq("is_active", true)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("academic_grades")
-        .select("id, school_id, code")
-        .eq("code", GRADE_CODES.SEC_2_BACC)
-        .eq("is_active", true),
-      supabase
-        .from("academic_tracks")
-        .select("id, school_id, grade_id, code, name_ar, sort_order")
-        .eq("is_active", true)
-        .order("sort_order", { ascending: true }),
-      supabase
-        .from("track_subjects")
-        .select(
-          "track_id, subject_id, elective_group_code, subjects!track_subjects_subject_id_fkey ( id, code, name_ar, subject_type, elective_group_code, is_active )"
-        ),
-    ]);
-
-    const gradeBySchool = new Map<string, string>();
-    for (const g of gradesRes.data ?? []) {
-      gradeBySchool.set(g.school_id, g.id);
-    }
-
-    const electivesByTrack = new Map<string, AccountTrackElectiveItem[]>();
-    for (const row of tsRes.data ?? []) {
-      const subj = row.subjects as unknown as {
-        id: string;
-        code: string;
-        name_ar: string;
-        subject_type: string;
-        elective_group_code: string | null;
-        is_active: boolean;
-      } | null;
-      if (!subj || !subj.is_active || subj.subject_type !== "track_elective") {
-        continue;
-      }
-      const list = electivesByTrack.get(row.track_id) ?? [];
-      list.push({
-        id: subj.id,
-        code: subj.code,
-        nameAr: subj.name_ar,
-        electiveGroupCode: subj.elective_group_code ?? row.elective_group_code ?? null,
-      });
-      electivesByTrack.set(row.track_id, list);
-    }
-
-    const results: AccountSchoolCatalogItem[] = [];
-    for (const school of schoolsRes.data ?? []) {
-      const baccGradeId = gradeBySchool.get(school.id);
-      if (!baccGradeId) continue;
-
-      const schoolTracks = (tracksRes.data ?? [])
-        .filter((t) => t.school_id === school.id && t.grade_id === baccGradeId)
-        .map((t) => ({
-          id: t.id,
-          code: t.code,
-          nameAr: t.name_ar,
-          electives: electivesByTrack.get(t.id) ?? [],
-        }));
-
-      if (schoolTracks.length === 0) continue;
-
-      results.push({
-        id: school.id,
-        slug: school.slug,
-        nameAr: school.name_ar,
-        governorate: school.governorate,
-        baccGradeId,
-        tracks: schoolTracks,
-      });
-    }
-
-    return results;
-  },
-  ["bacc-registration-catalog"],
-  {
-    revalidate: 120,
-    tags: ["catalog", "schools", "academic_tracks", "subjects", "track_subjects"],
-  }
-);
-
 /**
- * Loads all active SEC_2_BACC schools, tracks, and single specialized elective options
- * for student registration and Account Settings without exposing non-Baccalaureate grades.
- */
-export async function listBaccalaureateRegistrationCatalog(): Promise<
-  readonly AccountSchoolCatalogItem[]
-> {
-  return fetchBaccalaureateRegistrationCatalogCached();
-}
-
-/**
- * Loads current authenticated user's profile, enrollment/track, or teacher profile for /settings.
+ * Loads current authenticated user's profile, K-12 enrollment/grade/track, or teacher profile for /settings.
  */
 export async function getAccountSettingsData(): Promise<ActionResult<AccountSettingsData>> {
   const user = await getAuthenticatedUser();
@@ -203,26 +77,28 @@ export async function getAccountSettingsData(): Promise<ActionResult<AccountSett
       )
       .eq("id", user.id)
       .maybeSingle(),
-    listBaccalaureateRegistrationCatalog(),
+    listK12RegistrationCatalog(),
   ]);
 
   if (!profile || !profile.is_active) {
     return err("FORBIDDEN", "حسابك غير مفعل حالياً.");
   }
 
+  let gradeId: string | null = null;
   let trackId: string | null = null;
   let selectedElectiveSubjectId: string | null = null;
 
   if (profile.role === "student") {
     const { data: enrollment } = await supabase
       .from("student_enrollments")
-      .select("track_id, selected_elective_subject_id")
+      .select("grade_id, track_id, selected_elective_subject_id")
       .eq("student_id", user.id)
       .eq("is_active", true)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
+    gradeId = enrollment?.grade_id ?? null;
     trackId = enrollment?.track_id ?? null;
     selectedElectiveSubjectId = enrollment?.selected_elective_subject_id ?? null;
   }
@@ -259,6 +135,7 @@ export async function getAccountSettingsData(): Promise<ActionResult<AccountSett
     schoolId: profile.school_id,
     schoolSlug: schoolRel?.slug ?? null,
     schoolNameAr: schoolRel?.name_ar ?? null,
+    gradeId,
     trackId,
     selectedElectiveSubjectId,
     teacherProfile,
@@ -267,7 +144,7 @@ export async function getAccountSettingsData(): Promise<ActionResult<AccountSett
 }
 
 /**
- * Persists user's full name, phone, student Baccalaureate track / school, or teacher bio fields.
+ * Persists user's full name, phone, student K-12 grade/track/school, or teacher bio fields.
  */
 export async function updateAccountSettingsAction(
   rawInput: z.infer<typeof updateAccountSchema>
@@ -302,23 +179,45 @@ export async function updateAccountSettingsAction(
 
   if (profile.role === "student") {
     const targetSchoolId = input.schoolId ?? profile.school_id;
-    if (!targetSchoolId || !input.trackId) {
+    if (!targetSchoolId || (!input.gradeId && !input.trackId)) {
       return err(
         "VALIDATION_ERROR",
-        "يرجى اختيار المدرسة والمسار الدراسي للثانوية العامة البكالوريا."
+        "يرجى اختيار المدرسة والصف الدراسي."
       );
     }
 
-    const { data: gradeRow } = await supabase
-      .from("academic_grades")
-      .select("id")
-      .eq("school_id", targetSchoolId)
-      .eq("code", GRADE_CODES.SEC_2_BACC)
-      .eq("is_active", true)
-      .maybeSingle();
+    let resolvedGradeId = input.gradeId ?? null;
+    if (!resolvedGradeId && input.trackId) {
+      const { data: tr } = await supabase
+        .from("academic_tracks")
+        .select("grade_id")
+        .eq("id", input.trackId)
+        .eq("school_id", targetSchoolId)
+        .eq("is_active", true)
+        .maybeSingle();
+      resolvedGradeId = tr?.grade_id ?? null;
+    }
 
-    if (!gradeRow) {
-      return err("VALIDATION_ERROR", "المدرسة المختارة لا تدعم الصف الثاني الثانوي بكالوريا حالياً.");
+    if (!resolvedGradeId) {
+      return err("VALIDATION_ERROR", "الصف الدراسي المختار غير متاح في هذه المدرسة.");
+    }
+
+    let resolvedTrackId = input.trackId ?? null;
+    if (!resolvedTrackId) {
+      const { data: defTrack } = await supabase
+        .from("academic_tracks")
+        .select("id")
+        .eq("school_id", targetSchoolId)
+        .eq("grade_id", resolvedGradeId)
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      resolvedTrackId = defTrack?.id ?? null;
+    }
+
+    if (!resolvedTrackId) {
+      return err("VALIDATION_ERROR", "الشعبة أو المسار غير متاح لهذا الصف.");
     }
 
     const { data: rpcRes, error: rpcErr } = await supabase.rpc(
@@ -327,8 +226,8 @@ export async function updateAccountSettingsAction(
         p_school_id: targetSchoolId,
         p_full_name: input.fullName,
         p_phone: input.phone ?? null,
-        p_grade_id: gradeRow.id,
-        p_track_id: input.trackId,
+        p_grade_id: resolvedGradeId,
+        p_track_id: resolvedTrackId,
         p_selected_elective_subject_id: input.selectedElectiveSubjectId ?? null,
       }
     );
@@ -336,7 +235,7 @@ export async function updateAccountSettingsAction(
     if (rpcErr || !rpcRes) {
       return err(
         "VALIDATION_ERROR",
-        rpcErr?.message ?? "تعذر حفظ بيانات الطالب والمسار."
+        rpcErr?.message ?? "تعذر حفظ بيانات الطالب والصف الدراسي."
       );
     }
 

@@ -45,7 +45,7 @@ export function CreateSchoolWizardClient({
         governorate,
         directorate,
         tenantType,
-        brandColorHex: "#0A1F44",
+        brandColorHex: "#011738",
         defaultBufferMinutes: 15,
       });
 
@@ -55,7 +55,7 @@ export function CreateSchoolWizardClient({
       }
 
       toast({
-        title: "تم إنشاء المدرسة وبناء مسارات البكالوريا ✓",
+        title: "تم إنشاء المدرسة وتجهيز مناهج التعليم العام كاملة (ابتدائي - إعدادي - ثانوي) ✓",
         variant: "success",
       });
       setSlug("");
@@ -100,8 +100,8 @@ export function CreateSchoolWizardClient({
       <Card className="rounded-3xl">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <Plus className="h-5 w-5 text-[#2563EB]" />
-            <span>إضافة مدرسة أو سنتر جديد (بكالوريا تانية ثانوي تلقائياً)</span>
+            <Plus className="h-5 w-5 text-[#C98718]" />
+            <span>إضافة مدرسة أو سنتر جديد (كامل صفوف التعليم العام العربي تلقائياً)</span>
           </CardTitle>
         </CardHeader>
         <CardContent>

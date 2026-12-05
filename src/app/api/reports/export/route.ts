@@ -204,8 +204,8 @@ export async function GET(request: NextRequest) {
   const csvContent = buildUtf8BomCsv(headers, rows);
 
   const filename = sessionId
-    ? `modarrag-roster-${school.slug}.csv`
-    : `modarrag-report-${school.slug}.csv`;
+    ? `madrasaty-roster-${school.slug}.csv`
+    : `madrasaty-report-${school.slug}.csv`;
 
   const adminClient = createSupabaseAdminClient();
   if (adminClient) {

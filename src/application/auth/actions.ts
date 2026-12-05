@@ -5,7 +5,6 @@ import { cache } from "react";
 import { z } from "zod";
 import { isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
-import { GRADE_CODES } from "@/domain/academic/schemas";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
 import { sendOtpVerificationEmail } from "@/infrastructure/email/gmail-smtp";
 import { checkLeakedPassword } from "@/infrastructure/security/hibp";
@@ -39,7 +38,8 @@ const signUpStudentOtpSchema = z.object({
   password: z.string().min(8, "كلمة المرور يجب أن لا تقل عن ٨ أحرف.").max(128),
   schoolId: z.string().min(1, "يرجى اختيار المدرسة."),
   customSchoolNameAr: z.string().trim().max(120).optional().nullable(),
-  trackId: z.string().uuid("يرجى اختيار مسار البكالوريا."),
+  gradeId: z.string().uuid("يرجى اختيار الصف الدراسي.").optional(),
+  trackId: z.string().uuid("يرجى اختيار الشعبة أو المسار الدراسي."),
   selectedElectiveSubjectId: z.string().uuid().nullable().optional(),
   turnstileToken: z.string().optional(),
 });
@@ -179,8 +179,8 @@ export async function signInWithPasswordAction(input: {
 }
 
 /**
- * Validates student Baccalaureate registration data, checks password against HIBP k-Anonymity,
- * issues a server-signed 6-digit OTP challenge, and dispatches via Modarrag Gmail SMTP (zero Supabase limit).
+ * Validates student K-12 registration data, checks password against HIBP k-Anonymity,
+ * issues a server-signed 6-digit OTP challenge, and dispatches via Madrasaty Gmail SMTP (zero Supabase limit).
  */
 export async function signUpStudentWithOtpAction(
   rawInput: z.infer<typeof signUpStudentOtpSchema>
@@ -269,29 +269,33 @@ export async function signUpStudentWithOtpAction(
     }
   }
 
-  const { data: gradeRow } = await supabase
-    .from("academic_grades")
-    .select("id")
-    .eq("school_id", templateSchoolId)
-    .eq("code", GRADE_CODES.SEC_2_BACC)
-    .eq("is_active", true)
-    .maybeSingle();
-
-  if (!gradeRow) {
-    return err("VALIDATION_ERROR", "الصف الثاني الثانوي بكالوريا غير مهيأ في هذه المدرسة.");
-  }
-
   const { data: trackRow } = await supabase
     .from("academic_tracks")
-    .select("id, code")
+    .select("id, code, grade_id")
     .eq("id", parsed.data.trackId)
     .eq("school_id", templateSchoolId)
-    .eq("grade_id", gradeRow.id)
     .eq("is_active", true)
     .maybeSingle();
 
   if (!trackRow) {
-    return err("VALIDATION_ERROR", "المسار الدراسي المختار غير متاح لهذه المدرسة.");
+    return err("VALIDATION_ERROR", "الشعبة أو المسار الدراسي المختار غير متاح لهذه المدرسة.");
+  }
+
+  const targetGradeId = parsed.data.gradeId ?? trackRow.grade_id;
+  if (trackRow.grade_id !== targetGradeId) {
+    return err("VALIDATION_ERROR", "المسار المختار غير تابع للصف الدراسي المحدد.");
+  }
+
+  const { data: gradeRow } = await supabase
+    .from("academic_grades")
+    .select("id, code")
+    .eq("id", targetGradeId)
+    .eq("school_id", templateSchoolId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!gradeRow) {
+    return err("VALIDATION_ERROR", "الصف الدراسي المختار غير متاح في هذه المدرسة.");
   }
 
   const { data: trackSubjects } = await supabase
@@ -326,6 +330,8 @@ export async function signUpStudentWithOtpAction(
     password: parsed.data.password,
     schoolId: isCustomSchool ? "__other__" : templateSchoolId,
     customSchoolNameAr: isCustomSchool ? cleanCustomSchool : null,
+    gradeId: gradeRow.id,
+    gradeCode: gradeRow.code,
     trackId: trackRow.id,
     trackCode: trackRow.code,
     selectedElectiveSubjectId:
@@ -405,6 +411,7 @@ export async function verifySignupOtpAction(
           full_name: payload.fullName,
           phone: payload.phone,
           school_id: payload.schoolId,
+          grade_id: payload.gradeId ?? null,
           track_id: payload.trackId,
           selected_elective_subject_id: payload.selectedElectiveSubjectId,
         };
@@ -494,6 +501,7 @@ export async function verifySignupOtpAction(
   }
 
   let finalSchoolId = payload.schoolId;
+  let finalGradeId = payload.gradeId ?? null;
   let finalTrackId = payload.trackId;
   let finalElectiveId = payload.selectedElectiveSubjectId;
 
@@ -505,11 +513,25 @@ export async function verifySignupOtpAction(
       finalSchoolId = customSchoolRes.school_id;
       revalidateTag("catalog", "max");
 
-      if (payload.trackCode) {
+      if (payload.gradeCode) {
+        const { data: newGrade } = await supabase
+          .from("academic_grades")
+          .select("id")
+          .eq("school_id", finalSchoolId)
+          .eq("code", payload.gradeCode)
+          .eq("is_active", true)
+          .maybeSingle();
+        if (newGrade) {
+          finalGradeId = newGrade.id;
+        }
+      }
+
+      if (payload.trackCode && finalGradeId) {
         const { data: newTrack } = await supabase
           .from("academic_tracks")
           .select("id")
           .eq("school_id", finalSchoolId)
+          .eq("grade_id", finalGradeId)
           .eq("code", payload.trackCode)
           .maybeSingle();
         if (newTrack) {
@@ -517,11 +539,12 @@ export async function verifySignupOtpAction(
         }
       }
 
-      if (payload.selectedElectiveNameAr) {
+      if (payload.selectedElectiveNameAr && finalGradeId) {
         const { data: newSubj } = await supabase
           .from("subjects")
           .select("id")
           .eq("school_id", finalSchoolId)
+          .eq("grade_id", finalGradeId)
           .eq("name_ar", payload.selectedElectiveNameAr)
           .eq("is_active", true)
           .maybeSingle();
@@ -542,20 +565,22 @@ export async function verifySignupOtpAction(
       .maybeSingle();
 
     if (!existingEnr) {
-      const { data: gradeRow } = await supabase
-        .from("academic_grades")
-        .select("id")
-        .eq("school_id", finalSchoolId)
-        .eq("code", GRADE_CODES.SEC_2_BACC)
-        .eq("is_active", true)
-        .maybeSingle();
+      let resolvedGradeId = finalGradeId;
+      if (!resolvedGradeId && finalTrackId) {
+        const { data: trackInfo } = await supabase
+          .from("academic_tracks")
+          .select("grade_id")
+          .eq("id", finalTrackId)
+          .maybeSingle();
+        resolvedGradeId = trackInfo?.grade_id ?? null;
+      }
 
-      if (gradeRow) {
+      if (resolvedGradeId) {
         await supabase.rpc("complete_student_onboarding", {
           p_school_id: finalSchoolId,
           p_full_name: payload.fullName,
           p_phone: payload.phone,
-          p_grade_id: gradeRow.id,
+          p_grade_id: resolvedGradeId,
           p_track_id: finalTrackId,
           p_selected_elective_subject_id: finalElectiveId,
         });

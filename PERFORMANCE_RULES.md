@@ -1,6 +1,6 @@
-# Modarrag (`مُدَرَّج`) — Performance Guardrails & Engineering Rules
+# Madrasaty (`منصة مدرستي`) — Performance Guardrails & Engineering Rules
 
-To ensure Modarrag stays fast on mid-range Android devices and Egyptian 4G networks as features grow, all new PRs and features must obey these non-negotiable rules:
+To ensure Madrasaty stays fast on mid-range Android devices and Egyptian 4G networks as features grow, all new PRs and features must obey these non-negotiable rules:
 
 ## 1. Bundle & JavaScript Budgets
 - **Initial JS Budget:** Keep route compressed JS transfer `<= 200 KB` (target `<= 150 KB`) and zero long tasks blocking interaction (`INP <= 200ms`).
@@ -14,6 +14,6 @@ To ensure Modarrag stays fast on mid-range Android devices and Egyptian 4G netwo
 
 ## 3. Caching, Database & API Latency (`TTFB <= 600ms uncached / <= 200ms CDN`)
 - **Cookie-Gated Auth Checks:** Never invoke `supabase.auth.getUser()` on SSR or API routes when no `sb-*` auth cookie exists (`getAuthenticatedUser()` enforces this automatically).
-- **CDN/ISR First on Public Informational Pages:** Static/editorial SEO & GEO routes (`/baccalaureate`, `/faq`, `/about`) must export `revalidate` rather than `force-dynamic` and sync signed-in nav state client-side only when a session cookie exists.
+- **CDN/ISR First on Public Informational Pages:** Static/editorial SEO & GEO routes (`/curriculum`, `/baccalaureate`, `/faq`, `/about`) must export `revalidate` rather than `force-dynamic` and sync signed-in nav state client-side only when a session cookie exists.
 - **Reuse Cached Catalogs (`unstable_cache`):** Always read schools, grades, tracks, and subject catalogs via `@/infrastructure/supabase/catalog` or tagged `unstable_cache` snapshots with `revalidateTag(..., "max")` inside mutations — never run redundant raw catalog queries inside user portals (`getStudentPortalData`, `/lectures`) and never store private/user-specific rows in shared caches.
 - **Bounded Queries Only:** Every list query (`lectures`, `sessions`, `bookings`, `notifications`, `audit_logs`) must have explicit `.limit(...)` / pagination and indexed `WHERE`/`ORDER BY` columns.

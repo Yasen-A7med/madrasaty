@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { BookOpen, Briefcase, Cpu, Microscope } from "lucide-react";
+import { BookOpen, Briefcase, Cpu, FlaskConical, GraduationCap, Microscope } from "lucide-react";
 import { getTrackStyle } from "@/lib/design-tokens";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,14 @@ const TRACK_ARTWORK_MAP = {
   "book-open": {
     src: "/images/track-arts.webp",
     alt: "مجسم ثلاثي الأبعاد لمسار الآداب والفنون",
+  },
+  "graduation-cap": {
+    src: "/images/madrasaty-mark.webp",
+    alt: "شعار منصة مدرستي للمسار العام",
+  },
+  flask: {
+    src: "/images/track-medicine.webp",
+    alt: "مجسم ثلاثي الأبعاد للشعبة العلمية",
   },
 } as const;
 
@@ -109,6 +117,10 @@ export function TrackIcon({
         return Briefcase;
       case "book-open":
         return BookOpen;
+      case "graduation-cap":
+        return GraduationCap;
+      case "flask":
+        return FlaskConical;
       case "cpu":
       default:
         return Cpu;

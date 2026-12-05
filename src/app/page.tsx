@@ -16,6 +16,7 @@ import {
   getSchoolCatalogBySlug,
   type SchoolCatalogBundle,
 } from "@/infrastructure/supabase/catalog";
+import { CURRICULUM_STAGES, SECONDARY_SYSTEMS } from "@/domain/academic/k12-curriculum";
 import { getTrackStyle } from "@/lib/design-tokens";
 import { getPublicEnv } from "@/lib/env";
 import { getUserRoleLabel } from "@/lib/formatters";
@@ -200,20 +201,82 @@ export default async function HomePage() {
       </section>
 
       {/* SEO & GEO Internal Linking Hub for Baccalaureate Resources */}
+      {/* K-12 Stages & Dual Secondary Systems (Public Arabic Education Only) */}
+      <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6">
+        <div className="rounded-3xl border border-[#C98718]/25 bg-gradient-to-br from-[#011738] via-[#012B65] to-[#023577] p-6 text-white shadow-[0_22px_50px_-20px_rgba(1,23,56,0.5)] sm:p-8">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-bold text-[#F8C647]">
+                التعليم العام العربي ٢٠٢٦ / ٢٠٢٧ · ١٥ صفاً معتمداً
+              </p>
+              <h2 className="mt-1 text-xl font-extrabold text-white sm:text-2xl">
+                من الأول الابتدائي إلى الثالث الثانوي — منظومة واحدة لمدرستك
+              </h2>
+            </div>
+            <Link
+              href="/curriculum"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#F8C647]/40 bg-[#E6A82A]/15 px-3.5 py-2 text-xs font-bold text-[#F8C647] transition hover:bg-[#E6A82A]/25"
+            >
+              استعراض خريطة المناهج الكاملة &larr;
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {CURRICULUM_STAGES.map((stage) => (
+              <div
+                key={stage.code}
+                className="rounded-2xl border border-white/15 bg-white/8 p-4 backdrop-blur-sm"
+              >
+                <p className="text-xs font-bold text-[#F8C647]">
+                  {stage.decreeCitationAr}
+                </p>
+                <h3 className="mt-1 text-base font-extrabold text-white">
+                  {stage.labelAr}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#E9F1FD]/85">
+                  {stage.summaryAr}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {SECONDARY_SYSTEMS.map((sys) => (
+              <div
+                key={sys.code}
+                className="rounded-2xl border border-[#F8C647]/25 bg-[#011738]/65 p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-extrabold text-[#F8C647]">
+                    {sys.labelAr}
+                  </h3>
+                  <span className="text-[11px] font-semibold text-[#E9F1FD]/75">
+                    {sys.decreeCitationAr}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[#E9F1FD]/85">
+                  {sys.summaryAr}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-bold text-[#0A66C2] dark:text-cyan-300">
+              <p className="text-xs font-bold text-[#012B65] dark:text-[#F8C647]">
                 دليل الطالب وولي الأمر • ٢٠٢٦ / ٢٠٢٧
               </p>
               <h2 className="mt-1 text-xl font-extrabold text-[var(--text-primary)] sm:text-2xl">
-                افهم نظام البكالوريا المصرية قبل اختيار مسارك
+                افهم نظام البكالوريا المصرية والثانوية العامة قبل اختيار مسارك
               </h2>
             </div>
             <Link
               href="/baccalaureate"
-              className="text-sm font-bold text-[#0A66C2] hover:underline dark:text-cyan-300"
+              className="text-sm font-bold text-[#012B65] hover:underline dark:text-[#F8C647]"
             >
               قراءة الدليل الكامل &larr;
             </Link>
@@ -222,7 +285,7 @@ export default async function HomePage() {
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Link
               href="/baccalaureate"
-              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#012B65] dark:hover:border-[#F8C647]"
             >
               <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
                 توزيع الـ ٤٠٠ درجة
@@ -233,7 +296,7 @@ export default async function HomePage() {
             </Link>
             <Link
               href="/lectures"
-              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#012B65] dark:hover:border-[#F8C647]"
             >
               <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
                 مكتبة المحاضرات المسجلة
@@ -244,21 +307,21 @@ export default async function HomePage() {
             </Link>
             <Link
               href="/faq"
-              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#012B65] dark:hover:border-[#F8C647]"
             >
               <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
                 الأسئلة الشائعة
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                إجابات واضحة عن فرص التحسين في يوليو، الثقافة المالية، وحجز المدرج.
+                إجابات واضحة عن فرص التحسين في يوليو، الثقافة المالية، وحجز القاعات.
               </p>
             </Link>
             <Link
               href="/about"
-              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#0A66C2]"
+              className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#012B65] dark:hover:border-[#F8C647]"
             >
               <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-                عن منصة مُدَرَّج
+                عن منصة مدرستي
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
                 رسالة المنصة، المعايير المعتمدة، وقنوات الدعم المباشر للطلاب والمعلمين.

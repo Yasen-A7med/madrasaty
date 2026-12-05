@@ -1,11 +1,11 @@
-/* Modarrag Safe Production Service Worker
+/* Madrasaty Safe Production Service Worker
  * - Precaches minimal offline shell + brand icons only.
  * - Strictly bypasses all POST/mutations, Server Actions, /api/*, /auth/*, OAuth, and authenticated portals.
  */
-const STATIC_CACHE = "modarrag-static-v1";
+const STATIC_CACHE = "madrasaty-static-v1";
 const PRECACHE_URLS = [
   "/offline",
-  "/images/modarrag-mark.webp",
+  "/images/madrasaty-mark.webp",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
 ];

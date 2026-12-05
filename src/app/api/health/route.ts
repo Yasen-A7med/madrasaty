@@ -6,7 +6,7 @@ export async function GET(): Promise<NextResponse> {
   return NextResponse.json(
     {
       status: "ok",
-      service: "modarrag",
+      service: "madrasaty",
       timestamp: new Date().toISOString(),
     },
     {

@@ -104,13 +104,13 @@ export function SchoolLecturesClient({ data }: SchoolLecturesClientProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Slide 9 Deep Navy Video Showcase Banner */}
-      <MotionReveal className="rounded-[2rem] bg-[#0A1F44] p-6 sm:p-8 text-white shadow-[0_22px_50px_-18px_rgba(10,31,68,0.45)]">
+      {/* Deep Navy Video Showcase Banner */}
+      <MotionReveal className="rounded-[2rem] border border-[#C98718]/30 bg-gradient-to-br from-[#011738] via-[#012B65] to-[#023577] p-6 sm:p-8 text-white shadow-[0_22px_50px_-18px_rgba(1,23,56,0.55)]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Badge
-              variant="mono"
-              className="border-cyan-400/35 bg-cyan-400/15 text-cyan-200"
+              variant="gold"
+              className="border-[#F8C647]/40 bg-[#E6A82A]/15 text-[#F8C647]"
             >
               {data.schoolNameAr}
             </Badge>

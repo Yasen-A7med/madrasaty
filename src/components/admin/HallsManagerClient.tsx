@@ -279,7 +279,7 @@ export function HallsManagerClient({
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div>
             <Badge variant="info" size="md">
-              المدرجات والقاعات
+              القاعات الدراسية والمحاضرات
             </Badge>
             <h1 className="mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
               القاعات والإشغال
@@ -439,7 +439,7 @@ export function HallsManagerClient({
             <Input
               label="اسم القاعة"
               required
-              placeholder="مثال: مدرج العلوم الرئيسي"
+              placeholder="مثال: قاعة العلوم الرئيسية"
               value={nameAr}
               onChange={(e) => setNameAr(e.target.value)}
             />

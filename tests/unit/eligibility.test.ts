@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  CURRICULUM_STAGES,
+  OFFICIAL_K12_CURRICULUM,
+  SECONDARY_SYSTEMS,
+  isBranchingGradeCode,
+} from "@/domain/academic/k12-curriculum";
+import {
   evaluateCatalogEligibility,
   evaluateStudentSubjectEligibility,
   getEligibleSubjectIds,
@@ -461,5 +467,190 @@ describe("evaluateStudentSubjectEligibility", () => {
       trackSubjectRules: RULES,
     });
     expect(fullEval).toHaveLength(catalog.length);
+  });
+});
+
+describe("Madrasaty 2026/2027 K-12 Public Arabic Curriculum & Eligibility", () => {
+  it("covers all 15 official Public Arabic K-12 grades and strictly excludes Languages and Al-Azhar subjects", () => {
+    expect(CURRICULUM_STAGES.map((s) => s.code)).toEqual([
+      "primary",
+      "preparatory",
+      "secondary",
+    ]);
+    expect(SECONDARY_SYSTEMS.map((s) => s.code)).toEqual([
+      "general",
+      "baccalaureate",
+    ]);
+    expect(OFFICIAL_K12_CURRICULUM).toHaveLength(15);
+
+    const expectedCodes = [
+      "PRIM_1",
+      "PRIM_2",
+      "PRIM_3",
+      "PRIM_4",
+      "PRIM_5",
+      "PRIM_6",
+      "PREP_1",
+      "PREP_2",
+      "PREP_3",
+      "SEC_1_GEN",
+      "SEC_2_GEN",
+      "SEC_3_GEN",
+      "SEC_1_BACC",
+      "SEC_2_BACC",
+      "SEC_3_BACC",
+    ];
+    expect(OFFICIAL_K12_CURRICULUM.map((g) => g.code)).toEqual(expectedCodes);
+
+    const forbiddenTerms = ["Connect Plus", "ماث", "ساينس", "فقه", "تفسير", "حديث", "توحيد", "القرآن"];
+    for (const grade of OFFICIAL_K12_CURRICULUM) {
+      const allSubjects = [
+        ...grade.commonGraded,
+        ...grade.commonNonGraded,
+        ...grade.tracks.flatMap((t) => t.subjects),
+      ];
+      for (const sub of allSubjects) {
+        for (const forbidden of forbiddenTerms) {
+          expect(sub.nameAr).not.toContain(forbidden);
+        }
+      }
+    }
+  });
+
+  it("distinguishes single-track grades from branching Secondary grades cleanly", () => {
+    const singleTrackCodes = ["PRIM_1", "PREP_3", "SEC_1_GEN", "SEC_1_BACC"];
+    for (const code of singleTrackCodes) {
+      expect(isBranchingGradeCode(code)).toBe(false);
+    }
+
+    for (const code of ["SEC_2_GEN", "SEC_3_GEN", "SEC_2_BACC", "SEC_3_BACC"]) {
+      expect(isBranchingGradeCode(code)).toBe(true);
+    }
+  });
+
+  it("evaluates single-track Primary/Preparatory enrollment and branching SEC_3_GEN / SEC_3_BACC isolation accurately", () => {
+    const prepGradeId = "55555555-5555-4555-8555-555555555501";
+    const prepTrackId = "66666666-6666-4666-8666-666666666601";
+    const prepArabic: Subject = {
+      id: "77777777-7777-4777-8777-777777777701",
+      schoolId: SCHOOL_ID,
+      gradeId: prepGradeId,
+      code: "ARABIC",
+      nameAr: "اللغة العربية",
+      category: "COMMON",
+      isGraded: true,
+      isActive: true,
+    };
+    const prepEnrollment: StudentEnrollment = {
+      id: "88888888-8888-4888-8888-888888888801",
+      studentId: "99999999-9999-4999-8999-999999999901",
+      schoolId: SCHOOL_ID,
+      gradeId: prepGradeId,
+      trackId: prepTrackId,
+      selectedElectives: {},
+      isActive: true,
+    };
+
+    expect(
+      evaluateStudentSubjectEligibility({
+        enrollment: prepEnrollment,
+        subject: prepArabic,
+        trackSubjectRules: [],
+      }).eligible
+    ).toBe(true);
+
+    // SEC_3_GEN: SCI_BIO (علمي علوم) vs SCI_MATH (علمي رياضة) vs LIT (أدبي)
+    const sec3GenGradeId = "55555555-5555-4555-8555-555555555502";
+    const sec3BioTrack: AcademicTrack = {
+      id: "66666666-6666-4666-8666-666666666602",
+      schoolId: SCHOOL_ID,
+      gradeId: sec3GenGradeId,
+      code: TRACK_CODES.SCI_BIO,
+      nameAr: "علمي علوم",
+      isActive: true,
+    };
+    const sec3MathTrack: AcademicTrack = {
+      id: "66666666-6666-4666-8666-666666666603",
+      schoolId: SCHOOL_ID,
+      gradeId: sec3GenGradeId,
+      code: TRACK_CODES.SCI_MATH,
+      nameAr: "علمي رياضة",
+      isActive: true,
+    };
+    const biologySubj: Subject = {
+      id: "77777777-7777-4777-8777-777777777702",
+      schoolId: SCHOOL_ID,
+      gradeId: sec3GenGradeId,
+      code: "BIOLOGY",
+      nameAr: "الأحياء",
+      category: "TRACK_CORE",
+      isGraded: true,
+      isActive: true,
+    };
+    const chemistrySubj: Subject = {
+      id: "77777777-7777-4777-8777-777777777703",
+      schoolId: SCHOOL_ID,
+      gradeId: sec3GenGradeId,
+      code: "CHEMISTRY",
+      nameAr: "الكيمياء",
+      category: "TRACK_CORE",
+      isGraded: true,
+      isActive: true,
+    };
+
+    const sec3Rules: TrackSubjectRule[] = [
+      {
+        schoolId: SCHOOL_ID,
+        gradeId: sec3GenGradeId,
+        trackId: sec3BioTrack.id,
+        subjectId: biologySubj.id,
+        isElective: false,
+        electiveGroup: null,
+      },
+      {
+        schoolId: SCHOOL_ID,
+        gradeId: sec3GenGradeId,
+        trackId: sec3BioTrack.id,
+        subjectId: chemistrySubj.id,
+        isElective: false,
+        electiveGroup: null,
+      },
+      {
+        schoolId: SCHOOL_ID,
+        gradeId: sec3GenGradeId,
+        trackId: sec3MathTrack.id,
+        subjectId: chemistrySubj.id,
+        isElective: false,
+        electiveGroup: null,
+      },
+    ];
+
+    const mathStudentEnrollment: StudentEnrollment = {
+      id: "88888888-8888-4888-8888-888888888802",
+      studentId: "99999999-9999-4999-8999-999999999902",
+      schoolId: SCHOOL_ID,
+      gradeId: sec3GenGradeId,
+      trackId: sec3MathTrack.id,
+      selectedElectives: {},
+      isActive: true,
+    };
+
+    expect(
+      evaluateStudentSubjectEligibility({
+        enrollment: mathStudentEnrollment,
+        subject: chemistrySubj,
+        trackSubjectRules: sec3Rules,
+        track: sec3MathTrack,
+      }).eligible
+    ).toBe(true);
+
+    expect(
+      evaluateStudentSubjectEligibility({
+        enrollment: mathStudentEnrollment,
+        subject: biologySubj,
+        trackSubjectRules: sec3Rules,
+        track: sec3MathTrack,
+      }).reasonCode
+    ).toBe("TRACK_SUBJECT_NOT_ALLOWED");
   });
 });

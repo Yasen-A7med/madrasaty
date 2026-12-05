@@ -139,7 +139,7 @@ async function resolveAuthenticatedRedirect(
 }
 
 /**
- * GET: Direct OAuth authorization code callback displaying modarrag.vercel.app on Google consent.
+ * GET: Direct OAuth authorization code callback displaying madrasaty-eg.vercel.app on Google consent.
  */
 export async function GET(request: Request) {
   const origin = resolveServerRequestOrigin(request);

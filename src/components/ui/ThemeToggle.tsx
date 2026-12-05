@@ -8,7 +8,7 @@ export interface ThemeToggleProps {
   readonly className?: string;
 }
 
-const STORAGE_KEY = "modarrag-theme";
+const STORAGE_KEY = "madrasaty-theme";
 
 function subscribeToDarkClass(callback: () => void): () => void {
   if (typeof window === "undefined") {

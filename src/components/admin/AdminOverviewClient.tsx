@@ -150,10 +150,10 @@ export function AdminOverviewClient({
 
   const metrics = [
     {
-      label: "طلاب تانية ثانوي بكالوريا",
+      label: "إجمالي الطلاب المسجلين",
       value: formatArabicNumber(stats.totalStudents),
       icon: GraduationCap,
-      color: "text-[#2563EB] bg-blue-50 dark:bg-blue-500/15 dark:text-cyan-300",
+      color: "text-[#012B65] bg-[#E9F1FD] dark:bg-blue-500/15 dark:text-[#F8C647]",
     },
     {
       label: "المعلمون المعتمدون",
@@ -180,7 +180,7 @@ export function AdminOverviewClient({
       label: "الحصص النشطة",
       value: formatArabicNumber(stats.activeSessionsCount),
       icon: CalendarClock,
-      color: "text-cyan-700 bg-cyan-50 dark:bg-cyan-500/15 dark:text-cyan-300",
+      color: "text-[#7A4B02] bg-amber-50 dark:bg-[#E6A82A]/15 dark:text-[#F8C647]",
     },
   ] as const;
 
@@ -215,8 +215,8 @@ export function AdminOverviewClient({
             <Badge variant="primary" size="sm" dot>
               إدارة المدرسة المعتمدة
             </Badge>
-            <Badge variant="info" size="sm">
-              الصف الثاني الثانوي — البكالوريا
+            <Badge variant="gold" size="sm">
+              التعليم العام العربي — جميع المراحل
             </Badge>
           </div>
           <h1 className="mt-2 text-2xl font-extrabold text-[#0A1F44] dark:text-white sm:text-3xl">

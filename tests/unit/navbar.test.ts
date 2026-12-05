@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 
 describe("buildTopNavbarLinks", () => {
-  it("keeps guest navbar minimal with global lectures and teacher login", () => {
+  it("keeps guest navbar focused with curriculum explorer, global lectures, and teacher login", () => {
     const links = buildTopNavbarLinks(null, "/");
-    expect(links.map((l) => l.href)).toEqual(["/", "/lectures", "/teacher/login"]);
+    expect(links.map((l) => l.href)).toEqual([
+      "/",
+      "/curriculum",
+      "/lectures",
+      "/teacher/login",
+    ]);
     expect(links[0]?.active).toBe(true);
   });
 

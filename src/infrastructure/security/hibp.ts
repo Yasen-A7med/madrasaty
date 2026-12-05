@@ -32,7 +32,7 @@ export async function checkLeakedPassword(
         {
           headers: {
             "Add-Padding": "true",
-            "User-Agent": "Modarrag-Platform-Auth/1.0",
+            "User-Agent": "Madrasaty-Platform-Auth/1.0",
           },
           cache: "no-store",
           signal: controller.signal,

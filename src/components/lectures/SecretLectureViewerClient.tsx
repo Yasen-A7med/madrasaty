@@ -95,16 +95,16 @@ export function SecretLectureViewerClient({
     <MotionReveal className="mx-auto w-full max-w-4xl">
       <div className="grid grid-cols-1 overflow-hidden rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[0_24px_60px_-22px_rgba(10,31,68,0.2)] lg:grid-cols-12">
         {/* Right Column (RTL): Deep Navy Preview Card */}
-        <div className="flex flex-col justify-between gap-6 bg-[#0A1F44] p-6 sm:p-8 text-white lg:col-span-5">
+        <div className="flex flex-col justify-between gap-6 bg-gradient-to-b from-[#011738] to-[#012B65] p-6 sm:p-8 text-white lg:col-span-5">
           <div>
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-400/15 text-cyan-300 ring-1 ring-cyan-400/30">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6A82A]/15 text-[#F8C647] ring-1 ring-[#F8C647]/35">
               {playback ? <Unlock className="h-6 w-6" /> : <Video className="h-6 w-6" />}
             </span>
 
             <div className="mt-4 flex flex-wrap gap-2">
               <Badge
                 variant="mono"
-                className="border-white/20 bg-white/10 text-cyan-200"
+                className="border-white/20 bg-white/10 text-[#F8C647]"
               >
                 {preview.subjectNameAr}
               </Badge>
@@ -131,7 +131,7 @@ export function SecretLectureViewerClient({
             <p className="font-bold text-white">{preview.schoolNameAr}</p>
             <p>
               {preview.specialtyAr} · كود{" "}
-              <span className="font-mono text-cyan-300" dir="ltr">
+              <span className="font-mono text-[#F8C647]" dir="ltr">
                 {preview.teacherCode}
               </span>
             </p>

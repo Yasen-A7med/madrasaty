@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { canAdministerSchool, isVerifiedSuperAdmin } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
-import { GRADE_CODES } from "@/domain/academic/schemas";
 import type { TeacherApprovalStatus } from "@/infrastructure/supabase/database.types";
 import { sendOtpVerificationEmail } from "@/infrastructure/email/gmail-smtp";
 import { checkLeakedPassword } from "@/infrastructure/security/hibp";
@@ -83,7 +82,11 @@ export interface SchoolAdminTeachersManagementData {
   readonly approvedTeachers: readonly AdminApprovedTeacherItem[];
   readonly pendingRequests: readonly AdminTeacherJoinRequestItem[];
   readonly rejectedRequests: readonly AdminTeacherJoinRequestItem[];
-  readonly schoolSubjects: readonly { readonly id: string; readonly nameAr: string }[];
+  readonly schoolSubjects: readonly {
+    readonly id: string;
+    readonly nameAr: string;
+    readonly gradeNameAr: string;
+  }[];
 }
 
 const teacherSignupSchema = z.object({
@@ -449,7 +452,7 @@ export async function getSchoolAdminTeachersManagementData(
     return err("FORBIDDEN", "هذه الصفحة متاحة لمدير هذه المدرسة فقط.");
   }
 
-  const [membershipsRes, baccGradeRes, sessionsRes, tsRes] = await Promise.all([
+  const [membershipsRes, gradesRes, sessionsRes, tsRes] = await Promise.all([
     supabase
       .from("teacher_school_memberships")
       .select("teacher_id, status, application_note_ar, rejection_reason_ar, approved_at, created_at")
@@ -457,11 +460,10 @@ export async function getSchoolAdminTeachersManagementData(
       .order("created_at", { ascending: false }),
     supabase
       .from("academic_grades")
-      .select("id")
+      .select("id, name_ar, sort_order")
       .eq("school_id", school.id)
-      .eq("code", GRADE_CODES.SEC_2_BACC)
       .eq("is_active", true)
-      .maybeSingle(),
+      .order("sort_order", { ascending: true }),
     supabase
       .from("sessions")
       .select("teacher_id, starts_at, status")
@@ -520,21 +522,26 @@ export async function getSchoolAdminTeachersManagementData(
     }
   }
 
-  let schoolSubjects: { id: string; nameAr: string }[] = [];
-  if (baccGradeRes.data) {
-    const { data: subjRows } = await supabase
-      .from("subjects")
-      .select("id, name_ar")
-      .eq("school_id", school.id)
-      .eq("grade_id", baccGradeRes.data.id)
-      .eq("is_active", true)
-      .order("name_ar", { ascending: true });
+  const gradeNameMap = new Map(
+    (gradesRes.data ?? []).map((g) => [g.id, { nameAr: g.name_ar, sortOrder: g.sort_order }])
+  );
+  const { data: subjRows } = await supabase
+    .from("subjects")
+    .select("id, name_ar, grade_id")
+    .eq("school_id", school.id)
+    .eq("is_active", true)
+    .order("name_ar", { ascending: true });
 
-    schoolSubjects = (subjRows ?? []).map((s) => ({
+  const schoolSubjects = (subjRows ?? [])
+    .filter((s) => gradeNameMap.has(s.grade_id))
+    .map((s) => ({
       id: s.id,
       nameAr: s.name_ar,
-    }));
-  }
+      gradeNameAr: gradeNameMap.get(s.grade_id)?.nameAr ?? "",
+      sortOrder: gradeNameMap.get(s.grade_id)?.sortOrder ?? 99,
+    }))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.nameAr.localeCompare(b.nameAr, "ar"))
+    .map(({ id, nameAr, gradeNameAr }) => ({ id, nameAr, gradeNameAr }));
 
   const nowMs = Date.now();
   const totalSessionsMap = new Map<string, number>();

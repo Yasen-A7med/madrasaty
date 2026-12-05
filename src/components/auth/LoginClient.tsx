@@ -80,25 +80,25 @@ export function LoginClient({
 
   return (
     <MotionReveal className="w-full max-w-[460px]">
-      <div className="rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_24px_60px_-20px_rgba(10,31,68,0.14)] sm:p-8 dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
+      <div className="rounded-[2rem] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_24px_60px_-20px_rgba(1,23,56,0.14)] sm:p-8 dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]">
         <div className="flex flex-col items-center text-center">
-          <div className="art-pedestal flex h-16 w-16 items-center justify-center rounded-2xl p-2">
+          <div className="art-pedestal flex h-16 w-16 items-center justify-center rounded-full p-1.5 ring-1 ring-[#C98718]/45">
             <Image
-              src="/images/modarrag-mark.webp"
-              alt="شعار مُدَرَّج"
+              src="/images/madrasaty-mark.webp"
+              alt="شعار منصة مدرستي"
               width={56}
               height={56}
-              className="h-full w-full object-contain"
+              className="h-full w-full rounded-full object-contain"
               priority
             />
           </div>
 
-          <Badge variant="primary" size="sm" className="mt-4">
+          <Badge variant="gold" size="sm" className="mt-4">
             <GraduationCap className="h-3.5 w-3.5" />
-            <span>تانية ثانوي · بكالوريا</span>
+            <span>منصة مدرستي · التعليم العام المصري</span>
           </Badge>
 
-          <h1 className="mt-2.5 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
+          <h1 className="mt-2.5 text-2xl font-extrabold text-[#011738] dark:text-white">
             تسجيل الدخول
           </h1>
         </div>

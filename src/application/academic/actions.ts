@@ -3,7 +3,6 @@
 import { z } from "zod";
 import { canAdministerSchool } from "@/application/auth/guards";
 import { err, ok, type ActionResult } from "@/domain/common/result";
-import { GRADE_CODES } from "@/domain/academic/schemas";
 import {
   createSupabaseServerClient,
   getAuthenticatedUser,
@@ -29,7 +28,7 @@ export interface SchoolAdminDashboardData {
 }
 
 /**
- * Loads School Coordinator Overview metrics scoped strictly to 2nd Secondary Baccalaureate.
+ * Loads School Coordinator Overview metrics across all active K-12 grades in the school.
  */
 export async function getSchoolAdminDashboardData(
   schoolSlug: string
@@ -66,15 +65,13 @@ export async function getSchoolAdminDashboardData(
     return err("FORBIDDEN", "هذه اللوحة مخصصة لمدير المدرسة فقط.");
   }
 
-  const [baccGradeRes, hallsRes, approvedMemRes, pendingMemRes, sessionsRes] =
+  const [studentsRes, hallsRes, approvedMemRes, pendingMemRes, sessionsRes] =
     await Promise.all([
       supabase
-        .from("academic_grades")
-        .select("id")
+        .from("student_enrollments")
+        .select("id", { count: "exact", head: true })
         .eq("school_id", school.id)
-        .eq("code", GRADE_CODES.SEC_2_BACC)
-        .eq("is_active", true)
-        .maybeSingle(),
+        .eq("is_active", true),
       supabase
         .from("halls")
         .select("id", { count: "exact", head: true })
@@ -97,17 +94,6 @@ export async function getSchoolAdminDashboardData(
         .in("status", ["scheduled", "full", "ongoing"]),
     ]);
 
-  let totalStudents = 0;
-  if (baccGradeRes.data) {
-    const { count } = await supabase
-      .from("student_enrollments")
-      .select("id", { count: "exact", head: true })
-      .eq("school_id", school.id)
-      .eq("grade_id", baccGradeRes.data.id)
-      .eq("is_active", true);
-    totalStudents = count ?? 0;
-  }
-
   return ok({
     school: {
       id: school.id,
@@ -117,7 +103,7 @@ export async function getSchoolAdminDashboardData(
       tenantType: school.tenant_type === "center" ? "center" : "school",
     },
     stats: {
-      totalStudents,
+      totalStudents: studentsRes.count ?? 0,
       totalTeachers: approvedMemRes.count ?? 0,
       pendingTeachersCount: pendingMemRes.count ?? 0,
       totalHalls: hallsRes.count ?? 0,

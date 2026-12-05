@@ -12,14 +12,14 @@ import { buildBreadcrumbJsonLd, safeJsonLd, SITE_URL } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "المحاضرات المسجلة — جميع المدارس",
   description:
-    "مكتبة المحاضرات المسجلة لطلاب الصف الثاني الثانوي بنظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧ عبر منصة مُدَرَّج — تصفية حسب المسار والمادة.",
+    "مكتبة المحاضرات المسجلة لطلاب التعليم العام العربي ٢٠٢٦/٢٠٢٧ عبر منصة مدرستي — تصفية حسب المرحلة والنظام التعليمي والصف والمسار والمادة.",
   alternates: {
     canonical: "/lectures",
   },
   openGraph: {
-    title: "مكتبة المحاضرات المسجلة — جميع المدارس | مُدَرَّج",
+    title: "مكتبة المحاضرات المسجلة — جميع المدارس | منصة مدرستي",
     description:
-      "تصفح المحاضرات المسجلة المصنفة حسب مسارات البكالوريا المصرية الأربعة والمواد المشتركة والتخصصية.",
+      "تصفح المحاضرات المسجلة المصنفة لجميع صفوف التعليم العام العربي (الابتدائي والإعدادي والثانوية العامة والبكالوريا المصرية).",
     url: "/lectures",
     type: "website",
   },
@@ -90,18 +90,24 @@ export default async function GlobalLecturesPage() {
 
         <section className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
           <p className="text-sm font-medium text-[var(--text-secondary)]">
-            غير متأكد من نظام المواد التخصصية أو توزيع الـ ٤٠٠ درجة في البكالوريا المصرية؟
+            استعرض خريطة المناهج الرسمية لجميع مراحل التعليم العام العربي ٢٠٢٦/٢٠٢٧ أو دليل البكالوريا المصرية.
           </p>
           <div className="flex flex-wrap gap-2.5">
             <Link
+              href="/curriculum"
+              className="inline-flex min-h-[40px] items-center rounded-xl border border-[#C98718]/40 bg-amber-50 px-4 py-2 text-xs font-bold text-[#7A4B02] hover:border-[#C98718] dark:bg-[#E6A82A]/15 dark:text-[#F8C647]"
+            >
+              خريطة المناهج ٢٠٢٦/٢٠٢٧
+            </Link>
+            <Link
               href="/baccalaureate"
-              className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[#0A66C2]"
+              className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[#012B65] dark:hover:border-[#F8C647]"
             >
               دليل البكالوريا ٢٠٢٦/٢٠٢٧
             </Link>
             <Link
               href="/faq"
-              className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[#0A66C2]"
+              className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[#012B65] dark:hover:border-[#F8C647]"
             >
               الأسئلة الشائعة
             </Link>

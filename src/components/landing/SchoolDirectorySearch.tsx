@@ -84,7 +84,7 @@ export function SchoolDirectorySearch({ schools }: SchoolDirectorySearchProps) {
                     className="h-12 w-12 shrink-0 rounded-xl border border-[var(--border-hairline)] bg-white p-1 object-contain"
                   />
                 ) : (
-                  <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#0A1F44] text-cyan-300">
+                  <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#011738] text-[#F8C647]">
                     <Building2 className="h-6 w-6" />
                   </span>
                 )}

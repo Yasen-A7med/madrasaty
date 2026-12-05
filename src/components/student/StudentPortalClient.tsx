@@ -338,7 +338,7 @@ export function StudentPortalClient({
     return (
       <MotionReveal>
         <Card className="mx-auto max-w-lg rounded-3xl p-8 text-center">
-          <BookOpen className="mx-auto h-10 w-10 text-[#2563EB] dark:text-cyan-400" />
+          <BookOpen className="mx-auto h-10 w-10 text-[#012B65] dark:text-[#F8C647]" />
           <h1 className="mt-3 text-xl font-extrabold text-[var(--text-primary)]">
             أكمل اختيار صفك ومسارك أولاً
           </h1>
@@ -371,7 +371,11 @@ export function StudentPortalClient({
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="primary" size="sm">
                   {portalData.enrollment
-                    ? `${portalData.enrollment.trackNameAr}${
+                    ? `${portalData.enrollment.gradeNameAr}${
+                        portalData.enrollment.trackCode !== "GENERAL"
+                          ? ` · ${portalData.enrollment.trackNameAr}`
+                          : ""
+                      }${
                         portalData.enrollment.selectedSpecializationNameAr
                           ? ` · ${portalData.enrollment.selectedSpecializationNameAr}`
                           : ""
@@ -384,7 +388,7 @@ export function StudentPortalClient({
                     onClick={() => setShowNotifs((v) => !v)}
                     className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
-                    <Bell className="h-3.5 w-3.5 text-[#2563EB] dark:text-cyan-300" />
+                    <Bell className="h-3.5 w-3.5 text-[#012B65] dark:text-[#F8C647]" />
                     <span className="tabular-nums">
                       {unreadNotifsCount > 0
                         ? `${formatArabicNumber(unreadNotifsCount)} إشعار جديد`

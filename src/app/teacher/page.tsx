@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
-  title: "بوابة المعلم متعددة المدارس — مُدَرَّج",
+  title: "بوابة المعلم متعددة المدارس — منصة مدرستي",
 };
 
 export const dynamic = "force-dynamic";

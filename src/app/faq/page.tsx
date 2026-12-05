@@ -12,16 +12,16 @@ import {
 } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "الأسئلة الشائعة عن البكالوريا المصرية ٢٠٢٦/٢٠٢٧ ومنصة مُدَرَّج",
+  title: "الأسئلة الشائعة عن المناهج المصرية ٢٠٢٦/٢٠٢٧ ومنصة مدرستي",
   description:
-    "إجابات دقيقة حول نظام البكالوريا المصرية للصف الثاني الثانوي (٤٠٠ درجة)، المواد المشتركة والتخصصية، الثقافة المالية، امتحانات التحسين في يوليو، وكيفية استخدام منصة مُدَرَّج.",
+    "إجابات دقيقة حول نظام التعليم العام العربي (ابتدائي وإعدادي وثانوية عامة وبكالوريا مصرية ٢٠٢٦/٢٠٢٧) وكيفية استخدام منصة مدرستي.",
   alternates: {
     canonical: "/faq",
   },
   openGraph: {
-    title: "الأسئلة الشائعة | مُدَرَّج — البكالوريا المصرية ٢٠٢٦/٢٠٢٧",
+    title: "الأسئلة الشائعة | منصة مدرستي — Madrasaty",
     description:
-      "كل ما يسأل عنه طلاب وأولياء أمور الصف الثاني الثانوي حول البكالوريا المصرية وحجز الحصص المدرسية.",
+      "كل ما يسأل عنه الطلاب وأولياء الأمور حول مناهج التعليم العام العربي والبكالوريا المصرية وحجز الحصص المدرسية.",
     url: "/faq",
     type: "website",
   },
@@ -59,15 +59,15 @@ export default function FaqPage() {
         </nav>
 
         <header className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
-          <div className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-sunken)] px-3.5 py-1.5 text-xs font-bold text-[#0A66C2] dark:text-cyan-300">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-sunken)] px-3.5 py-1.5 text-xs font-bold text-[#012B65] dark:text-[#F8C647]">
             <HelpCircle className="h-4 w-4" />
             <span>أسئلة الطلاب وأولياء الأمور</span>
           </div>
           <h1 className="mt-4 text-3xl font-extrabold text-[var(--text-primary)] sm:text-4xl">
-            الأسئلة الشائعة عن البكالوريا المصرية ومنصة مُدَرَّج
+            الأسئلة الشائعة عن المناهج المصرية ومنصة مدرستي
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-            مرجع سريع ومباشر يشرح توزيع درجات الصف الثاني الثانوي ٢٠٢٦/٢٠٢٧، اختيار المسار والمادة التخصصية، وآلية الحجز ومتابعة المحاضرات في منصة مُدَرَّج.
+            مرجع سريع ومباشر يشرح نظام التعليم العام العربي ٢٠٢٦/٢٠٢٧، الفرق بين الثانوية العامة والبكالوريا المصرية، وآلية الحجز ومتابعة المحاضرات في منصة مدرستي.
           </p>
         </header>
 
@@ -98,14 +98,14 @@ export default function FaqPage() {
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Link
-              href="/baccalaureate"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] hover:border-[#0A66C2]"
+              href="/curriculum"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] px-4 py-2 text-sm font-bold text-[var(--text-primary)] hover:border-[#C98718]"
             >
-              <span>دليل البكالوريا ٢٠٢٦/٢٠٢٧</span>
+              <span>خريطة المناهج ٢٠٢٦/٢٠٢٧</span>
             </Link>
             <Link
               href="/register"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0A66C2] px-5 py-2 text-sm font-bold text-white hover:bg-[#08529E]"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#011738] px-5 py-2 text-sm font-bold text-[#F8C647] hover:bg-[#012B65]"
             >
               <span>إنشاء حساب طالب</span>
               <ArrowLeft className="h-4 w-4" />

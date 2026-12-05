@@ -6,7 +6,7 @@ import { getGoogleAuthStatus } from "@/lib/auth-providers";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
-  title: "تسجيل دخول المعلم — مُدَرَّج",
+  title: "تسجيل دخول المعلم — منصة مدرستي",
   robots: { index: false, follow: true },
 };
 

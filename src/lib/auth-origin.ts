@@ -1,6 +1,6 @@
-const DEFAULT_APP_URL = "https://modarrag.vercel.app";
+const DEFAULT_APP_URL = "https://madrasaty-eg.vercel.app";
 const LOCAL_HOST_PATTERN = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?$/i;
-const VERCEL_PROJECT_HOST_PATTERN = /^modarrag(?:-[a-z0-9]+)*\.vercel\.app$/i;
+const VERCEL_PROJECT_HOST_PATTERN = /^madrasaty(?:-[a-z0-9]+)*\.vercel\.app$/i;
 
 function getConfiguredAppOrigin(): string {
   const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();

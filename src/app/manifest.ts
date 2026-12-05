@@ -2,18 +2,18 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "مُدَرَّج — Modarrag",
-    short_name: "مُدَرَّج",
+    name: "منصة مدرستي — Madrasaty",
+    short_name: "مدرستي",
     description:
-      "منصة مدرسية لحجز حصص المراجعة والمحاضرات المسجلة للصف الثاني الثانوي — نظام البكالوريا المصرية.",
+      "منصة مدرستي (تعلم .. تطور .. تحقق مستقبلك) — حجز الحصص المدرسية والمحاضرات المسجلة لجميع صفوف التعليم العام العربي في مصر ٢٠٢٦/٢٠٢٧.",
     start_url: "/",
     scope: "/",
     dir: "rtl",
     lang: "ar",
     display: "standalone",
     orientation: "portrait",
-    theme_color: "#0A1F44",
-    background_color: "#F8FAFC",
+    theme_color: "#011738",
+    background_color: "#011738",
     icons: [
       {
         src: "/icons/icon-192x192.png",

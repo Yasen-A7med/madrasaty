@@ -19,13 +19,13 @@ import {
   School,
   User,
 } from "lucide-react";
-import type { AccountSchoolCatalogItem } from "@/application/account/actions";
+import type { K12SchoolCatalogItem } from "@/application/account/k12-catalog";
 import {
   resendSignupOtpAction,
   signUpStudentWithOtpAction,
   verifySignupOtpAction,
 } from "@/application/auth/actions";
-import { TrackSpecializationPicker } from "@/components/academic/TrackSpecializationPicker";
+import { AcademicCascadePicker } from "@/components/academic/AcademicCascadePicker";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
@@ -39,11 +39,11 @@ export interface RegisterClientProps {
   readonly initialGoogleEnabled?: boolean;
   readonly googleClientId?: string;
   readonly directRedirectReady?: boolean;
-  readonly schoolsCatalog: readonly AccountSchoolCatalogItem[];
+  readonly schoolsCatalog: readonly K12SchoolCatalogItem[];
 }
 
 /**
- * Full Baccalaureate Student Signup with integrated School + Track + 2nd-Language selector
+ * Full K-12 Egyptian Public Arabic Student Signup with cascading Stage -> System -> Grade -> Branch/Track -> Elective selector
  * followed by real 6-digit Gmail OTP verification before account activation.
  */
 export function RegisterClient({
@@ -74,13 +74,29 @@ export function RegisterClient({
     [schoolsCatalog, schoolId]
   );
 
-  const [selectedTrackId, setTrackId] = React.useState(activeSchool?.tracks[0]?.id ?? "");
+  const defaultGrade =
+    activeSchool?.grades.find((g) => g.code === "SEC_2_BACC") ??
+    activeSchool?.grades[0] ??
+    null;
+
+  const [selectedGradeId, setGradeId] = React.useState(defaultGrade?.id ?? "");
+  const activeGrade = React.useMemo(
+    () =>
+      activeSchool?.grades.find((g) => g.id === selectedGradeId) ??
+      activeSchool?.grades.find((g) => g.code === "SEC_2_BACC") ??
+      activeSchool?.grades[0] ??
+      null,
+    [activeSchool, selectedGradeId]
+  );
+  const gradeId = activeGrade?.id ?? "";
+
+  const [selectedTrackId, setTrackId] = React.useState(defaultGrade?.tracks[0]?.id ?? "");
   const activeTrack = React.useMemo(
     () =>
-      activeSchool?.tracks.find((t) => t.id === selectedTrackId) ??
-      activeSchool?.tracks[0] ??
+      activeGrade?.tracks.find((t) => t.id === selectedTrackId) ??
+      activeGrade?.tracks[0] ??
       null,
-    [activeSchool, selectedTrackId]
+    [activeGrade, selectedTrackId]
   );
   const trackId = activeTrack?.id ?? "";
 
@@ -113,8 +129,8 @@ export function RegisterClient({
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!schoolId || !trackId) {
-      setErrorMessage("يرجى اختيار المدرسة والمسار الدراسي للبكالوريا.");
+    if (!schoolId || !gradeId || !trackId) {
+      setErrorMessage("يرجى اختيار المدرسة والصف الدراسي.");
       return;
     }
 
@@ -143,6 +159,7 @@ export function RegisterClient({
         schoolId,
         customSchoolNameAr:
           schoolId === "__other__" ? customSchoolNameAr.trim() : null,
+        gradeId,
         trackId,
         selectedElectiveSubjectId:
           activeTrack && activeTrack.electives.length > 0 ? electiveId : null,
@@ -224,12 +241,12 @@ export function RegisterClient({
             />
           </div>
 
-          <Badge variant="info" size="sm" className="mt-4">
+          <Badge variant="gold" size="sm" className="mt-4">
             <GraduationCap className="h-3.5 w-3.5" />
-            <span>تانية ثانوي · البكالوريا</span>
+            <span>ابتدائي · إعدادي · ثانوي (عام وبكالوريا)</span>
           </Badge>
 
-          <h1 className="mt-2.5 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
+          <h1 className="mt-2.5 text-2xl font-extrabold text-[#011738] dark:text-white">
             {step === "otp" ? "تفعيل البريد" : "حساب طالب جديد"}
           </h1>
           {step === "otp" && (
@@ -412,20 +429,19 @@ export function RegisterClient({
                 )}
               </div>
 
-              {/* Integrated 2026/2027 Baccalaureate Track + Single Specialized Elective Picker */}
+              {/* Cascading 2026/2027 K-12 Stage -> System -> Grade -> Branch/Track -> Elective Picker */}
               {activeSchool && (
-                <TrackSpecializationPicker
-                  tracks={activeSchool.tracks}
-                  trackId={trackId}
-                  electiveId={electiveId}
-                  onTrackChange={(nextId) => {
-                    setTrackId(nextId);
-                    const nextTrack = activeSchool.tracks.find((t) => t.id === nextId);
-                    setElectiveId(nextTrack?.electives[0]?.id ?? "");
+                <AcademicCascadePicker
+                  grades={activeSchool.grades}
+                  selectedGradeId={gradeId}
+                  selectedTrackId={trackId}
+                  selectedElectiveSubjectId={electiveId}
+                  onChange={(next) => {
+                    setGradeId(next.gradeId);
+                    setTrackId(next.trackId);
+                    setElectiveId(next.selectedElectiveSubjectId);
                   }}
-                  onElectiveChange={setElectiveId}
                   disabled={loading}
-                  heading="اختر مسارك في الصف الثاني الثانوي (البكالوريا)"
                 />
               )}
 

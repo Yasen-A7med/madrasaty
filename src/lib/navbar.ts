@@ -37,6 +37,7 @@ export function buildTopNavbarLinks(
   if (!user) {
     return mark([
       { href: "/", label: "الرئيسية" },
+      { href: "/curriculum", label: "المناهج" },
       { href: "/lectures", label: "المحاضرات" },
       { href: "/teacher/login", label: "بوابة المعلم" },
     ]);

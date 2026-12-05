@@ -9,7 +9,7 @@ import { ENTITY_CONTACT } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "سياسة الخصوصية وحماية بيانات الطلاب",
   description:
-    "التزام منصة مُدَرَّج بحماية بيانات الطلاب وأولياء الأمور والمعلمين وفق مبادئ قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠.",
+    "التزام منصة مدرستي بحماية بيانات الطلاب وأولياء الأمور والمعلمين وفق مبادئ قانون حماية البيانات الشخصية المصري رقم ١٥١ لسنة ٢٠٢٠.",
   alternates: {
     canonical: "/privacy",
   },
@@ -32,7 +32,7 @@ export default function PrivacyPolicyPage() {
             سياسة الخصوصية وحماية بيانات الطلاب (القُصّر)
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
-            تلتزم منصة مُدَرَّج بحماية خصوصية طلاب المرحلة الثانوية والمعلمين وأولياء الأمور وتقليل البيانات المجموعة لأدنى حد لازم لتنظيم حجز المدرجات والحصص المدرسية.
+            تلتزم منصة مدرستي بحماية خصوصية جميع طلاب المراحل التعليمية (الابتدائية والإعدادية والثانوية) والمعلمين وأولياء الأمور وتقليل البيانات المجموعة لأدنى حد لازم لتنظيم حجز الحصص المدرسية.
           </p>
         </header>
 
@@ -42,7 +42,7 @@ export default function PrivacyPolicyPage() {
               ١. تقليل البيانات والموافقة
             </h2>
             <p className="mt-1">
-              يتم جمع الاسم، البريد الإلكتروني، رقم الهاتف، المدرسة، المسار والمادة التخصصية فقط لتأكيد الحضور المدرسي وحجز المقاعد، ولا تُباع أو تُشارك هذه البيانات مع أي جهات إعلانية. بالنسبة للطلاب دون ١٨ عاماً، يتم التسجيل بعلم وموافقة ولي الأمر وفق ضوابط المدارس الشريكة.
+              يتم جمع الاسم، البريد الإلكتروني، رقم الهاتف، المدرسة، المرحلة، الصف، والشعبة أو المسار فقط لتأكيد الحضور المدرسي وحجز المقاعد، ولا تُباع أو تُشارك هذه البيانات مع أي جهات إعلانية. بالنسبة للطلاب دون ١٨ عاماً، يتم التسجيل بعلم وموافقة ولي الأمر وفق ضوابط المدارس الشريكة.
             </p>
           </div>
           <div>
@@ -59,11 +59,11 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p className="mt-1">
               يحق للطالب أو ولي الأمر طلب تعديل بياناته من صفحة الإعدادات أو طلب الحذف الكامل والنهائي للحساب عبر مسؤول النظام مباشرة على:{" "}
-              <a href={`mailto:${ENTITY_CONTACT.email}`} className="font-bold text-[#0A66C2] hover:underline" dir="ltr">
+              <a href={`mailto:${ENTITY_CONTACT.email}`} className="font-bold text-[#012B65] hover:underline dark:text-[#F8C647]" dir="ltr">
                 {ENTITY_CONTACT.email}
               </a>{" "}
               أو الهاتف{" "}
-              <a href={`tel:${ENTITY_CONTACT.telephone}`} className="font-bold text-[#0A66C2] hover:underline" dir="ltr">
+              <a href={`tel:${ENTITY_CONTACT.telephone}`} className="font-bold text-[#012B65] hover:underline dark:text-[#F8C647]" dir="ltr">
                 {ENTITY_CONTACT.telephone}
               </a>
               .
@@ -72,7 +72,7 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <div className="flex flex-wrap gap-3">
-          <Link href="/" className="text-sm font-bold text-[#0A66C2] hover:underline">
+          <Link href="/" className="text-sm font-bold text-[#012B65] hover:underline dark:text-[#F8C647]">
             العودة إلى الرئيسية
           </Link>
         </div>

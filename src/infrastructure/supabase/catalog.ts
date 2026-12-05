@@ -93,7 +93,7 @@ export async function resolveActiveSchoolIdBySlug(
   return data?.id ?? null;
 }
 
-/** Fetches active 2nd Secondary Baccalaureate grade(s) for a school. */
+/** Fetches all active K-12 academic grades for a school (Primary, Prep, General Secondary, Baccalaureate). */
 async function fetchAcademicGradesBySchool(
   client: SupabaseClient<Database>,
   schoolId: string
@@ -102,7 +102,6 @@ async function fetchAcademicGradesBySchool(
     .from("academic_grades")
     .select("*")
     .eq("school_id", schoolId)
-    .eq("code", "SEC_2_BACC")
     .eq("is_active", true)
     .order("sort_order", { ascending: true });
 
@@ -208,19 +207,19 @@ async function fetchSchoolCatalogBySlug(
 
 const getActiveSchoolsCached = unstable_cache(
   async () => fetchActiveSchools(createStatelessCatalogClient()),
-  ["catalog:v2:schools:active"],
+  ["catalog:v3:schools:active"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "schools"] }
 );
 
 const getSchoolBySlugCached = unstable_cache(
   async (slug: string) => fetchSchoolBySlug(createStatelessCatalogClient(), slug),
-  ["catalog:v2:school:by-slug"],
+  ["catalog:v3:school:by-slug"],
   { revalidate: CATALOG_REVALIDATE_SECONDS, tags: ["catalog", "schools"] }
 );
 
 const getSchoolCatalogBySlugCached = unstable_cache(
   async (slug: string) => fetchSchoolCatalogBySlug(createStatelessCatalogClient(), slug),
-  ["catalog:v2:bundle:by-slug"],
+  ["catalog:v3:bundle:by-slug"],
   {
     revalidate: CATALOG_REVALIDATE_SECONDS,
     tags: [

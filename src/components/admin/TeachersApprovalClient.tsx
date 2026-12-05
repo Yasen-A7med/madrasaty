@@ -453,8 +453,8 @@ export function TeachersApprovalClient({ data }: TeachersApprovalClientProps) {
                 {data.schoolSubjects.length > 0 && (
                   <div className="flex flex-col gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
-                      <GraduationCap className="h-4 w-4 text-[#2563EB]" />
-                      <span>تعيين المواد المصرّح بتدريسها (اختياري — البكالوريا):</span>
+                      <GraduationCap className="h-4 w-4 text-[#012B65] dark:text-[#F8C647]" />
+                      <span>تعيين المواد والصفوف المصرّح بتدريسها (اختياري):</span>
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {data.schoolSubjects.map((sub) => {
@@ -467,11 +467,11 @@ export function TeachersApprovalClient({ data }: TeachersApprovalClientProps) {
                             className={cn(
                               "cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors",
                               checked
-                                ? "border-[#2563EB] bg-[#2563EB] text-white"
-                                : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#2563EB]/50"
+                                ? "border-[#012B65] bg-[#012B65] text-white"
+                                : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[#012B65]/50"
                             )}
                           >
-                            {sub.nameAr}
+                            {sub.nameAr} ({sub.gradeNameAr})
                           </button>
                         );
                       })}
@@ -481,7 +481,7 @@ export function TeachersApprovalClient({ data }: TeachersApprovalClientProps) {
 
                 <Input
                   label="سبب الرفض (مطلوب فقط عند الرفض)"
-                  placeholder="مثال: نحتاج تقديم شهادة خبرة أو استيفاء تخصص البكالوريا..."
+                  placeholder="مثال: نحتاج تقديم شهادة خبرة أو استيفاء التخصص المطلوب..."
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                 />

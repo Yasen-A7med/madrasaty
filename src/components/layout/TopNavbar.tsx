@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Menu, Settings, User, X } from "lucide-react";
 import { signOutAction } from "@/application/auth/actions";
-import { ModarragLogo } from "@/components/brand/ModarragLogo";
+import { MadrasatyLogo } from "@/components/brand/MadrasatyLogo";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
@@ -110,9 +110,9 @@ export function TopNavbar({
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href={brandHref}
-              className="group inline-flex shrink-0 items-center rounded-xl transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B63CE]/40"
+              className="group inline-flex shrink-0 items-center rounded-xl transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C98718]/45"
             >
-              <ModarragLogo size="sm" showWordmark />
+              <MadrasatyLogo size="sm" showWordmark />
             </Link>
 
             {school && (
@@ -150,7 +150,7 @@ export function TopNavbar({
                   className={cn(
                     "relative inline-flex min-h-[40px] items-center rounded-xl px-3.5 text-sm font-bold transition-colors whitespace-nowrap",
                     item.active
-                      ? "text-[#0B63CE] dark:text-blue-200"
+                      ? "text-[#012B65] dark:text-[#F8C647]"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   )}
                 >
@@ -174,14 +174,14 @@ export function TopNavbar({
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/settings"
-                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/85 px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[#2563EB]/45 hover:bg-[#EEF5FF] dark:hover:bg-blue-500/15"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)]/85 px-3 text-sm font-semibold text-[var(--text-primary)] transition-colors hover:border-[#C98718]/50 hover:bg-[#E9F1FD] dark:hover:bg-[#081E42]"
                   title="إعدادات الحساب"
                 >
-                  <User className="h-4 w-4 shrink-0 text-[#0B63CE] dark:text-cyan-300" />
+                  <User className="h-4 w-4 shrink-0 text-[#012B65] dark:text-[#F8C647]" />
                   <span className="max-w-[120px] truncate">
                     {activeUser.codeLabel || activeUser.roleLabelAr}
                   </span>
-                  <span className="rounded-md bg-[#0B63CE]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#0B63CE] dark:bg-cyan-400/15 dark:text-cyan-200">
+                  <span className="rounded-md bg-[#012B65]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#012B65] dark:bg-[#E6A82A]/18 dark:text-[#F8C647]">
                     {activeUser.roleLabelAr}
                   </span>
                   <Settings className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
@@ -255,7 +255,7 @@ export function TopNavbar({
                         className={cn(
                           "flex min-h-[48px] items-center rounded-xl px-4 text-base font-semibold",
                           item.active
-                            ? "bg-[#EEF5FF] text-[#0B63CE] dark:bg-blue-500/15 dark:text-blue-200"
+                            ? "bg-[#E9F1FD] text-[#012B65] dark:bg-[#E6A82A]/15 dark:text-[#F8C647]"
                             : "text-[var(--text-secondary)] hover:bg-[var(--bg-sunken)]"
                         )}
                       >

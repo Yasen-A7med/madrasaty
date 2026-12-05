@@ -1,8 +1,8 @@
-export const SITE_URL = "https://modarrag.vercel.app";
-export const SITE_NAME_AR = "مُدَرَّج";
-export const SITE_NAME_EN = "Modarrag";
-export const SITE_TAGLINE_AR = "منصة حصص البكالوريا المصرية والمحاضرات المسجلة";
-export const DEFAULT_OG_IMAGE = "/icons/icon-512x512.png";
+export const SITE_URL = "https://madrasaty-eg.vercel.app";
+export const SITE_NAME_AR = "منصة مدرستي";
+export const SITE_NAME_EN = "Madrasaty";
+export const SITE_TAGLINE_AR = "تعلم .. تطور .. تحقق مستقبلك";
+export const DEFAULT_OG_IMAGE = "/opengraph-image";
 
 export const ENTITY_CONTACT = {
   founderName: "Yasen Ahmed Saleh",
@@ -22,10 +22,16 @@ export const BACCALAUREATE_FAQ_ITEMS: ReadonlyArray<{
   category: "curriculum" | "exams" | "platform";
 }> = [
   {
-    category: "curriculum",
-    question: "ما هو مجموع الصف الثاني الثانوي في نظام البكالوريا المصرية ٢٠٢٦ / ٢٠٢٧؟",
+    category: "platform",
+    question: "ما هي المراحل التعليمية المدعومة في منصة مدرستي؟",
     answer:
-      "يبلغ المجموع الكلي لشهادة البكالوريا المصرية ٦٠٠ درجة، منها ٤٠٠ درجة في الصف الثاني الثانوي موزعة على ٤ مواد أساسية مضافة للمجموع فقط، لكل مادة ١٠٠ درجة: ٣ مواد مشتركة إلزامية لجميع المسارات، ومادة تخصصية واحدة فقط يختارها الطالب.",
+      "تغطي منصة مدرستي جميع صفوف التعليم العام العربي في مصر للعام ٢٠٢٦ / ٢٠٢٧: المرحلة الابتدائية (من الأول إلى السادس)، المرحلة الإعدادية (من الأول إلى الثالث)، والمرحلة الثانوية بنظاميها الرسميين: الثانوية العامة (النظام الحديث) ونظام البكالوريا المصرية — ولا تشمل مدارس اللغات أو الأزهر.",
+  },
+  {
+    category: "curriculum",
+    question: "ما هو مجموع الصف الثاني والثالث الثانوي في نظام البكالوريا المصرية ٢٠٢٦ / ٢٠٢٧؟",
+    answer:
+      "يبلغ المجموع الكلي لشهادة البكالوريا المصرية ٦٠٠ درجة: منها ٤٠٠ درجة في الصف الثاني الثانوي (٣ مواد مشتركة إلزامية + مادة تخصصية واحدة فقط بواقع ١٠٠ درجة لكل مادة)، و٢٠٠ درجة في الصف الثالث الثانوي لمادتين تخصصيتين بمستوى رفيع (١٠٠ درجة لكل مادة)، إلى جانب التربية الدينية (شرط النجاح ٧٠٪) في الصف الثالث الثانوي.",
   },
   {
     category: "curriculum",
@@ -37,13 +43,19 @@ export const BACCALAUREATE_FAQ_ITEMS: ReadonlyArray<{
     category: "curriculum",
     question: "كم عدد المسارات التخصصية في نظام البكالوريا المصرية وما مواد كل مسار؟",
     answer:
-      "تضم البكالوريا المصرية ٤ مسارات رئيسية في الصف الثاني الثانوي، يختار الطالب مساراً واحداً ثم يختار مادة تخصصية واحدة فقط (١٠٠ درجة) من بين مادتين داخل المسار: مسار الطب وعلوم الحياة (الفيزياء أو الرياضيات)، ومسار الهندسة وعلوم الحاسب (الكيمياء أو البرمجة والذكاء الاصطناعي)، ومسار الأعمال (المحاسبة أو إدارة الأعمال)، ومسار الآداب والفنون (علم النفس أو اللغة الأجنبية الثانية).",
+      "تضم البكالوريا المصرية ٤ مسارات رئيسية: مسار الطب وعلوم الحياة، ومسار الهندسة وعلوم الحاسب، ومسار الأعمال، ومسار الآداب والفنون. في الصف الثاني الثانوي يختار الطالب مادة واحدة من بين مادتين داخل مساره، وفي الصف الثالث الثانوي يدرس المادتين التخصصيتين بالمسار.",
   },
   {
     category: "curriculum",
-    question: "هل مادة الثقافة المالية والتربية الرياضية مضافة للمجموع؟ وهل توجد تربية دينية في تانية ثانوي بكالوريا؟",
+    question: "ما الفرق بين الثانوية العامة (النظام الحديث) والبكالوريا المصرية على المنصة؟",
     answer:
-      "وفقاً للقرار الوزاري رقم ٢١٣ لسنة ٢٠٢٥ والقرار رقم ١٥٠ لسنة ٢٠٢٦، فإن الثقافة المالية والتربية الرياضية مواد إجبارية خارج المجموع (غير مضافة للـ ٤٠٠ درجة)، ولا تُدرَّس مادة التربية الدينية في الصف الثاني الثانوي ضمن نظام البكالوريا المصرية.",
+      "تفصل منصة مدرستي بشكل كامل ودقيق بين النظامين في المرحلة الثانوية؛ فالثانوية العامة (النظام الحديث) تتضمن في الأول الثانوي ٦ مواد مضافة، وفي الثاني الثانوي شعبتين (علمي وأدبي — ٦ مواد مضافة)، وفي الثالث الثانوي ٣ شعب (علمي علوم، علمي رياضة، وأدبي — ٥ مواد مضافة بمجموع ٣٢٠ درجة)، بينما تتبع البكالوريا مساراتها الأربعة التخصصية.",
+  },
+  {
+    category: "curriculum",
+    question: "هل الثقافة المالية والتربية الرياضية مضافة للمجموع؟ وهل توجد تربية دينية في تانية بكالوريا؟",
+    answer:
+      "وفقاً للقرار الوزاري رقم ٢١٣ لسنة ٢٠٢٥ والقرار رقم ١٥٠ لسنة ٢٠٢٦، فإن الثقافة المالية والتربية الرياضية مواد إجبارية خارج المجموع، ولا تُدرَّس التربية الدينية في الصف الثاني الثانوي بكالوريا، بينما تُدرَّس في الأول والثالث الثانوي ويشترط فيها الحصول على ٧٠٪ للنجاح.",
   },
   {
     category: "exams",
@@ -53,15 +65,15 @@ export const BACCALAUREATE_FAQ_ITEMS: ReadonlyArray<{
   },
   {
     category: "platform",
-    question: "كيف يعمل حجز الحصص المدرسية ومكتبة المحاضرات على منصة مُدَرَّج؟",
+    question: "كيف يعمل حجز الحصص المدرسية ومكتبة المحاضرات على منصة مدرستي؟",
     answer:
-      "تتيح منصة مُدَرَّج للطلاب إنشاء حساب مجاني وتحديد مدرستهم ومسارهم ومادتهم التخصصية، ثم حجز مقعد في مدرج المدرسة أو متابعة المحاضرات المسجلة عبر مكتبة المحاضرات العامة المصنفة حسب المسار والمادة.",
+      "تتيح منصة مدرستي للطلاب إنشاء حساب مجاني وتحديد المدرسة والمرحلة والنظام التعليمي والصف والشعبة أو المسار، ثم حجز مقعد في قاعات المدرسة أو متابعة المحاضرات المسجلة المصنفة حسب المادة والصف.",
   },
   {
     category: "platform",
-    question: "What is Modarrag (مُدَرَّج) in Egypt's 2026/2027 Baccalaureate system?",
+    question: "What is Madrasaty (منصة مدرستي) in Egypt's 2026/2027 education system?",
     answer:
-      "Modarrag is an Egyptian EdTech platform for 2nd Secondary Baccalaureate students and teachers, connecting school amphitheater seat reservations with a structured recorded lectures library aligned strictly to Egypt's 400-mark 2026/2027 Ministerial Decrees 213/2025 and 150/2026 curriculum.",
+      "Madrasaty (تعلم .. تطور .. تحقق مستقبلك) is an Egyptian K-12 EdTech platform exclusively aligned with Egypt's official Public Arabic curriculum for 2026/2027 across Primary (1-6), Preparatory (1-3), General Secondary (Modern System), and Egyptian Baccalaureate tracks.",
   },
 ];
 
@@ -75,7 +87,8 @@ export function buildOrganizationJsonLd() {
     "@type": ["EducationalOrganization", "Organization"],
     "@id": `${SITE_URL}/#organization`,
     name: `${SITE_NAME_AR} (${SITE_NAME_EN})`,
-    alternateName: ["منصة مُدَرَّج", "Modarrag", "مدرج البكالوريا المصرية"],
+    alternateName: ["Madrasaty", "مدرستي", "منصة مدرستي التعليمية"],
+    slogan: SITE_TAGLINE_AR,
     url: SITE_URL,
     logo: {
       "@type": "ImageObject",
@@ -84,7 +97,7 @@ export function buildOrganizationJsonLd() {
       height: 512,
     },
     description:
-      "منصة تعليمية مصرية لتنظيم حجز حصص المدرجات المدرسية ومكتبة المحاضرات المسجلة لطلاب ومعلمي الصف الثاني الثانوي في نظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧.",
+      "منصة تعليمية مصرية متكاملة (تعلم .. تطور .. تحقق مستقبلك) لتنظيم حجز الحصص المدرسية ومكتبة المحاضرات المسجلة لجميع صفوف التعليم العام العربي ٢٠٢٦/٢٠٢٧ من الصف الأول الابتدائي وحتى الثالث الثانوي (الثانوية العامة والبكالوريا المصرية).",
     founder: {
       "@type": "Person",
       name: ENTITY_CONTACT.founderName,
@@ -111,8 +124,8 @@ export function buildWebSiteJsonLd() {
     "@type": "WebSite",
     "@id": `${SITE_URL}/#website`,
     url: SITE_URL,
-    name: `${SITE_NAME_AR} — منصة حصص البكالوريا المصرية`,
-    alternateName: "Modarrag Egypt Baccalaureate Platform",
+    name: `${SITE_NAME_AR} — ${SITE_TAGLINE_AR}`,
+    alternateName: "Madrasaty Egypt K-12 Education Platform",
     inLanguage: "ar-EG",
     publisher: {
       "@id": `${SITE_URL}/#organization`,
@@ -160,14 +173,31 @@ export function buildFaqPageJsonLd(
   };
 }
 
+export function buildCurriculumGuideJsonLd() {
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: "خريطة مناهج التعليم العام العربي في مصر ٢٠٢٦ / ٢٠٢٧ — ابتدائي وإعدادي وثانوي (عام وبكالوريا)",
+      description:
+        "الدليل الشامل لجميع الصفوف والشعب والمسارات والمواد المضافة وغير المضافة للمجموع في التعليم العام العربي المصري ٢٠٢٦/٢٠٢٧ وفق القرارات الوزارية ١٣٦ و١٣٧ و١٣٨ و٢١٣ و٢٣٤.",
+      inLanguage: "ar-EG",
+      author: { "@id": `${SITE_URL}/#organization` },
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      mainEntityOfPage: `${SITE_URL}/curriculum`,
+      dateModified: "2026-12-05",
+    },
+  ];
+}
+
 export function buildBaccalaureateGuideJsonLd() {
   return [
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      headline: "الدليل الشامل لنظام البكالوريا المصرية ٢٠٢٦ / ٢٠٢٧ — الصف الثاني الثانوي (٤٠٠ درجة)",
+      headline: "الدليل الشامل لنظام البكالوريا المصرية ٢٠٢٦ / ٢٠٢٧ — الصف الأول والثاني والثالث الثانوي (٦٠٠ درجة)",
       description:
-        "شرح تفصيلي لتوزيع درجات الصف الثاني الثانوي في البكالوريا المصرية، المواد المشتركة والتخصصية في المسارات الأربعة، والمواد غير المضافة للمجموع وفق القرارين ٢١٣ و١٥٠.",
+        "شرح تفصيلي لصفوف نظام البكالوريا المصرية، توزيع ٤٠٠ درجة بالثاني الثانوي و٢٠٠ درجة بالثالث الثانوي، والمسارات الأربعة وفق القرارات الوزارية ٢١٣ و١٥٠.",
       inLanguage: "ar-EG",
       author: {
         "@id": `${SITE_URL}/#organization`,
@@ -176,18 +206,18 @@ export function buildBaccalaureateGuideJsonLd() {
         "@id": `${SITE_URL}/#organization`,
       },
       mainEntityOfPage: `${SITE_URL}/baccalaureate`,
-      dateModified: "2026-12-02",
+      dateModified: "2026-12-05",
     },
     {
       "@context": "https://schema.org",
       "@type": "Course",
-      name: "مسارات الصف الثاني الثانوي — نظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧",
+      name: "مسارات المرحلة الثانوية — نظام البكالوريا المصرية ٢٠٢٦/٢٠٢٧",
       description:
-        "تغطية شاملة لمواد الصف الثاني الثانوي الأربعة المضافة للمجموع (اللغة العربية، اللغة الأجنبية الأولى، التاريخ المصري، ومادة تخصصية واحدة من المسارات الأربعة).",
+        "تغطية شاملة لمواد البكالوريا المصرية (المرحلة التمهيدية بالصف الأول، ٤٠٠ درجة بالصف الثاني، و٢٠٠ درجة مستوى رفيع بالصف الثالث).",
       provider: {
         "@id": `${SITE_URL}/#organization`,
       },
-      educationalLevel: "الصف الثاني الثانوي — البكالوريا المصرية",
+      educationalLevel: "المرحلة الثانوية — البكالوريا المصرية",
       inLanguage: "ar",
       hasCourseInstance: {
         "@type": "CourseInstance",

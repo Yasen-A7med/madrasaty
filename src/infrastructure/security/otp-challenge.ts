@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { resolveSigningSecret } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/infrastructure/supabase/server";
 
-const OTP_COOKIE_NAME = "modarrag_otp_challenge";
+const OTP_COOKIE_NAME = "madrasaty_otp_challenge";
 const OTP_TTL_SECONDS = 10 * 60;
 const MAX_OTP_ATTEMPTS = 5;
 
@@ -15,6 +15,8 @@ export interface PendingStudentOtpPayload {
   readonly password: string;
   readonly schoolId: string;
   readonly customSchoolNameAr?: string | null;
+  readonly gradeId?: string | null;
+  readonly gradeCode?: string | null;
   readonly trackId: string;
   readonly trackCode?: string | null;
   readonly selectedElectiveSubjectId: string | null;
@@ -52,7 +54,7 @@ const consumedChallenges = new Map<string, number>();
 
 function getOtpKeyMaterial(): Buffer {
   const secret = resolveSigningSecret("otp");
-  return crypto.createHash("sha256").update(`modarrag-otp-v1:${secret}`).digest();
+  return crypto.createHash("sha256").update(`madrasaty-otp-v1:${secret}`).digest();
 }
 
 function hashOtpCode(challengeId: string, email: string, otpCode: string): string {

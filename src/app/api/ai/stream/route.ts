@@ -3,7 +3,7 @@ import { createTextStreamResponse, toTextStream } from "ai";
 import { z } from "zod";
 import {
   hasAiGatewayAuth,
-  streamModarragText,
+  streamMadrasatyText,
 } from "@/infrastructure/ai/gateway-stream";
 import { checkRateLimit } from "@/infrastructure/security/rate-limiter";
 import { getAuthenticatedUser } from "@/infrastructure/supabase/server";
@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const result = streamModarragText({
+  const result = streamMadrasatyText({
     prompt: parsed.data.prompt,
     instructions: parsed.data.instructions,
   });

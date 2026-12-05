@@ -38,7 +38,7 @@ export default async function SuperAdminLayout({
 
   return (
     <PortalSidebarShell
-      brandSubtitle="القيادة العامة — مُدَرَّج"
+      brandSubtitle="القيادة العامة — منصة مدرستي"
       schoolNameAr="لوحة المشرف العام"
       schoolMeta="تحكم كامل بالمنصة"
       roleBadgeAr={getUserRoleLabel("super_admin", "ar")}

@@ -388,7 +388,7 @@ export function TeacherLecturesClient({ data }: TeacherLecturesClientProps) {
           <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2 text-2xl font-extrabold">
-                <Video className="h-6 w-6 text-[#2563EB] dark:text-cyan-300" />
+                <Video className="h-6 w-6 text-[#012B65] dark:text-[#F8C647]" />
                 <span>نشر محاضرة مسجلة</span>
               </CardTitle>
             </div>
@@ -448,13 +448,13 @@ export function TeacherLecturesClient({ data }: TeacherLecturesClientProps) {
                 />
 
                 <SelectInput
-                  label="المادة"
+                  label="المادة والصف الدراسي"
                   value={subjectId}
                   onChange={(e) => setSubjectId(e.target.value)}
                 >
                   {data.subjects.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.nameAr}
+                      {s.gradeNameAr} — {s.nameAr}
                     </option>
                   ))}
                 </SelectInput>

@@ -15,12 +15,12 @@ describe("AI Gateway streaming text helper", () => {
   it("throws when neither AI_GATEWAY_API_KEY nor VERCEL_OIDC_TOKEN is present", async () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "");
     vi.stubEnv("VERCEL_OIDC_TOKEN", "");
-    const { hasAiGatewayAuth, streamModarragText } = await import(
+    const { hasAiGatewayAuth, streamMadrasatyText } = await import(
       "@/infrastructure/ai/gateway-stream"
     );
 
     expect(hasAiGatewayAuth()).toBe(false);
-    expect(() => streamModarragText({ prompt: "Hello" })).toThrow(
+    expect(() => streamMadrasatyText({ prompt: "Hello" })).toThrow(
       /AI Gateway credentials missing/
     );
   });
@@ -38,13 +38,13 @@ describe("AI Gateway streaming text helper", () => {
       textStream: mockStream,
     });
 
-    const { AI_GATEWAY_MODEL, streamModarragText } = await import(
+    const { AI_GATEWAY_MODEL, streamMadrasatyText } = await import(
       "@/infrastructure/ai/gateway-stream"
     );
 
     expect(AI_GATEWAY_MODEL).toBe("openai/gpt-6-astra");
 
-    const result = streamModarragText({
+    const result = streamMadrasatyText({
       prompt: "اكتب جملة ترحيبية قصيرة",
       instructions: "كن موجزاً",
     });

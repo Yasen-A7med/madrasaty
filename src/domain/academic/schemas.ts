@@ -1,19 +1,58 @@
 import { z } from "zod";
 
-export const GRADE_CODES = {
-  SEC_2_BACC: "SEC_2_BACC",
+export const STAGE_CODES = {
+  PRIMARY: "primary",
+  PREPARATORY: "preparatory",
+  SECONDARY: "secondary",
 } as const;
 
+export type StageCode = (typeof STAGE_CODES)[keyof typeof STAGE_CODES];
+export const StageCodeSchema = z.enum(["primary", "preparatory", "secondary"]);
+
+export const EDUCATION_SYSTEMS = {
+  GENERAL: "general",
+  BACCALAUREATE: "baccalaureate",
+} as const;
+
+export type EducationSystem = (typeof EDUCATION_SYSTEMS)[keyof typeof EDUCATION_SYSTEMS];
+export const EducationSystemSchema = z.enum(["general", "baccalaureate"]);
+
+export const GRADE_CODES = {
+  PRIM_1: "PRIM_1",
+  PRIM_2: "PRIM_2",
+  PRIM_3: "PRIM_3",
+  PRIM_4: "PRIM_4",
+  PRIM_5: "PRIM_5",
+  PRIM_6: "PRIM_6",
+  PREP_1: "PREP_1",
+  PREP_2: "PREP_2",
+  PREP_3: "PREP_3",
+  SEC_1_GEN: "SEC_1_GEN",
+  SEC_2_GEN: "SEC_2_GEN",
+  SEC_3_GEN: "SEC_3_GEN",
+  SEC_1_BACC: "SEC_1_BACC",
+  SEC_2_BACC: "SEC_2_BACC",
+  SEC_3_BACC: "SEC_3_BACC",
+} as const;
+
+export type OfficialGradeCode = (typeof GRADE_CODES)[keyof typeof GRADE_CODES];
+
 export const TRACK_CODES = {
-  ENGINEERING: "ENGINEERING",
-  MEDICINE_LIFE: "MEDICINE_LIFE",
-  BUSINESS: "BUSINESS",
-  ARTS_HUMANITIES: "ARTS_HUMANITIES",
+  GENERAL: "GENERAL",
+  SCI: "SCI",
+  LIT: "LIT",
+  SCI_BIO: "SCI_BIO",
+  SCI_MATH: "SCI_MATH",
+  ENGINEERING: "ENG_TRACK",
+  MEDICINE_LIFE: "MED_TRACK",
+  BUSINESS: "BUS_TRACK",
+  ARTS_HUMANITIES: "ART_TRACK",
 } as const;
 
 export const ELECTIVE_GROUPS = {
   TRACK_SPEC: "TRACK_SPEC",
   SECOND_LANG: "SECOND_LANG",
+  NON_GRADED: "NON_GRADED",
 } as const;
 
 export const SubjectCategorySchema = z.enum(["COMMON", "TRACK_CORE", "TRACK_ELECTIVE"]);
@@ -29,6 +68,8 @@ export const AcademicGradeSchema = z.object({
   code: GradeCodeSchema,
   nameAr: z.string().min(1),
   nameEn: z.string().min(1).optional(),
+  stageCode: StageCodeSchema.default("secondary"),
+  educationSystem: EducationSystemSchema.nullable().optional(),
   isActive: z.boolean().default(true),
 });
 export type AcademicGrade = z.infer<typeof AcademicGradeSchema>;
@@ -52,6 +93,8 @@ export const SubjectSchema = z.object({
   nameAr: z.string().min(1),
   nameEn: z.string().min(1).optional(),
   category: SubjectCategorySchema,
+  isGraded: z.boolean().optional(),
+  passThresholdPct: z.number().int().min(0).max(100).nullable().optional(),
   isActive: z.boolean().default(true),
 });
 export type Subject = z.infer<typeof SubjectSchema>;

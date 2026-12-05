@@ -1,8 +1,8 @@
-# Modarrag (`مُدَرَّج`) — Security Incident Response & Operations Playbook
+# Madrasaty (`منصة مدرستي`) — Security Incident Response & Operations Playbook
 
 ## 1. Roles & Responsible Contact
 - **Security / Platform Owner:** Yasen Ahmed Saleh (`ya3777250@gmail.com` | `+201128209072`)
-- **Vulnerability Disclosure Endpoint:** `https://modarrag.vercel.app/.well-known/security.txt`
+- **Vulnerability Disclosure Endpoint:** `https://madrasaty-eg.vercel.app/.well-known/security.txt`
 - **Review & Patching Cadence:** Critical vulnerabilities: immediate (same day); High: `< 48h`; Dependency `npm audit`: weekly & on every PR.
 
 ## 2. Step-by-Step Incident Playbook (`Detect -> Contain -> Eradicate -> Recover -> Notify`)

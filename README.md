@@ -1,8 +1,9 @@
-# Modarrag (`مُدَرَّج`)
+# Madrasaty (`منصة مدرستي`)
 
-Multi-tenant Egyptian 2nd Secondary Baccalaureate (`SEC_2_BACC`) scheduling, amphitheater & online seat reservation, attendance tracking, and recorded lectures platform.
+Multi-tenant Egyptian K-12 Public Arabic Education (`PRIM_1`–`PRIM_6`, `PREP_1`–`PREP_3`, General Secondary `SEC_1_GEN`–`SEC_3_GEN`, and Egyptian Baccalaureate `SEC_1_BACC`–`SEC_3_BACC`) scheduling, amphitheater & online seat reservation, attendance tracking, and recorded lectures platform.
 
-**Production:** `https://modarrag.vercel.app`
+**Tagline:** `تعلم .. تطور .. تحقق مستقبلك`  
+**Production:** `https://madrasaty-eg.vercel.app`
 
 ---
 

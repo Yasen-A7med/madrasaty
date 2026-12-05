@@ -8,7 +8,7 @@ import {
   Menu,
   X,
 } from "lucide-react";
-import { ModarragLogo } from "@/components/brand/ModarragLogo";
+import { MadrasatyLogo } from "@/components/brand/MadrasatyLogo";
 import {
   renderSchoolNavIcon,
   type SchoolShellNavIcon,
@@ -75,12 +75,12 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col justify-between gap-6 p-4 text-white">
       <div className="flex flex-col gap-5">
-        {/* Modarrag Navy Brand Lockup */}
+        {/* Madrasaty Navy & Gold Brand Lockup */}
         <Link href={backHref} onClick={onNavigate} className="flex items-center gap-3 px-1">
-          <ModarragLogo size="sm" showWordmark={false} />
+          <MadrasatyLogo size="sm" showWordmark={false} />
           <div className="min-w-0">
-            <p className="text-lg font-extrabold tracking-tight text-white">مُدَرَّج</p>
-            <p className="truncate text-[11px] font-semibold text-cyan-300">
+            <p className="text-lg font-extrabold tracking-tight text-white">منصة مدرستي</p>
+            <p className="truncate text-[11px] font-semibold text-[#F8C647]">
               {brandSubtitle}
             </p>
           </div>
@@ -123,7 +123,7 @@ function SidebarContent({
                 className={cn(
                   "flex min-h-[46px] items-center justify-between gap-2.5 rounded-xl px-3.5 text-sm font-semibold transition-all duration-150",
                   active
-                    ? "bg-[#2563EB] text-white shadow-[0_8px_24px_-6px_rgba(37,99,235,0.65)] ring-1 ring-cyan-300/35"
+                    ? "bg-[#023577] text-white shadow-[0_8px_24px_-6px_rgba(230,168,42,0.28)] ring-1 ring-[#F8C647]/50"
                     : "text-slate-300 hover:bg-white/[0.08] hover:text-white"
                 )}
               >
@@ -131,7 +131,7 @@ function SidebarContent({
                   <span
                     className={cn(
                       "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-                      active ? "bg-white/15 text-cyan-200" : "bg-white/[0.05] text-slate-300"
+                      active ? "bg-[#F8C647]/20 text-[#F8C647]" : "bg-white/[0.05] text-slate-300"
                     )}
                   >
                     {renderSchoolNavIcon(item.icon, "h-4 w-4")}
@@ -139,7 +139,7 @@ function SidebarContent({
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge && (
-                  <span className="rounded-md bg-cyan-400/20 px-2 py-0.5 text-[11px] font-bold text-cyan-200 tabular-nums">
+                  <span className="rounded-md bg-[#F8C647]/20 px-2 py-0.5 text-[11px] font-bold text-[#F8C647] tabular-nums">
                     {item.badge}
                   </span>
                 )}
@@ -153,7 +153,7 @@ function SidebarContent({
       <div className="flex flex-col gap-2 border-t border-white/12 pt-4">
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="min-w-0">
-            <span className="inline-flex items-center rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-cyan-200">
+            <span className="inline-flex items-center rounded-md bg-[#F8C647]/15 px-2 py-0.5 text-[11px] font-bold text-[#F8C647]">
               {roleBadgeAr}
             </span>
             {userCodeLabel && (
@@ -188,9 +188,8 @@ function SidebarContent({
 }
 
 /**
- * Executive Navy (#0A1F44) RTL Sidebar Workspace Shell unifying Teacher,
- * School Admin, and Super Admin portals with a sticky top header on mobile
- * and persistent command sidebar on desktop.
+ * Executive Royal Navy (#011738) & Gold (#E6A82A) RTL Sidebar Workspace Shell unifying
+ * Teacher, School Admin, and Super Admin portals with a sticky mobile header.
  */
 export function PortalSidebarShell({
   brandSubtitle,
@@ -224,14 +223,14 @@ export function PortalSidebarShell({
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:flex">
       {/* Persistent Desktop Right RTL Navy Sidebar */}
-      <aside className="hidden lg:block lg:w-64 xl:w-72 shrink-0 bg-[#0A1F44] border-e border-[#0A1F44] print:hidden">
+      <aside className="hidden lg:block lg:w-64 xl:w-72 shrink-0 bg-[#011738] border-e border-[#E6A82A]/20 print:hidden">
         <div className="sticky top-0 h-dvh overflow-y-auto">
           <SidebarContent {...sidebarProps} />
         </div>
       </aside>
 
       {/* Mobile Compact Header */}
-      <div className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[#0A1F44] px-4 py-3 text-white lg:hidden print:hidden">
+      <div className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-[#E6A82A]/20 bg-[#011738] px-4 py-3 text-white lg:hidden print:hidden">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -241,17 +240,17 @@ export function PortalSidebarShell({
           >
             <Menu className="h-5 w-5" />
           </button>
-          <ModarragLogo size="sm" showWordmark={false} />
+          <MadrasatyLogo size="sm" showWordmark={false} />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-white">
-              {schoolNameAr ?? "مُدَرَّج"}
+              {schoolNameAr ?? "منصة مدرستي"}
             </p>
-            <p className="truncate text-[11px] text-cyan-300">{brandSubtitle}</p>
+            <p className="truncate text-[11px] text-[#F8C647]">{brandSubtitle}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="mono" className="border-white/20 bg-white/10 text-cyan-200">
+          <Badge variant="mono" className="border-[#F8C647]/35 bg-[#F8C647]/15 text-[#F8C647]">
             {roleBadgeAr}
           </Badge>
           <ThemeToggle className="h-10 w-10 border-white/15 bg-white/10 text-white hover:bg-white/20" />
@@ -262,10 +261,10 @@ export function PortalSidebarShell({
       {mobileDrawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#010B27]/70 backdrop-blur-xs"
             onClick={() => setOpenDrawerPath(null)}
           />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-[#0A1F44] shadow-2xl">
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-[#011738] shadow-2xl">
             <button
               type="button"
               onClick={() => setOpenDrawerPath(null)}

@@ -1,0 +1,161 @@
+import { test, expect, type Page } from "@playwright/test";
+
+const EXPECTED_SITE_URL =
+  process.env.PLAYWRIGHT_BASE_URL ?? "https://madrasaty-eg.vercel.app";
+
+const PUBLIC_PAGES = [
+  "/",
+  "/curriculum",
+  "/baccalaureate",
+  "/lectures",
+  "/about",
+  "/faq",
+  "/privacy",
+  "/login",
+  "/register",
+  "/teacher/login",
+];
+
+async function assertNoHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(() => {
+    const doc = document.documentElement;
+    return doc.scrollWidth - window.innerWidth;
+  });
+  expect(overflow).toBeLessThanOrEqual(2);
+}
+
+test.describe("Madrasaty (منصة مدرستي) Public Routes & Brand Verification", () => {
+  test("health endpoint, manifest, robots, and sitemap reflect Madrasaty", async ({
+    request,
+  }) => {
+    const healthRes = await request.get("/api/health");
+    expect(healthRes.status()).toBe(200);
+    const healthJson = await healthRes.json();
+    expect(healthJson.service).toBe("madrasaty");
+
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = await manifestRes.json();
+    expect(manifestJson.short_name).toBe("مدرستي");
+    expect(manifestJson.theme_color).toBe("#011738");
+
+    const robotsRes = await request.get("/robots.txt");
+    expect(robotsRes.status()).toBe(200);
+    const robotsText = await robotsRes.text();
+    expect(robotsText).toContain("/curriculum");
+    expect(robotsText).toContain("madrasaty-eg.vercel.app");
+
+    const sitemapRes = await request.get("/sitemap.xml");
+    expect(sitemapRes.status()).toBe(200);
+    const sitemapText = await sitemapRes.text();
+    expect(sitemapText).toContain("/curriculum");
+    expect(sitemapText).toContain("madrasaty-eg.vercel.app");
+    expect(sitemapText.toLowerCase()).not.toContain("modarrag");
+
+    const llmsRes = await request.get("/llms.txt");
+    expect(llmsRes.status()).toBe(200);
+    const llmsText = await llmsRes.text();
+    expect(llmsText).toContain("madrasaty-eg.vercel.app");
+    expect(llmsText).toContain("مدرستي");
+    expect(llmsText.toLowerCase()).not.toContain("modarrag");
+  });
+
+  test("homepage renders Madrasaty emblem, slogan, K-12 overview, and zero Modarrag traces", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "networkidle" });
+
+    await expect(page).toHaveTitle(/منصة مدرستي/);
+    const bodyText = await page.locator("body").innerText();
+    expect(bodyText).toContain("تعلم .. تطور .. تحقق مستقبلك");
+    expect(bodyText).toContain("المرحلة الابتدائية");
+    expect(bodyText).toContain("المرحلة الإعدادية");
+    expect(bodyText).toContain("الثانوية العامة");
+    expect(bodyText).toContain("نظام البكالوريا المصرية");
+    expect(bodyText.toLowerCase()).not.toContain("modarrag");
+    expect(bodyText).not.toContain("مُدَرَّج");
+
+    const logo = page.locator('img[src*="madrasaty-logo"]').first();
+    await expect(logo).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test("/curriculum displays all 15 Egyptian Public Arabic grades without Languages or Azhar", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/curriculum", { waitUntil: "networkidle" });
+
+    const text = await page.locator("main").innerText();
+    expect(text).toContain("الصف الأول الابتدائي");
+    expect(text).toContain("الصف السادس الابتدائي");
+    expect(text).toContain("الصف الثالث الإعدادي");
+    expect(text).toContain("الصف الأول الثانوي — عام");
+    expect(text).toContain("الصف الثالث الثانوي — عام");
+    expect(text).toContain("الصف الأول الثانوي — بكالوريا");
+    expect(text).toContain("الصف الثالث الثانوي — بكالوريا");
+    expect(text).not.toContain("Connect Plus");
+    expect(text).not.toContain("الفقه");
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test("/lectures exposes Stage, Secondary System, Grade, Track, and Subject filters", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/lectures", { waitUntil: "networkidle" });
+
+    await expect(page.getByText("١. المرحلة التعليمية")).toBeVisible();
+    await page.getByRole("button", { name: "المرحلة الثانوية" }).click();
+    await expect(page.getByText("٢. النظام التعليمي الثانوي")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test("/register cascades smoothly across Primary, Preparatory, General Secondary, and Baccalaureate", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/register", { waitUntil: "networkidle" });
+
+    const stageLabel = page.getByText("١. المرحلة الدراسية");
+    await expect(stageLabel).toBeVisible();
+
+    await page.getByRole("button", { name: "الابتدائي" }).click();
+    await expect(page.getByText("الصف الأول الابتدائي")).toBeVisible();
+
+    await page.getByRole("button", { name: "الإعدادي" }).click();
+    await expect(page.getByText("الصف الثالث الإعدادي")).toBeVisible();
+
+    await page.getByRole("button", { name: "الثانوي" }).click();
+    await page.getByRole("button", { name: "ثانوية عامة" }).click();
+    await expect(page.getByText("الصف الثالث الثانوي — عام")).toBeVisible();
+
+    await page.getByRole("button", { name: "البكالوريا المصرية" }).click();
+    await expect(page.getByText("الصف الثاني الثانوي — بكالوريا")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test("all public pages render cleanly at desktop (1440px) and mobile (390px) in light & dark modes", async ({
+    page,
+  }) => {
+    for (const route of PUBLIC_PAGES) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const res = await page.goto(route, { waitUntil: "domcontentloaded" });
+      expect(res?.status(), `Desktop status for ${route}`).toBeLessThan(400);
+      await assertNoHorizontalOverflow(page);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => {
+        document.documentElement.classList.add("dark");
+      });
+      await assertNoHorizontalOverflow(page);
+      await page.evaluate(() => {
+        document.documentElement.classList.remove("dark");
+      });
+    }
+
+    // Keep expected URL constant exercised for environment awareness
+    expect(EXPECTED_SITE_URL.toLowerCase()).not.toContain("modarrag");
+  });
+});
