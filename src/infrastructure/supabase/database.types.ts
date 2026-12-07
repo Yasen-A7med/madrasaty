@@ -223,6 +223,22 @@ export type CompleteStudentOnboardingRpcResult =
       readonly message_ar: string;
     };
 
+export type ConvertStudentToTeacherRpcResult =
+  | {
+      readonly ok: true;
+      readonly teacher_code: string;
+      readonly cancelled_bookings_count: number;
+    }
+  | {
+      readonly ok: false;
+      readonly code:
+        | "unauthenticated"
+        | "profile_inactive"
+        | "already_teacher"
+        | "role_not_convertible";
+      readonly message_ar: string;
+    };
+
 export interface Database {
   public: {
     Tables: {
@@ -1534,6 +1550,14 @@ export interface Database {
           p_selected_elective_subject_id?: string | null;
         };
         Returns: CompleteStudentOnboardingRpcResult;
+      };
+      convert_student_to_teacher: {
+        Args: {
+          p_specialty_ar?: string | null;
+          p_qualifications_ar?: string | null;
+          p_experience_years?: number;
+        };
+        Returns: ConvertStudentToTeacherRpcResult;
       };
       set_lecture_secret_password: {
         Args: {

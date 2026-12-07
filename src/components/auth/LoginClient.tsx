@@ -33,6 +33,7 @@ export interface LoginClientProps {
   readonly googleClientId?: string;
   readonly directRedirectReady?: boolean;
   readonly initialErrorCode?: string | null;
+  readonly initialEmail?: string | null;
   readonly nextPath?: string | null;
 }
 
@@ -44,12 +45,13 @@ export function LoginClient({
   googleClientId,
   directRedirectReady = false,
   initialErrorCode = null,
+  initialEmail = null,
   nextPath = null,
 }: LoginClientProps) {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [email, setEmail] = React.useState("");
+  const [email, setEmail] = React.useState(initialEmail ?? "");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);

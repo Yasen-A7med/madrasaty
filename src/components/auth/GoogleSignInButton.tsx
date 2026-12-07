@@ -31,6 +31,7 @@ declare global {
 export interface GoogleSignInButtonProps {
   readonly label?: string;
   readonly nextPath?: string;
+  readonly roleIntent?: "student" | "teacher";
   readonly initialGoogleEnabled?: boolean;
   readonly googleClientId?: string;
   readonly directRedirectReady?: boolean;
@@ -46,6 +47,7 @@ export interface GoogleSignInButtonProps {
 export function GoogleSignInButton({
   label = "المتابعة باستخدام Google",
   nextPath,
+  roleIntent,
   googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
     "689065381474-qj0gf6arua6s2vlm9pkp3bt4nkq793sl.apps.googleusercontent.com",
   directRedirectReady = false,
@@ -74,6 +76,7 @@ export function GoogleSignInButton({
           body: JSON.stringify({
             idToken: credential,
             next: nextPath,
+            roleIntent,
           }),
         });
         const payload = (await res.json()) as {
@@ -104,7 +107,7 @@ export function GoogleSignInButton({
         setLoading(false);
       }
     },
-    [nextPath, router, toast]
+    [nextPath, roleIntent, router, toast]
   );
 
   React.useEffect(() => {
@@ -183,6 +186,9 @@ export function GoogleSignInButton({
       if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
         loginUrl.searchParams.set("next", nextPath);
       }
+      if (roleIntent === "teacher") {
+        loginUrl.searchParams.set("role", "teacher");
+      }
       window.location.href = loginUrl.toString();
       return;
     }
@@ -192,6 +198,9 @@ export function GoogleSignInButton({
       const callbackUrl = new URL("/auth/callback", resolveBrowserAuthOrigin());
       if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
         callbackUrl.searchParams.set("next", nextPath);
+      }
+      if (roleIntent === "teacher") {
+        callbackUrl.searchParams.set("role", "teacher");
       }
 
       const { error } = await supabase.auth.signInWithOAuth({

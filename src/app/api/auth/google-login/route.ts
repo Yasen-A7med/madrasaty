@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { resolveOAuthRoleIntent } from "@/application/auth/google-oauth-post-signin";
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
   signGoogleOAuthStatePayload,
@@ -34,6 +35,7 @@ export async function GET(request: Request) {
   const origin = resolveServerRequestOrigin(request);
   const { searchParams } = new URL(request.url);
   const next = sanitizeNextPath(searchParams.get("next"));
+  const roleIntent = resolveOAuthRoleIntent(searchParams.get("role"), next);
 
   const clientId =
     process.env.GOOGLE_CLIENT_ID?.trim() ||
@@ -46,7 +48,7 @@ export async function GET(request: Request) {
 
   const nonce = crypto.randomBytes(16).toString("base64url");
   const payloadB64 = Buffer.from(
-    JSON.stringify({ nonce, next, iat: Date.now() }),
+    JSON.stringify({ nonce, next, role: roleIntent, iat: Date.now() }),
     "utf8"
   ).toString("base64url");
   const sig = signGoogleOAuthStatePayload(payloadB64);

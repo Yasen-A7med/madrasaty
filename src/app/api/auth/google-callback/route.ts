@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isVerifiedSuperAdmin } from "@/application/auth/guards";
+import {
+  resolveAuthenticatedOAuthRedirect,
+  resolveOAuthRoleIntent,
+  type OAuthRoleIntent,
+} from "@/application/auth/google-oauth-post-signin";
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
   signGoogleOAuthStatePayload,
@@ -24,118 +28,6 @@ function parseCookiesHeader(cookieHeader: string): Array<{ name: string; value: 
       if (idx === -1) return { name: part, value: "" };
       return { name: part.slice(0, idx), value: part.slice(idx + 1) };
     });
-}
-
-async function resolveAuthenticatedRedirect(
-  supabase: ReturnType<typeof createServerClient<Database>>,
-  safeNext: string | null
-): Promise<
-  | { readonly ok: true; readonly path: string }
-  | { readonly ok: false; readonly errorCode: string }
-> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { ok: false, errorCode: "session_missing" };
-  }
-
-  let { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, school_id, email, is_active")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile) {
-    const rawMeta = (user.user_metadata ?? {}) as Record<string, unknown>;
-    const rawName =
-      (typeof rawMeta.full_name === "string" && rawMeta.full_name.trim()) ||
-      (typeof rawMeta.name === "string" && rawMeta.name.trim()) ||
-      user.email?.split("@")[0]?.trim() ||
-      "طالب جديد";
-
-    const avatarUrl =
-      typeof rawMeta.avatar_url === "string"
-        ? rawMeta.avatar_url
-        : typeof rawMeta.picture === "string"
-          ? rawMeta.picture
-          : null;
-
-    await supabase.from("profiles").insert({
-      id: user.id,
-      school_id: null,
-      role: "student",
-      full_name: rawName.slice(0, 120),
-      email: user.email ?? null,
-      avatar_url: avatarUrl,
-      is_active: true,
-    });
-
-    const { data: created } = await supabase
-      .from("profiles")
-      .select("id, role, school_id, email, is_active")
-      .eq("id", user.id)
-      .maybeSingle();
-    profile = created;
-  }
-
-  if (!profile || !profile.is_active) {
-    await supabase.auth.signOut();
-    return { ok: false, errorCode: "account_inactive" };
-  }
-
-  const isSuperAdmin = isVerifiedSuperAdmin({
-    role: profile.role,
-    is_active: profile.is_active,
-    email: profile.email ?? user.email,
-  });
-
-  if (safeNext) {
-    if (!safeNext.startsWith("/super-admin") || isSuperAdmin) {
-      return { ok: true, path: safeNext };
-    }
-  }
-
-  if (isSuperAdmin) {
-    return { ok: true, path: "/super-admin" };
-  }
-
-  if (profile.role === "teacher") {
-    return { ok: true, path: "/teacher" };
-  }
-
-  if (!profile.school_id) {
-    return { ok: true, path: "/settings?setup=1" };
-  }
-
-  const { data: school } = await supabase
-    .from("schools")
-    .select("slug")
-    .eq("id", profile.school_id)
-    .maybeSingle();
-
-  if (!school) {
-    return { ok: true, path: "/settings?setup=1" };
-  }
-
-  if (profile.role === "school_admin") {
-    return { ok: true, path: `/s/${school.slug}/admin` };
-  }
-
-  const { data: enrollment } = await supabase
-    .from("student_enrollments")
-    .select("id")
-    .eq("student_id", user.id)
-    .eq("school_id", profile.school_id)
-    .eq("is_active", true)
-    .limit(1)
-    .maybeSingle();
-
-  return {
-    ok: true,
-    path: enrollment ? `/s/${school.slug}/student` : "/settings?setup=1",
-  };
 }
 
 /**
@@ -176,10 +68,11 @@ export async function GET(request: Request) {
   const cookieNonce = parsedCookies.find((c) => c.name === GOOGLE_OAUTH_STATE_COOKIE)?.value;
 
   let safeNext: string | null = null;
+  let roleIntent: OAuthRoleIntent = "student";
   try {
     const parsedState = JSON.parse(
       Buffer.from(payloadB64, "base64url").toString("utf8")
-    ) as { nonce?: string; next?: string | null; iat?: number };
+    ) as { nonce?: string; next?: string | null; role?: string | null; iat?: number };
 
     const now = Date.now();
     if (
@@ -199,9 +92,12 @@ export async function GET(request: Request) {
     ) {
       safeNext = parsedState.next;
     }
+    roleIntent = resolveOAuthRoleIntent(parsedState.role, safeNext);
   } catch {
     return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
   }
+
+  const fallbackErrorRoute = roleIntent === "teacher" ? "/teacher/login" : "/login";
 
   const clientId =
     process.env.GOOGLE_CLIENT_ID?.trim() ||
@@ -209,7 +105,7 @@ export async function GET(request: Request) {
     "";
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || "";
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(new URL("/login?error=oauth_config", origin));
+    return NextResponse.redirect(new URL(`${fallbackErrorRoute}?error=oauth_config`, origin));
   }
 
   try {
@@ -231,7 +127,7 @@ export async function GET(request: Request) {
     };
 
     if (!tokenRes.ok || !tokenData.id_token) {
-      return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
+      return NextResponse.redirect(new URL(`${fallbackErrorRoute}?error=oauth_failed`, origin));
     }
 
     const env = getPublicEnv();
@@ -269,13 +165,16 @@ export async function GET(request: Request) {
     });
 
     if (idTokenErr) {
-      return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
+      return NextResponse.redirect(new URL(`${fallbackErrorRoute}?error=oauth_failed`, origin));
     }
 
-    const routeResult = await resolveAuthenticatedRedirect(supabase, safeNext);
+    const routeResult = await resolveAuthenticatedOAuthRedirect(supabase, {
+      safeNext,
+      roleIntent,
+    });
     const targetUrl = routeResult.ok
       ? new URL(routeResult.path, origin)
-      : new URL(`/login?error=${routeResult.errorCode}`, origin);
+      : new URL(`${fallbackErrorRoute}?error=${routeResult.errorCode}`, origin);
 
     const response = NextResponse.redirect(targetUrl);
     for (const item of pendingCookies) {
@@ -284,7 +183,7 @@ export async function GET(request: Request) {
     response.cookies.set(GOOGLE_OAUTH_STATE_COOKIE, "", { path: "/", maxAge: 0 });
     return response;
   } catch {
-    return NextResponse.redirect(new URL("/login?error=oauth_failed", origin));
+    return NextResponse.redirect(new URL(`${fallbackErrorRoute}?error=oauth_failed`, origin));
   }
 }
 
@@ -314,7 +213,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as { idToken?: string; next?: string };
+    const body = (await request.json()) as {
+      idToken?: string;
+      next?: string;
+      roleIntent?: string;
+    };
     const idToken = body.idToken?.trim();
     if (!idToken || idToken.length > 4096) {
       return NextResponse.json(
@@ -330,6 +233,7 @@ export async function POST(request: Request) {
       !body.next.startsWith("/onboarding")
         ? body.next
         : null;
+    const roleIntent = resolveOAuthRoleIntent(body.roleIntent, safeNext);
 
     const env = getPublicEnv();
     const parsedCookies = parseCookiesHeader(request.headers.get("cookie") || "");
@@ -375,7 +279,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const routeResult = await resolveAuthenticatedRedirect(supabase, safeNext);
+    const routeResult = await resolveAuthenticatedOAuthRedirect(supabase, {
+      safeNext,
+      roleIntent,
+    });
     if (!routeResult.ok) {
       const errResp = NextResponse.json(
         { ok: false, message: "هذا الحساب غير مفعل حالياً." },

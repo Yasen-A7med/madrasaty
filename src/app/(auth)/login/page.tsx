@@ -13,7 +13,11 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export interface LoginPageProps {
-  readonly searchParams?: Promise<{ readonly error?: string; readonly next?: string }>;
+  readonly searchParams?: Promise<{
+    readonly error?: string;
+    readonly next?: string;
+    readonly email?: string;
+  }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -38,6 +42,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           googleClientId={googleAuth.clientId}
           directRedirectReady={googleAuth.directRedirectReady}
           initialErrorCode={resolvedParams.error ?? null}
+          initialEmail={resolvedParams.email ?? null}
           nextPath={safeNext}
         />
       </main>

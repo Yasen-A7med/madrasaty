@@ -12,8 +12,20 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function TeacherLoginPage() {
-  const googleAuth = await getGoogleAuthStatus();
+export interface TeacherLoginPageProps {
+  readonly searchParams?: Promise<{
+    readonly email?: string;
+    readonly error?: string;
+  }>;
+}
+
+export default async function TeacherLoginPage({
+  searchParams,
+}: TeacherLoginPageProps) {
+  const [resolvedParams, googleAuth] = await Promise.all([
+    searchParams ?? Promise.resolve<{ readonly email?: string; readonly error?: string }>({}),
+    getGoogleAuthStatus(),
+  ]);
 
   return (
     <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
@@ -24,6 +36,8 @@ export default async function TeacherLoginPage() {
       <main className="mx-auto flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4 py-8 sm:px-6">
         <TeacherAuthClient
           mode="login"
+          initialEmail={resolvedParams.email ?? null}
+          initialErrorCode={resolvedParams.error ?? null}
           initialGoogleEnabled={googleAuth.enabled}
           googleClientId={googleAuth.clientId}
           directRedirectReady={googleAuth.directRedirectReady}

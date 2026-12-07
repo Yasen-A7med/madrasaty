@@ -32,24 +32,36 @@ import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonVariants } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 
 export interface TeacherAuthClientProps {
   readonly mode: "login" | "register";
+  readonly initialEmail?: string | null;
+  readonly initialErrorCode?: string | null;
   readonly initialGoogleEnabled?: boolean;
   readonly googleClientId?: string;
   readonly directRedirectReady?: boolean;
   readonly schoolsCatalog?: readonly K12SchoolCatalogItem[];
 }
 
+const TEACHER_ERROR_MESSAGES: Record<string, string> = {
+  missing_code: "تعذر استلام رمز المصادقة من Google.",
+  oauth_failed: "تعذر تسجيل الدخول بحساب Google. حاول مجدداً أو سجّل بالبريد.",
+  oauth_config: "إعدادات Google OAuth غير مكتملة على الخادم.",
+  session_missing: "انتهت الجلسة، أعد تسجيل الدخول.",
+  account_inactive: "الحساب غير مفعل حالياً.",
+};
+
 /**
  * Dedicated production Teacher Login & Teacher Registration (with Gmail 6-digit OTP verification).
  */
 export function TeacherAuthClient({
   mode,
+  initialEmail = null,
+  initialErrorCode = null,
   initialGoogleEnabled = false,
   googleClientId,
   directRedirectReady = false,
@@ -60,7 +72,7 @@ export function TeacherAuthClient({
 
   const [step, setStep] = React.useState<"form" | "otp">("form");
   const [fullName, setFullName] = React.useState("");
-  const [email, setEmail] = React.useState("");
+  const [email, setEmail] = React.useState(initialEmail ?? "");
   const [phone, setPhone] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
@@ -80,7 +92,10 @@ export function TeacherAuthClient({
   const [cooldown, setCooldown] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
-  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(
+    initialErrorCode ? (TEACHER_ERROR_MESSAGES[initialErrorCode] ?? null) : null
+  );
+  const [emailAlreadyExists, setEmailAlreadyExists] = React.useState(false);
   const turnstileRequired = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim());
 
   React.useEffect(() => {
@@ -113,6 +128,7 @@ export function TeacherAuthClient({
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
+    setEmailAlreadyExists(false);
     if (turnstileRequired && !turnstileToken) {
       setErrorMessage("يرجى إكمال التحقق الأمني (Cloudflare Turnstile) أولاً.");
       return;
@@ -137,6 +153,7 @@ export function TeacherAuthClient({
       if (!res.ok) {
         setTurnstileReset((n) => n + 1);
         setErrorMessage(res.error.message);
+        setEmailAlreadyExists(res.error.code === "CONFLICT");
         return;
       }
 
@@ -212,12 +229,12 @@ export function TeacherAuthClient({
             />
           </div>
 
-          <Badge variant="success" size="sm" className="mt-4">
+          <Badge variant="gold" size="sm" className="mt-4">
             <GraduationCap className="h-3.5 w-3.5" />
-            <span>بوابة المعلم · البكالوريا</span>
+            <span>بوابة المعلم · التعليم العام المصري</span>
           </Badge>
 
-          <h1 className="mt-2.5 text-2xl font-extrabold text-[#0A1F44] dark:text-white">
+          <h1 className="mt-2.5 text-2xl font-extrabold text-[#011738] dark:text-white">
             {step === "otp"
               ? "تفعيل البريد الإلكتروني"
               : mode === "login"
@@ -259,10 +276,34 @@ export function TeacherAuthClient({
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200"
+            className="mt-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200"
           >
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-            <span>{errorMessage}</span>
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+            {emailAlreadyExists && mode === "register" && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-red-200/70 pt-2.5 dark:border-red-500/30">
+                <Link
+                  href={
+                    email.trim()
+                      ? `/teacher/login?email=${encodeURIComponent(email.trim())}`
+                      : "/teacher/login"
+                  }
+                  className={buttonVariants({ variant: "primary", size: "sm" })}
+                >
+                  تسجيل الدخول بهذا البريد
+                </Link>
+                {initialGoogleEnabled && directRedirectReady && (
+                  <a
+                    href="/api/auth/google-login?role=teacher&next=/teacher"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    الدخول بحساب Google كمعلم
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -321,7 +362,9 @@ export function TeacherAuthClient({
             {initialGoogleEnabled && (
               <div className="mt-5">
                 <GoogleSignInButton
+                  label="المتابعة باستخدام Google"
                   nextPath="/teacher"
+                  roleIntent="teacher"
                   initialGoogleEnabled={initialGoogleEnabled}
                   googleClientId={googleClientId}
                   directRedirectReady={directRedirectReady}
@@ -384,7 +427,26 @@ export function TeacherAuthClient({
             </form>
           </>
         ) : (
-          <form onSubmit={handleRegister} className="mt-5 flex flex-col gap-3.5">
+          <>
+            {initialGoogleEnabled && (
+              <div className="mt-5">
+                <GoogleSignInButton
+                  label="التسجيل السريع باستخدام Google كمعلم"
+                  nextPath="/teacher"
+                  roleIntent="teacher"
+                  initialGoogleEnabled={initialGoogleEnabled}
+                  googleClientId={googleClientId}
+                  directRedirectReady={directRedirectReady}
+                />
+                <div className="my-5 flex items-center gap-3 text-xs font-semibold text-[var(--text-muted)]">
+                  <span className="h-px flex-1 bg-[var(--border-hairline)]" />
+                  <span>أو بالتسجيل اليدوي بالبريد</span>
+                  <span className="h-px flex-1 bg-[var(--border-hairline)]" />
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleRegister} className="mt-5 flex flex-col gap-3.5">
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <Input
                 label="الاسم الكامل"
@@ -559,6 +621,7 @@ export function TeacherAuthClient({
               <ArrowLeft className="h-5 w-5" />
             </Button>
           </form>
+          </>
         )}
 
         <div className="mt-6 flex items-center justify-between border-t border-[var(--border-hairline)] pt-4 text-xs">

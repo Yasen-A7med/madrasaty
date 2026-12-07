@@ -30,7 +30,7 @@ import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonVariants } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
@@ -117,6 +117,7 @@ export function RegisterClient({
   const [loading, setLoading] = React.useState(false);
   const [resending, setResending] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [emailAlreadyExists, setEmailAlreadyExists] = React.useState(false);
   const turnstileRequired = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim());
 
   React.useEffect(() => {
@@ -128,6 +129,7 @@ export function RegisterClient({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
+    setEmailAlreadyExists(false);
 
     if (!schoolId || !gradeId || !trackId) {
       setErrorMessage("يرجى اختيار المدرسة والصف الدراسي.");
@@ -169,6 +171,7 @@ export function RegisterClient({
       if (!result.ok) {
         setTurnstileReset((n) => n + 1);
         setErrorMessage(result.error.message);
+        setEmailAlreadyExists(result.error.code === "CONFLICT");
         return;
       }
 
@@ -257,10 +260,26 @@ export function RegisterClient({
         {errorMessage && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200"
+            className="mt-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200"
           >
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-            <span>{errorMessage}</span>
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+            {emailAlreadyExists && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-red-200/70 pt-2.5 dark:border-red-500/30">
+                <Link
+                  href={
+                    email.trim()
+                      ? `/login?email=${encodeURIComponent(email.trim())}`
+                      : "/login"
+                  }
+                  className={buttonVariants({ variant: "primary", size: "sm" })}
+                >
+                  تسجيل الدخول بهذا البريد
+                </Link>
+              </div>
+            )}
           </div>
         )}
 

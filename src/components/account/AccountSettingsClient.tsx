@@ -25,6 +25,7 @@ import {
   type AccountSettingsData,
 } from "@/application/account/actions";
 import { AcademicCascadePicker } from "@/components/academic/AcademicCascadePicker";
+import { ConvertToTeacherButton } from "@/components/account/ConvertToTeacherButton";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonVariants } from "@/components/ui/Button";
@@ -212,7 +213,13 @@ export function AccountSettingsClient({
             </Badge>
             <Badge variant="gold" size="md">
               <GraduationCap className="h-3.5 w-3.5" />
-              <span>{activeGrade?.nameAr ?? "التعليم العام المصري"}</span>
+              <span>
+                {data.role === "teacher"
+                  ? data.teacherProfile?.teacherCode
+                    ? `كود المعلم: ${data.teacherProfile.teacherCode}`
+                    : "بوابة المعلم"
+                  : activeGrade?.nameAr ?? "التعليم العام المصري"}
+              </span>
             </Badge>
           </div>
           <h1 className="mt-2 text-2xl font-extrabold text-[#011738] dark:text-white sm:text-3xl">
@@ -431,6 +438,8 @@ export function AccountSettingsClient({
           </div>
         </form>
       </Card>
+
+      {data.role === "student" && <ConvertToTeacherButton />}
     </div>
   );
 }

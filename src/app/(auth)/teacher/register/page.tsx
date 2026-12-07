@@ -3,6 +3,7 @@ import { listK12RegistrationCatalog } from "@/application/account/k12-catalog";
 import { SupportFooter } from "@/components/layout/SupportFooter";
 import { TopNavbar } from "@/components/layout/TopNavbar";
 import { TeacherAuthClient } from "@/components/teacher/TeacherAuthClient";
+import { getGoogleAuthStatus } from "@/lib/auth-providers";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 
 export const metadata: Metadata = {
@@ -13,7 +14,10 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function TeacherRegisterPage() {
-  const schoolsCatalog = await listK12RegistrationCatalog();
+  const [schoolsCatalog, googleAuth] = await Promise.all([
+    listK12RegistrationCatalog(),
+    getGoogleAuthStatus(),
+  ]);
 
   return (
     <div className="ambient-mesh min-h-dvh text-[var(--text-primary)]">
@@ -25,6 +29,9 @@ export default async function TeacherRegisterPage() {
         <TeacherAuthClient
           mode="register"
           schoolsCatalog={schoolsCatalog}
+          initialGoogleEnabled={googleAuth.enabled}
+          googleClientId={googleAuth.clientId}
+          directRedirectReady={googleAuth.directRedirectReady}
         />
       </main>
       <SupportFooter />
