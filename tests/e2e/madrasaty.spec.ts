@@ -58,6 +58,25 @@ test.describe("Madrasaty (منصة مدرستي) Public Routes & Brand Verificat
     expect(llmsText).toContain("madrasaty-eg.vercel.app");
     expect(llmsText).toContain("مدرستي");
     expect(llmsText.toLowerCase()).not.toContain("modarrag");
+
+    // Verify both /api/auth/google-signup?role=teacher and /api/auth/google-login?role=teacher redirect cleanly
+    for (const endpoint of [
+      "/api/auth/google-signup?role=teacher",
+      "/api/auth/google-login?role=teacher&next=/teacher",
+    ]) {
+      const oauthRes = await request.get(endpoint, { maxRedirects: 0 });
+      expect([302, 307]).toContain(oauthRes.status());
+      const locHeader = oauthRes.headers()["location"] ?? "";
+      expect(locHeader).toContain("accounts.google.com/o/oauth2/v2/auth");
+      const locUrl = new URL(locHeader);
+      expect(locUrl.searchParams.get("redirect_uri")).toContain("/api/auth/google-callback");
+      const rawState = locUrl.searchParams.get("state") ?? "";
+      const payload = JSON.parse(
+        Buffer.from(rawState.split(".")[0] ?? "", "base64url").toString("utf8")
+      ) as { role?: string; next?: string };
+      expect(payload.role).toBe("teacher");
+      expect(payload.next).toBe("/teacher");
+    }
   });
 
   test("homepage renders Madrasaty emblem, slogan, K-12 overview, and zero Modarrag traces", async ({

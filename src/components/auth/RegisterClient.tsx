@@ -341,6 +341,7 @@ export function RegisterClient({
               <div className="mt-5">
                 <GoogleSignInButton
                   label="التسجيل باستخدام Google"
+                  authMode="signup"
                   initialGoogleEnabled={initialGoogleEnabled}
                   googleClientId={googleClientId}
                   directRedirectReady={directRedirectReady}
@@ -359,7 +360,7 @@ export function RegisterClient({
                   label="الاسم الثلاثي للطالب (كما بالمدرسة)"
                   type="text"
                   required
-                  placeholder="مثال: أحمد محمود حسن"
+                  placeholder="اكتب اسمك الثلاثي بالكامل"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   startIcon={<User className="h-5 w-5" />}
@@ -440,7 +441,7 @@ export function RegisterClient({
                   <Input
                     label="اسم مدرستك"
                     required
-                    placeholder="مثال: مدرسة النصر الثانوية بنين"
+                    placeholder="اكتب اسم مدرستك بالكامل"
                     value={customSchoolNameAr}
                     onChange={(e) => setCustomSchoolNameAr(e.target.value)}
                     disabled={loading}

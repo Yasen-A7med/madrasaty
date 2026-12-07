@@ -111,7 +111,7 @@ export function CreateSchoolWizardClient({
               required
               value={nameAr}
               onChange={(e) => setNameAr(e.target.value)}
-              placeholder="مثال: مدرسة النصر الثانوية"
+              placeholder="اكتب الاسم الرسمي بالعربية"
               disabled={saving}
             />
             <Input
@@ -120,7 +120,7 @@ export function CreateSchoolWizardClient({
               dir="ltr"
               value={nameEn}
               onChange={(e) => setNameEn(e.target.value)}
-              placeholder="Al Nasr Secondary School"
+              placeholder="Official school name in English"
               disabled={saving}
             />
             <Input
@@ -131,7 +131,7 @@ export function CreateSchoolWizardClient({
               onChange={(e) =>
                 setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))
               }
-              placeholder="al-nasr-school"
+              placeholder="school-slug"
               disabled={saving}
             />
             <div className="flex flex-col gap-1.5">
@@ -160,7 +160,7 @@ export function CreateSchoolWizardClient({
               required
               value={directorate}
               onChange={(e) => setDirectorate(e.target.value)}
-              placeholder="مثال: إدارة شرق القاهرة"
+              placeholder="اكتب اسم الإدارة التعليمية"
               disabled={saving}
             />
 

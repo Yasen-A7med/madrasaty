@@ -32,6 +32,7 @@ export interface GoogleSignInButtonProps {
   readonly label?: string;
   readonly nextPath?: string;
   readonly roleIntent?: "student" | "teacher";
+  readonly authMode?: "login" | "signup";
   readonly initialGoogleEnabled?: boolean;
   readonly googleClientId?: string;
   readonly directRedirectReady?: boolean;
@@ -48,6 +49,7 @@ export function GoogleSignInButton({
   label = "المتابعة باستخدام Google",
   nextPath,
   roleIntent,
+  authMode = "login",
   googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
     "689065381474-qj0gf6arua6s2vlm9pkp3bt4nkq793sl.apps.googleusercontent.com",
   directRedirectReady = false,
@@ -182,7 +184,9 @@ export function GoogleSignInButton({
     setSetupHint(null);
 
     if (directRedirectReady) {
-      const loginUrl = new URL("/api/auth/google-login", window.location.origin);
+      const endpoint =
+        authMode === "signup" ? "/api/auth/google-signup" : "/api/auth/google-login";
+      const loginUrl = new URL(endpoint, window.location.origin);
       if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")) {
         loginUrl.searchParams.set("next", nextPath);
       }

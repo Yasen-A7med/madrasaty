@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Home, School } from "lucide-react";
+import { BookOpen, Home } from "lucide-react";
 import { MadrasatyLogo } from "@/components/brand/MadrasatyLogo";
 import { buttonVariants } from "@/components/ui/Button";
 
@@ -27,11 +27,11 @@ export default function NotFound() {
             <span>الرئيسية</span>
           </Link>
           <Link
-            href="/s/ali-bin-abi-talib"
+            href="/curriculum"
             className={buttonVariants({ variant: "outline", size: "lg" })}
           >
-            <School className="h-5 w-5" />
-            <span>المدرسة</span>
+            <BookOpen className="h-5 w-5" />
+            <span>خريطة المناهج</span>
           </Link>
         </div>
       </div>

@@ -385,7 +385,7 @@ export function TeacherMultiSchoolPortalClient({
 
                 <Input
                   label="ملاحظة لإدارة المدرسة (اختياري)"
-                  placeholder="أرغب في تدريس حصص المراجعة لطلاب البكالوريا..."
+                  placeholder="اكتب نبذة مختصرة عن المواد والصفوف التي تدرّسها..."
                   value={noteAr}
                   onChange={(e) => setNoteAr(e.target.value)}
                 />

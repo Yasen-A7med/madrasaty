@@ -434,6 +434,7 @@ export function TeacherAuthClient({
                   label="التسجيل السريع باستخدام Google كمعلم"
                   nextPath="/teacher"
                   roleIntent="teacher"
+                  authMode="signup"
                   initialGoogleEnabled={initialGoogleEnabled}
                   googleClientId={googleClientId}
                   directRedirectReady={directRedirectReady}
@@ -587,7 +588,7 @@ export function TeacherAuthClient({
                 <Input
                   label="اسم المدرسة"
                   required
-                  placeholder="مثال: مدرسة النصر الثانوية بنين"
+                  placeholder="اكتب اسم المدرسة بالكامل"
                   value={customSchoolNameAr}
                   onChange={(e) => setCustomSchoolNameAr(e.target.value)}
                   disabled={loading}
