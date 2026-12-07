@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo, IBM_Plex_Mono } from "next/font/google";
+import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { FirstTimeGuideModal } from "@/components/onboarding/FirstTimeGuideModal";
 import { PwaInstallPrompt } from "@/components/pwa/PwaInstallPrompt";
 import { ToastProvider } from "@/components/ui/Toast";
 import {
@@ -148,7 +150,11 @@ export default function RootLayout({
       </head>
       <body className="min-h-dvh bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
         <ToastProvider>
-          {children}
+          <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
+            {children}
+          </div>
+          <MobileBottomNav />
+          <FirstTimeGuideModal />
           <PwaInstallPrompt />
         </ToastProvider>
       </body>

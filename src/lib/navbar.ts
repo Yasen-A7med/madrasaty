@@ -37,7 +37,7 @@ export function buildTopNavbarLinks(
   if (!user) {
     return mark([
       { href: "/", label: "الرئيسية" },
-      { href: "/curriculum", label: "المناهج" },
+      { href: "/teachers", label: "المعلمون" },
       { href: "/lectures", label: "المحاضرات" },
       { href: "/teacher/login", label: "بوابة المعلم" },
     ]);
@@ -70,8 +70,8 @@ export function buildTopNavbarLinks(
     return mark([
       { href: "/", label: "الرئيسية" },
       { href: "/teacher", label: "بوابة المعلم" },
-      { href: "/lectures", label: "المحاضرات" },
-      { href: "/settings", label: "الحساب" },
+      { href: "/teacher/booklets", label: "المذكرات" },
+      { href: "/teacher/quizzes", label: "الامتحانات" },
     ]);
   }
 

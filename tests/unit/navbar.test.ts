@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildTopNavbarLinks } from "@/lib/navbar";
 
 describe("buildTopNavbarLinks", () => {
-  it("keeps guest navbar focused with curriculum explorer, global lectures, and teacher login", () => {
+  it("keeps guest navbar focused with teachers directory, global lectures, and teacher login", () => {
     const links = buildTopNavbarLinks(null, "/");
     expect(links.map((l) => l.href)).toEqual([
       "/",
-      "/curriculum",
+      "/teachers",
       "/lectures",
       "/teacher/login",
     ]);
@@ -26,13 +26,13 @@ describe("buildTopNavbarLinks", () => {
     ]);
   });
 
-  it("locks teacher navbar to teacher hub and global lectures", () => {
+  it("locks teacher navbar to teacher hub, booklets, and quizzes", () => {
     const links = buildTopNavbarLinks({ role: "teacher" }, "/teacher");
     expect(links.map((l) => l.href)).toEqual([
       "/",
       "/teacher",
-      "/lectures",
-      "/settings",
+      "/teacher/booklets",
+      "/teacher/quizzes",
     ]);
   });
 

@@ -7,12 +7,14 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   GraduationCap,
   KeyRound,
   Lock,
   Mail,
+  MessageCircle,
   Phone,
   Save,
   School,
@@ -27,6 +29,7 @@ import {
 import { AcademicCascadePicker } from "@/components/academic/AcademicCascadePicker";
 import { ConvertToTeacherButton } from "@/components/account/ConvertToTeacherButton";
 import { MotionReveal } from "@/components/motion/MotionPrimitives";
+import { TeacherSubjectGradePicker } from "@/components/teacher/TeacherSubjectGradePicker";
 import { Badge } from "@/components/ui/Badge";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -116,6 +119,20 @@ export function AccountSettingsClient({
   const [experienceYears, setExperienceYears] = React.useState(
     String(data.teacherProfile?.experienceYears ?? 0)
   );
+  const [bioAr, setBioAr] = React.useState(data.teacherProfile?.bioAr ?? "");
+  const [whatsappPhone, setWhatsappPhone] = React.useState(
+    data.teacherProfile?.whatsappPhone ?? data.phone ?? ""
+  );
+  const [teachingSubjects, setTeachingSubjects] = React.useState<string[]>(
+    data.teacherProfile?.teachingSubjects
+      ? [...data.teacherProfile.teachingSubjects]
+      : data.teacherProfile?.specialtyAr
+        ? [data.teacherProfile.specialtyAr]
+        : []
+  );
+  const [teachingGrades, setTeachingGrades] = React.useState<string[]>(
+    data.teacherProfile?.teachingGrades ? [...data.teacherProfile.teachingGrades] : []
+  );
 
   const [savingProfile, setSavingProfile] = React.useState(false);
   const [profileError, setProfileError] = React.useState<string | null>(null);
@@ -155,6 +172,11 @@ export function AccountSettingsClient({
         qualificationsAr: data.role === "teacher" ? qualificationsAr : null,
         experienceYears:
           data.role === "teacher" ? Number(experienceYears) || 0 : undefined,
+        bioAr: data.role === "teacher" ? bioAr.trim() || null : undefined,
+        whatsappPhone:
+          data.role === "teacher" ? whatsappPhone.trim() || null : undefined,
+        teachingSubjects: data.role === "teacher" ? teachingSubjects : undefined,
+        teachingGrades: data.role === "teacher" ? teachingGrades : undefined,
       });
 
       if (!res.ok) {
@@ -332,26 +354,64 @@ export function AccountSettingsClient({
           )}
 
           {data.role === "teacher" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="flex flex-col gap-4 pt-1">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Input
+                  label="التخصص الرئيسي"
+                  value={specialtyAr}
+                  onChange={(e) => setSpecialtyAr(e.target.value)}
+                />
+                <Input
+                  label="المؤهل العلمي"
+                  value={qualificationsAr}
+                  onChange={(e) => setQualificationsAr(e.target.value)}
+                />
+                <Input
+                  label="سنوات الخبرة"
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  max={50}
+                  value={experienceYears}
+                  onChange={(e) => setExperienceYears(e.target.value)}
+                />
+                <Input
+                  label="واتساب التواصل (يظهر في صفحتك)"
+                  dir="ltr"
+                  inputMode="numeric"
+                  placeholder="01012345678"
+                  value={whatsappPhone}
+                  onChange={(e) => setWhatsappPhone(e.target.value)}
+                  startIcon={<MessageCircle className="h-4 w-4" />}
+                />
+              </div>
+
               <Input
-                label="التخصص الدراسي"
-                value={specialtyAr}
-                onChange={(e) => setSpecialtyAr(e.target.value)}
+                label="نبذة مختصرة للطلاب"
+                placeholder="ملخص خبرتك وطريقتك في الشرح..."
+                value={bioAr}
+                onChange={(e) => setBioAr(e.target.value)}
               />
-              <Input
-                label="المؤهل العلمي"
-                value={qualificationsAr}
-                onChange={(e) => setQualificationsAr(e.target.value)}
+
+              <TeacherSubjectGradePicker
+                compact
+                selectedSubjects={teachingSubjects}
+                selectedGrades={teachingGrades}
+                onChangeSubjects={setTeachingSubjects}
+                onChangeGrades={setTeachingGrades}
               />
-              <Input
-                label="سنوات الخبرة"
-                type="number"
-                dir="ltr"
-                min={0}
-                max={50}
-                value={experienceYears}
-                onChange={(e) => setExperienceYears(e.target.value)}
-              />
+
+              {data.teacherProfile?.teacherCode && (
+                <div className="flex justify-start">
+                  <Link
+                    href={`/teachers/${data.teacherProfile.teacherCode}`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    <span>معاينة صفحتي العامة ({data.teacherProfile.teacherCode})</span>
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 

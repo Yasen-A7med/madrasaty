@@ -3,9 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Menu, Settings, User, X } from "lucide-react";
+import { HelpCircle, LogOut, Menu, Settings, User, X } from "lucide-react";
 import { signOutAction } from "@/application/auth/actions";
 import { MadrasatyLogo } from "@/components/brand/MadrasatyLogo";
+import { triggerOnboardingGuide } from "@/components/onboarding/FirstTimeGuideModal";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { UserRole } from "@/infrastructure/supabase/database.types";
@@ -166,8 +167,17 @@ export function TopNavbar({
             </nav>
           )}
 
-          {/* End: Theme Switcher + Role Account Controls */}
+          {/* End: Guide + Theme Switcher + Role Account Controls */}
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={triggerOnboardingGuide}
+              aria-label="دليل الاستخدام"
+              title="دليل الاستخدام"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[#012B65] transition-colors hover:border-[#C98718]/50 hover:bg-[var(--bg-sunken)] dark:text-[#F8C647]"
+            >
+              <HelpCircle className="h-4.5 w-4.5" />
+            </button>
             <ThemeToggle />
 
             {activeUser ? (
@@ -262,6 +272,14 @@ export function TopNavbar({
                         {item.label}
                       </Link>
                     ))}
+                      <Link
+                        href="/guide"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex min-h-[48px] items-center gap-2 rounded-xl px-4 text-base font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-sunken)]"
+                      >
+                        <HelpCircle className="h-4 w-4 text-[#C98718]" />
+                        <span>دليل الاستخدام</span>
+                      </Link>
                   </nav>
                 )}
 

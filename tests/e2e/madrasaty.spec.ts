@@ -5,6 +5,10 @@ const EXPECTED_SITE_URL =
 
 const PUBLIC_PAGES = [
   "/",
+  "/teachers",
+  "/booklets",
+  "/quizzes",
+  "/guide",
   "/curriculum",
   "/baccalaureate",
   "/lectures",
@@ -14,6 +18,7 @@ const PUBLIC_PAGES = [
   "/login",
   "/register",
   "/teacher/login",
+  "/teacher/register",
 ];
 
 async function assertNoHorizontalOverflow(page: Page) {
@@ -157,6 +162,51 @@ test.describe("Madrasaty (منصة مدرستي) Public Routes & Brand Verificat
     await page.getByRole("button", { name: "نظام البكالوريا المصرية" }).click();
     await expect(gradeSelect).toContainText("الصف الثاني الثانوي (نظام البكالوريا)");
     await assertNoHorizontalOverflow(page);
+  });
+
+  test("/teacher/register advances smoothly across 2-step wizard with multi-subject & grade picker", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/teacher/register", { waitUntil: "domcontentloaded" });
+
+    await page.getByPlaceholder("مثال: أ/ أحمد محمد").fill("أحمد محمود علي");
+    await page.getByPlaceholder("01012345678").fill("01012345678");
+    await page.getByPlaceholder("name@example.com").fill("teacher-ui@example.com");
+    await page.getByPlaceholder("••••••••").fill("TeacherPass99#");
+    await page.getByRole("button", { name: /التالي: اختر المواد والصفوف/ }).click();
+
+    await expect(page.getByText("المواد التي تدرسها")).toBeVisible();
+    await expect(page.getByText("الصفوف الدراسية")).toBeVisible();
+    await expect(page.getByRole("button", { name: /الفيزياء/ })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+  });
+
+  test("first-time onboarding guide opens on /, completes smoothly, and stays dismissed across reload", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/", { waitUntil: "networkidle" });
+
+    const dialog = page.getByRole("dialog", { name: /دليل البداية السريعة/ });
+    await expect(dialog).toBeVisible({ timeout: 5_000 });
+
+    await dialog.getByRole("button", { name: "أنا معلم" }).click();
+    await expect(dialog.getByText("١. سجّل وحدد موادك وصفوفك")).toBeVisible();
+    await dialog.getByRole("button", { name: "إغلاق الدليل" }).click();
+    await expect(dialog).toBeHidden();
+
+    // Mobile bottom nav is visible on phone & hidden on desktop
+    const mobileNav = page.getByRole("navigation", { name: "التنقل السفلي للجوال" });
+    await expect(mobileNav).toBeVisible();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(mobileNav).toBeHidden();
+
+    // Dismissal persists on reload
+    await page.reload({ waitUntil: "networkidle" });
+    await page.waitForTimeout(900);
+    await expect(dialog).toBeHidden();
   });
 
   test("all public pages render cleanly at desktop (1440px) and mobile (390px) in light & dark modes", async ({

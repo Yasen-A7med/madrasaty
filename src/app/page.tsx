@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BookText, ClipboardCheck, PlayCircle, Users } from "lucide-react";
 import { getCurrentUserContext } from "@/application/auth/actions";
 import { TrackArtwork } from "@/components/brand/TrackIcon";
 import { HeroShowcase } from "@/components/landing/HeroShowcase";
@@ -122,6 +123,63 @@ export default async function HomePage() {
           primaryHref={userCtx ? portalHref : "/register"}
           primaryLabel={userCtx ? "دخول البوابة" : "إنشاء حساب"}
         />
+
+        {/* Quick 4-Tile Mobile-First Platform Explorer */}
+        <div className="mx-auto mt-7 max-w-6xl px-4 sm:px-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Link
+              href="/teachers"
+              className="flex items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 p-3.5 shadow-xs transition hover:border-[#C98718]/50"
+            >
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#011738] text-[#F8C647]">
+                <Users className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold">المعلمون</p>
+                <p className="truncate text-[11px] text-[var(--text-muted)]">دليل الصفحات</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/lectures"
+              className="flex items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 p-3.5 shadow-xs transition hover:border-[#C98718]/50"
+            >
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#012B65] text-white">
+                <PlayCircle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold">المحاضرات</p>
+                <p className="truncate text-[11px] text-[var(--text-muted)]">شروحات مسجلة</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/booklets"
+              className="flex items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 p-3.5 shadow-xs transition hover:border-[#C98718]/50"
+            >
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-[#8F5B04] dark:bg-[#E6A82A]/20 dark:text-[#F8C647]">
+                <BookText className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold">المذكرات</p>
+                <p className="truncate text-[11px] text-[var(--text-muted)]">ملخصات PDF</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/quizzes"
+              className="flex items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 p-3.5 shadow-xs transition hover:border-[#C98718]/50"
+            >
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <ClipboardCheck className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold">الامتحانات</p>
+                <p className="truncate text-[11px] text-[var(--text-muted)]">تصحيح فوري</p>
+              </div>
+            </Link>
+          </div>
+        </div>
       </div>
 
       {/* Active Schools */}
@@ -149,7 +207,7 @@ export default async function HomePage() {
               مسارات البكالوريا
             </h2>
             <p className="mt-1 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
-              المجموع ٤٠٠ درجة (٤ مواد): اللغة العربية، اللغة الأجنبية الأولى، التاريخ المصري، ومادة تخصص واحدة فقط — مع الثقافة المالية والتربية الرياضية خارج المجموع.
+              المجموع ٤٠٠ درجة: ٣ مواد مشتركة + مادة تخصص واحدة من مسارك.
             </p>
           </div>
           <Badge variant="neutral" size="md" className="self-start sm:self-center">
@@ -317,14 +375,14 @@ export default async function HomePage() {
               </p>
             </Link>
             <Link
-              href="/about"
+              href="/guide"
               className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition hover:border-[#012B65] dark:hover:border-[#F8C647]"
             >
               <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-                عن منصة مدرستي
+                دليل البداية السريعة
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                رسالة المنصة، المعايير المعتمدة، وقنوات الدعم المباشر للطلاب والمعلمين.
+                شرح مبسط من ٣ خطوات للطلاب والمعلمين وأولياء الأمور.
               </p>
             </Link>
           </div>

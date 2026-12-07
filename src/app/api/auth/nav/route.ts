@@ -26,13 +26,25 @@ export async function GET(request: Request) {
   const userCtx = await getCurrentUserContext().catch(() => null);
   if (!userCtx) {
     return NextResponse.json(
-      { user: null, links: null },
+      { user: null, links: null, portalHref: "/login" },
       { headers: { "Cache-Control": "private, no-store" } }
     );
   }
 
+  let portalHref = "/settings?setup=1";
+  if (userCtx.isSuperAdmin || userCtx.role === "super_admin") {
+    portalHref = "/super-admin";
+  } else if (userCtx.role === "teacher") {
+    portalHref = "/teacher";
+  } else if (userCtx.role === "school_admin" && userCtx.schoolSlug) {
+    portalHref = `/s/${userCtx.schoolSlug}/admin`;
+  } else if (userCtx.role === "student" && userCtx.schoolSlug) {
+    portalHref = `/s/${userCtx.schoolSlug}/student`;
+  }
+
   return NextResponse.json(
     {
+      portalHref,
       user: {
         role: userCtx.role,
         roleLabelAr: getUserRoleLabel(userCtx.role, "ar"),

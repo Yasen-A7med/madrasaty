@@ -239,6 +239,167 @@ export type ConvertStudentToTeacherRpcResult =
       readonly message_ar: string;
     };
 
+export interface PublicTeacherDirectoryRpcItem {
+  readonly teacher_id: string;
+  readonly teacher_code: string;
+  readonly full_name: string;
+  readonly avatar_url: string | null;
+  readonly specialty_ar: string;
+  readonly bio_ar: string | null;
+  readonly qualifications_ar: string | null;
+  readonly experience_years: number;
+  readonly teaching_subjects: readonly string[];
+  readonly teaching_grades: readonly string[];
+  readonly whatsapp_phone: string | null;
+  readonly schools_count: number;
+  readonly lectures_count: number;
+  readonly booklets_count: number;
+  readonly quizzes_count: number;
+}
+
+export interface PublicBookletCatalogRpcItem {
+  readonly id: string;
+  readonly title_ar: string;
+  readonly description_ar: string | null;
+  readonly grade_code: string;
+  readonly subject_name_ar: string;
+  readonly file_url: string;
+  readonly pages_count: number | null;
+  readonly created_at: string;
+  readonly teacher_name: string;
+  readonly teacher_code: string;
+}
+
+export interface PublicQuizCatalogRpcItem {
+  readonly id: string;
+  readonly title_ar: string;
+  readonly description_ar: string | null;
+  readonly grade_code: string;
+  readonly subject_name_ar: string;
+  readonly duration_minutes: number;
+  readonly pass_percent: number;
+  readonly questions_count: number;
+  readonly created_at: string;
+  readonly teacher_name: string;
+  readonly teacher_code: string;
+}
+
+export type PublicTeacherProfileRpcResult =
+  | { readonly found: false }
+  | {
+      readonly found: true;
+      readonly teacher: {
+        readonly teacher_id: string;
+        readonly teacher_code: string;
+        readonly full_name: string;
+        readonly avatar_url: string | null;
+        readonly specialty_ar: string;
+        readonly bio_ar: string | null;
+        readonly qualifications_ar: string | null;
+        readonly experience_years: number;
+        readonly teaching_subjects: readonly string[];
+        readonly teaching_grades: readonly string[];
+        readonly whatsapp_phone: string | null;
+      };
+      readonly schools: ReadonlyArray<{
+        readonly slug: string;
+        readonly name_ar: string;
+        readonly governorate: string;
+      }>;
+      readonly booklets: ReadonlyArray<{
+        readonly id: string;
+        readonly title_ar: string;
+        readonly description_ar: string | null;
+        readonly grade_code: string;
+        readonly subject_name_ar: string;
+        readonly file_url: string;
+        readonly pages_count: number | null;
+        readonly created_at: string;
+      }>;
+      readonly quizzes: ReadonlyArray<{
+        readonly id: string;
+        readonly title_ar: string;
+        readonly description_ar: string | null;
+        readonly grade_code: string;
+        readonly subject_name_ar: string;
+        readonly duration_minutes: number;
+        readonly pass_percent: number;
+        readonly questions_count: number;
+        readonly created_at: string;
+      }>;
+      readonly lectures: ReadonlyArray<{
+        readonly id: string;
+        readonly title_ar: string;
+        readonly description_ar: string | null;
+        readonly duration_minutes: number | null;
+        readonly school_slug: string;
+        readonly school_name_ar: string;
+        readonly subject_name_ar: string;
+        readonly created_at: string;
+      }>;
+    };
+
+export type QuizQuestionsForStudentRpcResult =
+  | { readonly found: false }
+  | {
+      readonly found: true;
+      readonly quiz: {
+        readonly id: string;
+        readonly title_ar: string;
+        readonly description_ar: string | null;
+        readonly grade_code: string;
+        readonly subject_name_ar: string;
+        readonly duration_minutes: number;
+        readonly pass_percent: number;
+        readonly teacher_name: string;
+        readonly teacher_code: string;
+      };
+      readonly questions: ReadonlyArray<{
+        readonly id: string;
+        readonly sort_order: number;
+        readonly question_ar: string;
+        readonly options_ar: readonly string[];
+      }>;
+    };
+
+export type SubmitQuizAttemptRpcResult =
+  | {
+      readonly ok: true;
+      readonly attempt_id: string;
+      readonly score: number;
+      readonly total_questions: number;
+      readonly percentage: number;
+      readonly passed: boolean;
+      readonly pass_percent: number;
+      readonly review: ReadonlyArray<{
+        readonly question_id: string;
+        readonly question_ar: string;
+        readonly options_ar: readonly string[];
+        readonly selected_index: number | null;
+        readonly correct_option_index: number;
+        readonly is_correct: boolean;
+        readonly explanation_ar: string | null;
+      }>;
+    }
+  | {
+      readonly ok: false;
+      readonly code: "unauthenticated" | "forbidden" | "not_found" | "no_questions";
+      readonly message_ar: string;
+    };
+
+export interface TeacherQuizAttemptRpcItem {
+  readonly id: string;
+  readonly quiz_id: string;
+  readonly quiz_title_ar: string;
+  readonly student_id: string;
+  readonly student_name: string;
+  readonly score: number;
+  readonly total_questions: number;
+  readonly percentage: number;
+  readonly passed: boolean;
+  readonly submitted_at: string;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -652,6 +813,9 @@ export interface Database {
           bio_ar: string | null;
           qualifications_ar: string | null;
           experience_years: number;
+          teaching_subjects: string[];
+          teaching_grades: string[];
+          whatsapp_phone: string | null;
           is_approved: boolean;
           approval_status: TeacherApprovalStatus;
           rejection_reason_ar: string | null;
@@ -668,6 +832,9 @@ export interface Database {
           bio_ar?: string | null;
           qualifications_ar?: string | null;
           experience_years?: number;
+          teaching_subjects?: string[];
+          teaching_grades?: string[];
+          whatsapp_phone?: string | null;
           is_approved?: boolean;
           approval_status?: TeacherApprovalStatus;
           rejection_reason_ar?: string | null;
@@ -684,6 +851,9 @@ export interface Database {
           bio_ar?: string | null;
           qualifications_ar?: string | null;
           experience_years?: number;
+          teaching_subjects?: string[];
+          teaching_grades?: string[];
+          whatsapp_phone?: string | null;
           is_approved?: boolean;
           approval_status?: TeacherApprovalStatus;
           rejection_reason_ar?: string | null;
@@ -1492,6 +1662,218 @@ export interface Database {
         };
         Relationships: [];
       };
+      teacher_booklets: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          school_id: string | null;
+          title_ar: string;
+          description_ar: string | null;
+          grade_code: string;
+          subject_name_ar: string;
+          file_url: string;
+          pages_count: number | null;
+          is_published: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          school_id?: string | null;
+          title_ar: string;
+          description_ar?: string | null;
+          grade_code: string;
+          subject_name_ar: string;
+          file_url: string;
+          pages_count?: number | null;
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string;
+          school_id?: string | null;
+          title_ar?: string;
+          description_ar?: string | null;
+          grade_code?: string;
+          subject_name_ar?: string;
+          file_url?: string;
+          pages_count?: number | null;
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "teacher_booklets_teacher_id_fkey";
+            columns: ["teacher_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "teacher_booklets_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      teacher_quizzes: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          school_id: string | null;
+          title_ar: string;
+          description_ar: string | null;
+          grade_code: string;
+          subject_name_ar: string;
+          duration_minutes: number;
+          pass_percent: number;
+          is_published: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          school_id?: string | null;
+          title_ar: string;
+          description_ar?: string | null;
+          grade_code: string;
+          subject_name_ar: string;
+          duration_minutes?: number;
+          pass_percent?: number;
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string;
+          school_id?: string | null;
+          title_ar?: string;
+          description_ar?: string | null;
+          grade_code?: string;
+          subject_name_ar?: string;
+          duration_minutes?: number;
+          pass_percent?: number;
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "teacher_quizzes_teacher_id_fkey";
+            columns: ["teacher_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "teacher_quizzes_school_id_fkey";
+            columns: ["school_id"];
+            isOneToOne: false;
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      quiz_questions: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          sort_order: number;
+          question_ar: string;
+          options_ar: string[];
+          correct_option_index: number;
+          explanation_ar: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          sort_order?: number;
+          question_ar: string;
+          options_ar: string[];
+          correct_option_index: number;
+          explanation_ar?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          sort_order?: number;
+          question_ar?: string;
+          options_ar?: string[];
+          correct_option_index?: number;
+          explanation_ar?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quiz_questions_quiz_id_fkey";
+            columns: ["quiz_id"];
+            isOneToOne: false;
+            referencedRelation: "teacher_quizzes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      quiz_attempts: {
+        Row: {
+          id: string;
+          quiz_id: string;
+          student_id: string;
+          answers: Json;
+          score: number;
+          total_questions: number;
+          percentage: number;
+          passed: boolean;
+          submitted_at: string;
+        };
+        Insert: {
+          id?: string;
+          quiz_id: string;
+          student_id: string;
+          answers?: Json;
+          score: number;
+          total_questions: number;
+          percentage: number;
+          passed?: boolean;
+          submitted_at?: string;
+        };
+        Update: {
+          id?: string;
+          quiz_id?: string;
+          student_id?: string;
+          answers?: Json;
+          score?: number;
+          total_questions?: number;
+          percentage?: number;
+          passed?: boolean;
+          submitted_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "quiz_attempts_quiz_id_fkey";
+            columns: ["quiz_id"];
+            isOneToOne: false;
+            referencedRelation: "teacher_quizzes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "quiz_attempts_student_id_fkey";
+            columns: ["student_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1625,6 +2007,41 @@ export interface Database {
           readonly code?: string;
           readonly message_ar?: string;
         };
+      };
+      get_quiz_questions_for_student: {
+        Args: {
+          p_quiz_id: string;
+        };
+        Returns: QuizQuestionsForStudentRpcResult;
+      };
+      submit_quiz_attempt: {
+        Args: {
+          p_quiz_id: string;
+          p_answers?: Json;
+        };
+        Returns: SubmitQuizAttemptRpcResult;
+      };
+      get_public_teachers_directory: {
+        Args: Record<string, never>;
+        Returns: readonly PublicTeacherDirectoryRpcItem[];
+      };
+      get_public_teacher_profile: {
+        Args: {
+          p_teacher_code: string;
+        };
+        Returns: PublicTeacherProfileRpcResult;
+      };
+      get_public_booklets_catalog: {
+        Args: Record<string, never>;
+        Returns: readonly PublicBookletCatalogRpcItem[];
+      };
+      get_public_quizzes_catalog: {
+        Args: Record<string, never>;
+        Returns: readonly PublicQuizCatalogRpcItem[];
+      };
+      get_teacher_quiz_attempts: {
+        Args: Record<string, never>;
+        Returns: readonly TeacherQuizAttemptRpcItem[];
       };
     };
     Enums: {

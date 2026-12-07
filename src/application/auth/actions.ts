@@ -485,6 +485,19 @@ export async function verifySignupOtpAction(
   }
 
   if (payload.accountType === "teacher") {
+    if (userId) {
+      const targetClient = supabaseAdmin ?? supabase;
+      await targetClient
+        .from("teacher_profiles")
+        .update({
+          teaching_subjects: [...(payload.teachingSubjects ?? [])],
+          teaching_grades: [...(payload.teachingGrades ?? [])],
+          whatsapp_phone: payload.whatsappPhone ?? null,
+          bio_ar: payload.bioAr ?? null,
+        })
+        .eq("id", userId);
+    }
+
     if (payload.targetSchoolId === "__other__" && payload.customSchoolNameAr) {
       const { data: customSchoolRes } = await supabase.rpc("register_custom_school", {
         p_school_name_ar: payload.customSchoolNameAr,

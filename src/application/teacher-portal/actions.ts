@@ -41,6 +41,13 @@ export interface TeacherMultiSchoolPortalData {
   readonly specialtyAr: string;
   readonly qualificationsAr: string | null;
   readonly experienceYears: number;
+  readonly bioAr: string | null;
+  readonly whatsappPhone: string | null;
+  readonly teachingSubjects: readonly string[];
+  readonly teachingGrades: readonly string[];
+  readonly bookletsCount: number;
+  readonly quizzesCount: number;
+  readonly totalQuizAttemptsCount: number;
   readonly approvedSchools: readonly TeacherPortalSchoolItem[];
   readonly availableSchools: readonly TeacherPortalSchoolItem[];
 }
@@ -97,9 +104,21 @@ const teacherSignupSchema = z.object({
     .trim()
     .regex(/^01[0125][0-9]{8}$/, "رقم الهاتف المصري يجب أن يكون ١١ رقماً ويبدأ بـ 01"),
   password: z.string().min(8, "كلمة المرور يجب أن لا تقل عن ٨ أحرف").max(128),
-  specialtyAr: z.string().trim().min(2, "اذكر التخصص الدراسي بوضوح").max(120),
-  qualificationsAr: z.string().trim().min(3, "اذكر المؤهل العلمي").max(240),
+  specialtyAr: z.string().trim().max(120).optional().default(""),
+  qualificationsAr: z.string().trim().max(240).optional().default(""),
   experienceYears: z.coerce.number().int().min(0).max(50).default(0),
+  teachingSubjects: z.array(z.string().trim().min(2).max(120)).max(12).optional().default([]),
+  teachingGrades: z.array(z.string().trim().min(2).max(40)).max(15).optional().default([]),
+  whatsappPhone: z
+    .string()
+    .trim()
+    .refine(
+      (v) => !v || /^01[0125][0-9]{8}$/.test(v),
+      "رقم الواتساب المصري يجب أن يكون ١١ رقماً ويبدأ بـ 01"
+    )
+    .optional()
+    .nullable(),
+  bioAr: z.string().trim().max(400).optional().nullable(),
   targetSchoolId: z.string().trim().optional().nullable(),
   customSchoolNameAr: z.string().trim().max(120).optional().nullable(),
   applicationNoteAr: z.string().trim().max(400).optional().nullable(),
@@ -195,15 +214,33 @@ export async function signUpTeacherWithOtpAction(
     }
   }
 
+  const resolvedSpecialty =
+    input.specialtyAr.trim() ||
+    input.teachingSubjects[0]?.trim() ||
+    "";
+
+  if (resolvedSpecialty.length < 2) {
+    return err("VALIDATION_ERROR", "يرجى اختيار مادة دراسية واحدة على الأقل أو كتابة التخصص.");
+  }
+
+  const normalizedSubjects =
+    input.teachingSubjects.length > 0
+      ? Array.from(new Set(input.teachingSubjects.map((s) => s.trim()).filter(Boolean)))
+      : [resolvedSpecialty];
+
   const { otpCode } = await issueOtpChallenge({
     accountType: "teacher",
     fullName: input.fullName,
     email: normalizedEmail,
     phone: input.phone,
     password: input.password,
-    specialtyAr: input.specialtyAr,
-    qualificationsAr: input.qualificationsAr,
+    specialtyAr: resolvedSpecialty,
+    qualificationsAr: input.qualificationsAr.trim(),
     experienceYears: input.experienceYears,
+    teachingSubjects: normalizedSubjects,
+    teachingGrades: Array.from(new Set(input.teachingGrades)),
+    whatsappPhone: input.whatsappPhone?.trim() || input.phone,
+    bioAr: input.bioAr?.trim() || null,
     targetSchoolId:
       input.targetSchoolId === "__other__"
         ? "__other__"
@@ -266,11 +303,13 @@ export async function getTeacherMultiSchoolPortalData(): Promise<
     return err("FORBIDDEN", "هذه البوابة مخصصة لحسابات المعلمين فقط.");
   }
 
-  const [tpRes, schoolsRes, membershipsRes, sessionsRes, lecturesRes] =
+  const [tpRes, schoolsRes, membershipsRes, sessionsRes, lecturesRes, bookletsRes, quizzesRes, attemptsRes] =
     await Promise.all([
       supabase
         .from("teacher_profiles")
-        .select("teacher_code, specialty_ar, qualifications_ar, experience_years")
+        .select(
+          "teacher_code, specialty_ar, qualifications_ar, experience_years, bio_ar, whatsapp_phone, teaching_subjects, teaching_grades"
+        )
         .eq("id", user.id)
         .maybeSingle(),
       supabase
@@ -291,6 +330,15 @@ export async function getTeacherMultiSchoolPortalData(): Promise<
         .from("lectures")
         .select("school_id")
         .eq("teacher_id", user.id),
+      supabase
+        .from("teacher_booklets")
+        .select("id", { count: "exact", head: true })
+        .eq("teacher_id", user.id),
+      supabase
+        .from("teacher_quizzes")
+        .select("id", { count: "exact", head: true })
+        .eq("teacher_id", user.id),
+      supabase.rpc("get_teacher_quiz_attempts"),
     ]);
 
   const membershipBySchool = new Map<
@@ -368,9 +416,18 @@ export async function getTeacherMultiSchoolPortalData(): Promise<
     email: profile.email ?? user.email ?? null,
     phone: profile.phone,
     teacherCode: tpRes.data?.teacher_code ?? "T-NEW",
-    specialtyAr: tpRes.data?.specialty_ar ?? "معلم ثانوي عام — نظام البكالوريا",
+    specialtyAr: tpRes.data?.specialty_ar ?? "معلم بـ منصة مدرستي",
     qualificationsAr: tpRes.data?.qualifications_ar ?? null,
     experienceYears: tpRes.data?.experience_years ?? 0,
+    bioAr: tpRes.data?.bio_ar ?? null,
+    whatsappPhone: tpRes.data?.whatsapp_phone ?? null,
+    teachingSubjects: tpRes.data?.teaching_subjects ?? [],
+    teachingGrades: tpRes.data?.teaching_grades ?? [],
+    bookletsCount: bookletsRes.count ?? 0,
+    quizzesCount: quizzesRes.count ?? 0,
+    totalQuizAttemptsCount: Array.isArray(attemptsRes.data)
+      ? attemptsRes.data.length
+      : 0,
     approvedSchools,
     availableSchools,
   });

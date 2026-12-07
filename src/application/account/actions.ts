@@ -26,6 +26,10 @@ export interface AccountSettingsData {
     readonly specialtyAr: string;
     readonly qualificationsAr: string | null;
     readonly experienceYears: number;
+    readonly bioAr: string | null;
+    readonly whatsappPhone: string | null;
+    readonly teachingSubjects: readonly string[];
+    readonly teachingGrades: readonly string[];
   } | null;
   readonly schoolsCatalog: readonly K12SchoolCatalogItem[];
 }
@@ -45,6 +49,18 @@ const updateAccountSchema = z.object({
   specialtyAr: z.string().trim().min(2).max(120).optional().nullable(),
   qualificationsAr: z.string().trim().max(240).optional().nullable(),
   experienceYears: z.coerce.number().int().min(0).max(50).optional(),
+  bioAr: z.string().trim().max(400).optional().nullable(),
+  whatsappPhone: z
+    .string()
+    .trim()
+    .refine(
+      (v) => !v || /^01[0125][0-9]{8}$/.test(v),
+      "رقم الواتساب المصري يجب أن يكون ١١ رقماً ويبدأ بـ 01"
+    )
+    .optional()
+    .nullable(),
+  teachingSubjects: z.array(z.string().trim().min(2).max(120)).max(12).optional(),
+  teachingGrades: z.array(z.string().trim().min(2).max(40)).max(15).optional(),
 });
 
 const updatePasswordSchema = z
@@ -107,7 +123,9 @@ export async function getAccountSettingsData(): Promise<ActionResult<AccountSett
   if (profile.role === "teacher") {
     const { data: tp } = await supabase
       .from("teacher_profiles")
-      .select("teacher_code, specialty_ar, qualifications_ar, experience_years")
+      .select(
+        "teacher_code, specialty_ar, qualifications_ar, experience_years, bio_ar, whatsapp_phone, teaching_subjects, teaching_grades"
+      )
       .eq("id", user.id)
       .maybeSingle();
 
@@ -117,6 +135,10 @@ export async function getAccountSettingsData(): Promise<ActionResult<AccountSett
         specialtyAr: tp.specialty_ar,
         qualificationsAr: tp.qualifications_ar,
         experienceYears: tp.experience_years,
+        bioAr: tp.bio_ar,
+        whatsappPhone: tp.whatsapp_phone,
+        teachingSubjects: tp.teaching_subjects ?? [],
+        teachingGrades: tp.teaching_grades ?? [],
       };
     }
   }
@@ -276,13 +298,31 @@ export async function updateAccountSettingsAction(
     return err("INTERNAL_ERROR", updateErr.message || "تعذر تحديث بيانات الحساب.");
   }
 
-  if (profile.role === "teacher" && input.specialtyAr) {
+  if (profile.role === "teacher") {
+    const nextSubjects = input.teachingSubjects
+      ? Array.from(new Set(input.teachingSubjects.map((s) => s.trim()).filter(Boolean)))
+      : undefined;
+    const resolvedSpecialty =
+      input.specialtyAr?.trim() || nextSubjects?.[0] || undefined;
+
     await supabase
       .from("teacher_profiles")
       .update({
-        specialty_ar: input.specialtyAr,
-        qualifications_ar: input.qualificationsAr ?? null,
-        experience_years: input.experienceYears ?? 0,
+        ...(resolvedSpecialty ? { specialty_ar: resolvedSpecialty } : {}),
+        ...(input.qualificationsAr !== undefined
+          ? { qualifications_ar: input.qualificationsAr ?? null }
+          : {}),
+        ...(input.experienceYears !== undefined
+          ? { experience_years: input.experienceYears }
+          : {}),
+        ...(input.bioAr !== undefined ? { bio_ar: input.bioAr ?? null } : {}),
+        ...(input.whatsappPhone !== undefined
+          ? { whatsapp_phone: input.whatsappPhone || null }
+          : {}),
+        ...(nextSubjects ? { teaching_subjects: nextSubjects } : {}),
+        ...(input.teachingGrades
+          ? { teaching_grades: Array.from(new Set(input.teachingGrades)) }
+          : {}),
       })
       .eq("id", user.id);
   }
@@ -296,6 +336,7 @@ export async function updateAccountSettingsAction(
 
   revalidatePath("/settings");
   revalidatePath("/teacher");
+  revalidatePath("/teachers");
 
   return ok({ schoolSlug: null });
 }

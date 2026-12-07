@@ -32,6 +32,10 @@ export interface PendingTeacherOtpPayload {
   readonly specialtyAr: string;
   readonly qualificationsAr: string;
   readonly experienceYears: number;
+  readonly teachingSubjects?: readonly string[];
+  readonly teachingGrades?: readonly string[];
+  readonly whatsappPhone?: string | null;
+  readonly bioAr?: string | null;
   readonly targetSchoolId: string | null;
   readonly customSchoolNameAr?: string | null;
   readonly applicationNoteAr: string | null;

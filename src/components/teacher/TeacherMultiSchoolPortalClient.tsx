@@ -6,13 +6,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  BookText,
   Building2,
   CalendarPlus,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
+  Copy,
+  ExternalLink,
   Search,
   Send,
   Settings,
+  Sparkles,
   Video,
   XCircle,
 } from "lucide-react";
@@ -56,6 +61,22 @@ export function TeacherMultiSchoolPortalClient({
     React.useState<TeacherPortalSchoolItem | null>(null);
   const [noteAr, setNoteAr] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
+
+  const handleCopyPublicProfile = async () => {
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://madrasaty-eg.vercel.app";
+    const url = `${origin}/teachers/${data.teacherCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({
+        title: "تم نسخ رابط صفحتك العامة ✓",
+        description: url,
+        variant: "success",
+      });
+    } catch {
+      toast({ title: "انسخ الرابط يدوياً", description: url, variant: "info" });
+    }
+  };
 
   const filteredAvailable = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -131,6 +152,15 @@ export function TeacherMultiSchoolPortalClient({
                 {data.specialtyAr} · خبرة {formatArabicNumber(data.experienceYears)} سنوات
                 {data.qualificationsAr ? ` · ${data.qualificationsAr}` : ""}
               </p>
+              {data.teachingSubjects.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {data.teachingSubjects.slice(0, 6).map((subj) => (
+                    <Badge key={subj} variant="primary" size="sm">
+                      {subj}
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -140,19 +170,135 @@ export function TeacherMultiSchoolPortalClient({
                 href={`/s/${data.approvedSchools[0].slug}/teacher`}
                 className={buttonVariants({ variant: "primary", size: "md" })}
               >
-                <span>دخول الحصص والتحضير</span>
+                <span>الحصص والتحضير</span>
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             )}
             <Link
-              href="/settings"
-              className={buttonVariants({ variant: "outline", size: "md" })}
+              href={`/teachers/${data.teacherCode}`}
+              className={buttonVariants({ variant: "gold", size: "md" })}
             >
-              <Settings className="h-4 w-4" />
-              <span>إعدادات الحساب</span>
+              <ExternalLink className="h-4 w-4" />
+              <span>صفحتي العامة</span>
             </Link>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={handleCopyPublicProfile}
+              leftIcon={<Copy className="h-4 w-4" />}
+            >
+              نسخ الرابط
+            </Button>
           </div>
         </div>
+
+        {/* 4-Tile Teacher Toolkit Strip (Mobile-First) */}
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Link
+            href="/teacher/booklets"
+            className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition-colors hover:border-[#C98718]/50"
+          >
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#011738] text-[#F8C647]">
+              <BookText className="h-4 w-4" />
+            </span>
+            <p className="text-sm font-extrabold text-[var(--text-primary)]">
+              المذكرات PDF
+            </p>
+            <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+              {formatArabicNumber(data.bookletsCount)} منشورة
+            </p>
+          </Link>
+
+          <Link
+            href="/teacher/quizzes"
+            className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition-colors hover:border-[#C98718]/50"
+          >
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <ClipboardCheck className="h-4 w-4" />
+            </span>
+            <p className="text-sm font-extrabold text-[var(--text-primary)]">
+              الامتحانات
+            </p>
+            <p className="text-xs font-semibold tabular-nums text-[var(--text-muted)]">
+              {formatArabicNumber(data.quizzesCount)} اختبار ·{" "}
+              {formatArabicNumber(data.totalQuizAttemptsCount)} تسليم
+            </p>
+          </Link>
+
+          <Link
+            href={`/teachers/${data.teacherCode}`}
+            className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition-colors hover:border-[#C98718]/50"
+          >
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#C98718] text-[#011738]">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <p className="text-sm font-extrabold text-[var(--text-primary)]">
+              معاينة صفحتي
+            </p>
+            <p className="text-xs font-semibold text-[var(--text-muted)]">
+              كود {data.teacherCode}
+            </p>
+          </Link>
+
+          <Link
+            href="/settings"
+            className="flex flex-col gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-sunken)] p-4 transition-colors hover:border-[#C98718]/50"
+          >
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--bg-surface)] text-[#012B65] ring-1 ring-[var(--border-hairline)] dark:text-[#F8C647]">
+              <Settings className="h-4 w-4" />
+            </span>
+            <p className="text-sm font-extrabold text-[var(--text-primary)]">
+              تعديل بياناتي
+            </p>
+            <p className="text-xs font-semibold text-[var(--text-muted)]">
+              المواد والواتساب
+            </p>
+          </Link>
+        </div>
+
+        {/* Concise Quick-Start Checklist for New Teachers */}
+        {(data.teachingSubjects.length === 0 ||
+          data.bookletsCount + data.quizzesCount === 0) && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C98718]/35 bg-[#E9F1FD]/75 px-4 py-3 text-xs font-bold text-[#011738] dark:border-[#E6A82A]/35 dark:bg-[#081E42] dark:text-[#F8C647]">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2
+                  className={
+                    data.teachingSubjects.length > 0
+                      ? "h-4 w-4 text-emerald-600"
+                      : "h-4 w-4 opacity-45"
+                  }
+                />
+                ١. حدد موادك وصفوفك
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2
+                  className={
+                    data.bookletsCount + data.quizzesCount > 0
+                      ? "h-4 w-4 text-emerald-600"
+                      : "h-4 w-4 opacity-45"
+                  }
+                />
+                ٢. أضف مذكرة أو امتحاناً
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 opacity-45" />
+                ٣. شارك رابط صفحتك للطلاب
+              </span>
+            </div>
+            <Link
+              href={
+                data.teachingSubjects.length === 0
+                  ? "/settings"
+                  : "/teacher/quizzes"
+              }
+              className="underline"
+            >
+              {data.teachingSubjects.length === 0 ? "إكمال المواد ←" : "إضافة امتحان ←"}
+            </Link>
+          </div>
+        )}
       </MotionReveal>
 
       {/* Section 1: Approved Schools */}
